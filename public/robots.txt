@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /guias/
 
 Sitemap: https://calculoemdia.com.br/sitemap-index.xml

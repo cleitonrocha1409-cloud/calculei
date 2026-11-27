@@ -1,0 +1,335 @@
+---
+// Página de captação da lista de espera do Cálculo em Dia Empresas (destino dos anúncios).
+// Oferta: guia "Fim da 6x1: o que sua empresa precisa fazer" na hora + 3 meses grátis para os 100 primeiros.
+import Base from "../layouts/Base.astro";
+import Icone from "../components/Icone.astro";
+
+const GUIA = "/guias/fim-da-6x1-para-empresas.pdf";
+const titulo = "Fim da 6x1 na sua empresa: guia grátis e lista do Cálculo em Dia Empresas";
+const descricao =
+  "A escala 6x1 acaba em 16/12/2026. Baixe grátis o guia com checklist, custo da hora e escalas 5x2 prontas, e entre na lista do Cálculo em Dia Empresas: os 100 primeiros ganham 3 meses grátis.";
+---
+
+<Base titulo={titulo} descricao={descricao}>
+  <section class="topo">
+    <div class="envelope topo__grade">
+      <div class="topo__texto">
+        <p class="selo"><Icone nome="aviso" tamanho={18} /> A 6x1 acaba em 16/12/2026</p>
+        <h1>Sua empresa está pronta para o fim da escala 6x1?</h1>
+        <p class="lead">Dois dias de folga por semana para todo funcionário registrado, sem redução de salário. Receba grátis o guia com checklist, custo da hora e escalas 5x2 prontas.</p>
+      </div>
+      <ul class="ganhos">
+          <li><Icone nome="holerite" /> <span><b>Guia em PDF na hora</b>: datas, custo, checklist e escalas</span></li>
+          <li><Icone nome="pessoas" /> <span><b>3 meses grátis</b> do Cálculo em Dia Empresas para os 100 primeiros</span></li>
+          <li><Icone nome="escala" /> <span>Funcionários salvos, holerite, férias, 13º, escalas e ponto num só lugar</span></li>
+      </ul>
+
+      <div class="cartao" id="cadastro">
+        <form id="emp-form" novalidate>
+          <h2>Receba o guia grátis</h2>
+          <label for="emp-email">Seu melhor e-mail</label>
+          <input id="emp-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" required />
+          <input class="mel" name="site" id="emp-site" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <label class="consent">
+            <input type="checkbox" id="emp-consent" />
+            <span>Autorizo o envio do aviso de lançamento por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span>
+          </label>
+          <button type="submit" id="emp-enviar">Quero o guia e a vaga</button>
+          <p class="erro" id="emp-erro" role="alert" hidden></p>
+          <p class="miudo">Sem spam. Usamos o e-mail só para o aviso de lançamento. <a href="/privacidade/">Privacidade</a>.</p>
+        </form>
+
+        <div id="emp-ok" hidden role="status">
+          <h2>Pronto, você está na lista.</h2>
+          <a class="baixar" href={GUIA} download id="emp-baixar">Baixar o guia (PDF)</a>
+          <div class="porte" id="emp-porte" hidden></div>
+          <p class="miudo">Se estiver entre os 100 primeiros, os 3 meses grátis ficam guardados para este e-mail.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="envelope corpo">
+    <section>
+      <h2>O que muda para quem tem funcionários</h2>
+      <div class="datas">
+        <div><small>Até 15/12/2026</small><b>44 horas</b>regra atual</div>
+        <div><small>De 16/12/2026</small><b>42 horas</b>2 folgas por semana</div>
+        <div><small>De 16/12/2027</small><b>40 horas</b>2 folgas por semana</div>
+      </div>
+      <p>
+        O salário não pode ser reduzido e o limite de 8 horas por dia continua. Sem acordo ou convenção coletiva, a fase de 42 horas vira 40 horas na prática, e a hora de trabalho fica até 10% mais cara.
+        Vale para qualquer empresa com empregado registrado, inclusive MEI, Simples e empregada doméstica.
+      </p>
+    </section>
+
+    <section>
+      <h2>O que tem no guia</h2>
+      <ol class="indice">
+        <li>O que diz a Emenda Constitucional 141/2026, em linguagem simples</li>
+        <li>Quanto a hora e a hora extra passam a custar, com exemplo</li>
+        <li>Checklist de 10 itens para fazer antes de 16/12</li>
+        <li>Três escalas 5x2 prontas: segunda a sexta, segunda a sábado e loja que abre todo dia</li>
+        <li>As perguntas que os donos de negócio mais fazem</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Cálculo em Dia Empresas</h2>
+      <p>
+        A versão para empresas do Cálculo em Dia, que já ajuda trabalhadores e empregadores com rescisão, férias, 13º e a nova jornada. Você cadastra a equipe uma vez e faz holerites, férias, 13º, escalas
+        e ponto do mês em poucos cliques, já com as regras do fim da 6x1. Para pequenos negócios e para contadores que atendem vários clientes.
+      </p>
+      <p class="oferta"><b>Oferta de fundador:</b> os 100 primeiros inscritos ganham 3 meses grátis quando a versão para empresas abrir.</p>
+      <p><a class="cta" href="#cadastro">Garantir minha vaga</a></p>
+    </section>
+
+    <section>
+      <h2>Enquanto isso, use grátis</h2>
+      <ul class="ferramentas">
+        <li><a href="/fim-da-escala-6x1/custo-para-empresa/">Custo da 6x1 para a empresa</a></li>
+        <li><a href="/fim-da-escala-6x1/montador-de-escala/">Montador de escala 5x2</a></li>
+        <li><a href="/trabalhista/escala-de-trabalho/">Escala da equipe do mês</a></li>
+        <li><a href="/trabalhista/folha-de-ponto/">Folha de ponto</a></li>
+        <li><a href="/trabalhista/gerador-de-holerite/">Gerador de holerite</a></li>
+        <li><a href="/trabalhista/calculo-hora-extra/">Hora extra com a nova jornada</a></li>
+      </ul>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { inscrever, jaInscrito, perguntarPorte } from "../lib/ui/lista-espera";
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const form = $<HTMLFormElement>("emp-form");
+
+  function mostrarOk() {
+    form.hidden = true;
+    $("emp-ok").hidden = false;
+    perguntarPorte($("emp-porte"));
+  }
+  if (jaInscrito()) mostrarOk();
+
+  $("emp-baixar").addEventListener("click", () => {
+    (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "guia_6x1_download");
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const erro = $("emp-erro");
+    const botao = $<HTMLButtonElement>("emp-enviar");
+    erro.hidden = true;
+    botao.disabled = true;
+    try {
+      await inscrever({ email: $("emp-email").value, consentimento: $("emp-consent").checked, site: $("emp-site").value }, "pagina-empresas");
+      mostrarOk();
+    } catch (err) {
+      erro.textContent = (err as Error).message;
+      erro.hidden = false;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  [hidden] {
+    display: none !important;
+  }
+  .topo {
+    background: var(--carteira);
+    color: #fff;
+    padding: 2.5rem 0 3rem;
+  }
+  .topo__grade {
+    display: grid;
+    gap: 2rem;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-areas: "texto cartao" "ganhos cartao";
+    align-items: start;
+    row-gap: 0;
+  }
+  .topo__texto {
+    grid-area: texto;
+  }
+  .cartao {
+    grid-area: cartao;
+  }
+  .topo h1 {
+    font: 800 clamp(1.8rem, 4.2vw, 2.7rem) / 1.1 var(--titulo);
+    margin: 0.6rem 0 1rem;
+    color: #fff;
+  }
+  .lead {
+    font-size: 1.1rem;
+    opacity: 0.95;
+  }
+  .selo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0.2rem 0.7rem 0.2rem 0.5rem;
+    border-radius: 999px;
+    background: var(--marca-texto);
+    color: var(--tinta);
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+  .ganhos {
+    grid-area: ganhos;
+    list-style: none;
+    padding: 0;
+    margin: 1.25rem 0 0;
+    display: grid;
+    gap: 0.7rem;
+  }
+  .ganhos li {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+  .ganhos :global(svg) {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    padding: 7px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+  .cartao {
+    background: var(--papel);
+    color: var(--tinta);
+    border-radius: var(--raio);
+    padding: 1.4rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  }
+  .cartao h2 {
+    font: 700 1.35rem var(--titulo);
+    margin: 0 0 0.9rem;
+  }
+  .cartao label[for] {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+  }
+  .cartao input[type="email"] {
+    width: 100%;
+    font-size: 1.05rem;
+    padding: 0.75rem;
+  }
+  .mel {
+    position: absolute;
+    left: -9999px;
+  }
+  .consent {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    margin: 0.8rem 0;
+    font-size: 0.88rem;
+  }
+  .consent input {
+    margin-top: 0.2rem;
+  }
+  #emp-enviar,
+  .baixar,
+  .cta {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 0.85rem 1rem;
+    border: 0;
+    border-radius: var(--raio);
+    background: var(--marca-texto);
+    color: var(--tinta);
+    font: 800 1.05rem var(--texto);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  #emp-enviar:hover,
+  .baixar:hover,
+  .cta:hover {
+    filter: brightness(0.95);
+  }
+  .cta {
+    display: inline-block;
+    width: auto;
+    background: var(--carteira);
+    color: #fff;
+  }
+  .erro {
+    color: var(--negativo);
+    font-weight: 600;
+    margin: 0.6rem 0 0;
+  }
+  .miudo {
+    font-size: 0.82rem;
+    color: var(--tinta-2);
+    margin: 0.7rem 0 0;
+  }
+  .corpo {
+    padding: 1rem 0 3rem;
+    max-width: 760px;
+  }
+  .corpo h2 {
+    font: 700 1.45rem var(--titulo);
+    margin: 2.2rem 0 0.8rem;
+  }
+  .datas {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+  }
+  .datas div {
+    border: 1.5px solid var(--carteira);
+    border-radius: var(--raio);
+    padding: 0.7rem 0.8rem;
+    background: var(--papel);
+  }
+  .datas small {
+    display: block;
+    color: var(--tinta-2);
+  }
+  .datas b {
+    display: block;
+    font-size: 1.3rem;
+    color: var(--carteira);
+  }
+  .indice li {
+    margin-bottom: 0.35rem;
+  }
+  .oferta {
+    background: var(--marca-texto);
+    padding: 0.7rem 0.9rem;
+    border-radius: var(--raio);
+  }
+  .ferramentas {
+    columns: 2;
+    padding-left: 1.1rem;
+  }
+  .ferramentas li {
+    margin-bottom: 0.4rem;
+  }
+  @media (max-width: 760px) {
+    .topo {
+      padding-top: 1.6rem;
+    }
+    .topo__grade {
+      grid-template-columns: 1fr;
+      grid-template-areas: "texto" "cartao" "ganhos";
+      row-gap: 1.2rem;
+    }
+    .datas div {
+      padding: 0.55rem;
+      font-size: 0.85rem;
+    }
+    .datas b {
+      font-size: 1.05rem;
+    }
+    .ferramentas {
+      columns: 1;
+    }
+  }
+</style>

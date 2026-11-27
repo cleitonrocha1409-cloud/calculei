@@ -20,6 +20,7 @@ const interesses = [
     <li><Icone nome="holerite" /> Holerites, férias e 13º do mês em um clique</li>
     <li><Icone nome="escala" /> Escalas e ponto da equipe</li>
   </ul>
+  <p class="lista__oferta"><strong>Os 100 primeiros ganham 3 meses grátis</strong> e recebem na hora o guia do fim da 6x1 para empresas.</p>
 
   <form class="lista__form" id="lista-form" novalidate>
     <label for="le-email" class="lista__rotulo">Seja avisado primeiro</label>
@@ -36,7 +37,7 @@ const interesses = [
   </form>
 
   <div class="lista__ok" id="lista-ok" hidden role="status">
-    <p><strong>Pronto, você está na lista.</strong> Avisaremos quando a versão para empresas abrir.</p>
+    <p><strong>Pronto, você está na lista.</strong> Avisaremos quando a versão para empresas abrir. <a href="/guias/fim-da-6x1-para-empresas.pdf" download>Baixar o guia do fim da 6x1 (PDF)</a></p>
     <div class="porte" id="le-porte" hidden></div>
     <button type="button" class="lista__mais" id="lista-mais" aria-expanded="false" aria-controls="lista-detalhes">Conte mais sobre o seu negócio (opcional)</button>
   </div>
@@ -174,6 +175,14 @@ const interesses = [
     padding: 6px;
     width: 36px;
     height: 36px;
+  }
+  .lista__oferta {
+    margin: -0.3rem 0 1rem;
+    font-size: 0.92rem;
+  }
+  .lista__oferta strong {
+    background: var(--marca-texto);
+    padding: 0 0.2rem;
   }
   .lista__rotulo {
     display: block;

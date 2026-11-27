@@ -2,6 +2,31 @@
 // pela janela antes de imprimir e pelo cartão das calculadoras.
 const CHAVE = "lista-espera-ok";
 const EMAIL = "lista-espera-email";
+const FONTE = "lista-espera-fonte";
+
+/**
+ * Guarda de onde a pessoa veio (utm_source/utm_campaign ou clique do Google Ads) na primeira página da visita,
+ * para a inscrição registrar a origem como "/empresas/?f=google-lista-6x1".
+ */
+function capturarFonte() {
+  try {
+    if (sessionStorage.getItem(FONTE)) return;
+    const q = new URLSearchParams(location.search);
+    const partes = [q.get("utm_source") ?? (q.has("gclid") || q.has("gbraid") || q.has("wbraid") ? "google" : ""), q.get("utm_campaign") ?? ""]
+      .map((p) => p.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 30))
+      .filter(Boolean);
+    if (partes.length) sessionStorage.setItem(FONTE, partes.join("-"));
+  } catch {}
+}
+capturarFonte();
+
+function origemAtual(): string {
+  let fonte = "";
+  try {
+    fonte = sessionStorage.getItem(FONTE) ?? "";
+  } catch {}
+  return fonte ? `${location.pathname}?f=${fonte}` : location.pathname;
+}
 
 export function jaInscrito(): boolean {
   try {
@@ -35,7 +60,7 @@ export async function inscrever(dados: Inscricao, ondeVeio: string): Promise<voi
   const r = await fetch("/api/lista-espera", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...dados, origem: location.pathname }),
+    body: JSON.stringify({ ...dados, origem: origemAtual() }),
   });
   const resposta = await r.json().catch(() => ({}));
   if (!r.ok || !resposta.ok) throw new Error(resposta.erro || "Não foi possível enviar agora. Tente de novo em instantes.");
