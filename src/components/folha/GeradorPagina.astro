@@ -3,6 +3,7 @@
 import Base from "../../layouts/Base.astro";
 import ListaEspera from "./ListaEspera.astro";
 import ConviteImpressao from "./ConviteImpressao.astro";
+import ConviteTopo from "./ConviteTopo.astro";
 import Icone, { type NomeIcone } from "../Icone.astro";
 import "../../styles/calculadora.css";
 import "../../styles/documento-folha.css";
@@ -37,6 +38,7 @@ const equipe = pessoa === "equipe";
     <p class="trilha"><a href="/">Início</a> / <a href="/documentos/">Documentos da folha</a> / {h1}</p>
     <h1 class="gerador__titulo"><span class="gerador__icone"><Icone nome={icone} tamanho={30} /></span>{h1}</h1>
     <p class="cabecalho__apoio">{apoio}</p>
+    <ConviteTopo />
   </div>
 
   <div class="envelope gerador">

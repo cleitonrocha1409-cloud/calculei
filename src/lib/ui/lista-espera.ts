@@ -20,6 +20,15 @@ function capturarFonte() {
 }
 capturarFonte();
 
+/** A visita começou por um anúncio ou link com utm (guardado na sessão). */
+export function veioDeCampanha(): boolean {
+  try {
+    return !!sessionStorage.getItem(FONTE);
+  } catch {
+    return false;
+  }
+}
+
 function origemAtual(): string {
   let fonte = "";
   try {

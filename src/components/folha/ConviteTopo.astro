@@ -1,0 +1,170 @@
+---
+// Convite curto no topo dos geradores, só para quem chegou por anúncio ou link de campanha
+// e ainda não está na lista. Some depois da inscrição (e da pergunta do porte).
+import Icone from "../Icone.astro";
+---
+
+<aside class="ct" id="convite-topo" hidden aria-labelledby="ct-titulo">
+  <span class="ct__icone"><Icone nome="aviso" tamanho={22} /></span>
+  <div class="ct__corpo">
+    <p class="ct__titulo" id="ct-titulo">Use grátis aqui embaixo. Quer repetir todo mês em 1 clique?</p>
+    <p class="ct__texto">Entre na lista do Cálculo em Dia Empresas e receba na hora o guia do fim da 6x1. Os 100 primeiros ganham 3 meses grátis.</p>
+    <form class="ct__form" id="ct-form" novalidate>
+      <label for="ct-email" class="ct__oculto">E-mail</label>
+      <input id="ct-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" />
+      <button type="submit" id="ct-enviar">Quero</button>
+      <label class="ct__consent"><input type="checkbox" id="ct-consent" /><span>Autorizo o aviso por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span></label>
+      <p class="ct__erro" id="ct-erro" role="alert" hidden></p>
+    </form>
+    <div class="ct__ok" id="ct-ok" hidden role="status">
+      <p><strong>Pronto, você está na lista.</strong> <a href="/guias/fim-da-6x1-para-empresas.pdf" download>Baixar o guia (PDF)</a></p>
+      <div class="porte" id="ct-porte" hidden></div>
+    </div>
+  </div>
+  <button type="button" class="ct__fechar" id="ct-fechar" aria-label="Fechar">×</button>
+</aside>
+
+<script>
+  import { inscrever, jaInscrito, perguntarPorte, veioDeCampanha } from "../../lib/ui/lista-espera";
+  const caixa = document.getElementById("convite-topo")!;
+  const form = document.getElementById("ct-form") as HTMLFormElement;
+  let fechado = false;
+  try {
+    fechado = sessionStorage.getItem("convite-topo-fechado") === "1";
+  } catch {}
+  caixa.hidden = fechado || jaInscrito() || !veioDeCampanha();
+  document.getElementById("ct-fechar")!.addEventListener("click", () => {
+    caixa.hidden = true;
+    try {
+      sessionStorage.setItem("convite-topo-fechado", "1");
+    } catch {}
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const erro = document.getElementById("ct-erro")!;
+    const botao = document.getElementById("ct-enviar") as HTMLButtonElement;
+    erro.hidden = true;
+    botao.disabled = true;
+    try {
+      await inscrever(
+        { email: (document.getElementById("ct-email") as HTMLInputElement).value, consentimento: (document.getElementById("ct-consent") as HTMLInputElement).checked },
+        "topo-campanha",
+      );
+      form.hidden = true;
+      document.getElementById("ct-ok")!.hidden = false;
+      perguntarPorte(document.getElementById("ct-porte")!);
+    } catch (err) {
+      erro.textContent = (err as Error).message;
+      erro.hidden = false;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .ct {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    margin: 1rem 0 0;
+    padding: 0.9rem 2.4rem 0.9rem 0.9rem;
+    border: 2px solid var(--carteira);
+    border-radius: 12px;
+    background: #fff;
+    max-width: 760px;
+  }
+  .ct[hidden],
+  .ct [hidden] {
+    display: none !important;
+  }
+  .ct__icone {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--marca-texto);
+    color: var(--carteira);
+  }
+  .ct__titulo {
+    font-weight: 700;
+    margin: 0;
+  }
+  .ct__texto {
+    margin: 0.15rem 0 0.6rem;
+    font-size: 0.92rem;
+    color: var(--tinta-2);
+  }
+  .ct__form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    max-width: 480px;
+  }
+  .ct__form input[type="email"] {
+    min-width: 0;
+    font: inherit;
+    padding: 0.6rem 0.7rem;
+    border: 1.5px solid var(--linha);
+    border-radius: 8px;
+  }
+  .ct__form button {
+    border: 0;
+    border-radius: 8px;
+    padding: 0.6rem 1.1rem;
+    background: var(--carteira);
+    color: #fff;
+    font: 600 0.95rem var(--texto);
+    cursor: pointer;
+  }
+  .ct__consent {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 0.4rem;
+    align-items: flex-start;
+    font-size: 0.82rem;
+    color: var(--tinta-2);
+  }
+  .ct__consent input {
+    width: 1rem;
+    height: 1rem;
+    min-height: 0;
+    margin-top: 0.1rem;
+  }
+  .ct__erro {
+    grid-column: 1 / -1;
+    color: var(--negativo);
+    font-weight: 600;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .ct__ok p {
+    margin: 0;
+  }
+  .ct__fechar {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    background: none;
+    font-size: 1.3rem;
+    color: var(--tinta-2);
+    cursor: pointer;
+  }
+  .ct__oculto {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  @media print {
+    .ct {
+      display: none !important;
+    }
+  }
+</style>
