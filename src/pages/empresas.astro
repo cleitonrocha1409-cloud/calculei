@@ -1,13 +1,13 @@
 ---
 // Página de captação da lista de espera do Cálculo em Dia Empresas (destino dos anúncios).
-// Oferta: guia "Fim da 6x1: o que sua empresa precisa fazer" na hora + 3 meses grátis para os 100 primeiros.
+// Oferta: guia "Fim da 6x1: o que sua empresa precisa fazer" na hora.
 import Base from "../layouts/Base.astro";
 import Icone from "../components/Icone.astro";
 
 const GUIA = "/guias/fim-da-6x1-para-empresas.pdf";
 const titulo = "Fim da 6x1 na sua empresa: guia grátis e lista do Cálculo em Dia Empresas";
 const descricao =
-  "A escala 6x1 acaba em 16/12/2026. Baixe grátis o guia com checklist, custo da hora e escalas 5x2 prontas, e entre na lista do Cálculo em Dia Empresas: os 100 primeiros ganham 3 meses grátis.";
+  "A escala 6x1 acaba em 16/12/2026. Baixe grátis o guia com checklist, custo da hora e escalas 5x2 prontas, e entre na lista do Cálculo em Dia Empresas.";
 ---
 
 <Base titulo={titulo} descricao={descricao}>
@@ -20,7 +20,6 @@ const descricao =
       </div>
       <ul class="ganhos">
           <li><Icone nome="holerite" /> <span><b>Guia em PDF na hora</b>: datas, custo, checklist e escalas</span></li>
-          <li><Icone nome="pessoas" /> <span><b>3 meses grátis</b> do Cálculo em Dia Empresas para os 100 primeiros</span></li>
           <li><Icone nome="escala" /> <span>Funcionários salvos, holerite, férias, 13º, escalas e ponto num só lugar</span></li>
       </ul>
 
@@ -43,7 +42,7 @@ const descricao =
           <h2>Pronto, você está na lista.</h2>
           <a class="baixar" href={GUIA} download id="emp-baixar">Baixar o guia (PDF)</a>
           <div class="porte" id="emp-porte" hidden></div>
-          <p class="miudo">Se estiver entre os 100 primeiros, os 3 meses grátis ficam guardados para este e-mail.</p>
+          <p class="miudo">Avisamos neste e-mail quando o Cálculo em Dia Empresas abrir.</p>
         </div>
       </div>
     </div>
@@ -80,8 +79,7 @@ const descricao =
         A versão para empresas do Cálculo em Dia, que já ajuda trabalhadores e empregadores com rescisão, férias, 13º e a nova jornada. Você cadastra a equipe uma vez e faz holerites, férias, 13º, escalas
         e ponto do mês em poucos cliques, já com as regras do fim da 6x1. Para pequenos negócios e para contadores que atendem vários clientes.
       </p>
-      <p class="oferta"><b>Oferta de fundador:</b> os 100 primeiros inscritos ganham 3 meses grátis quando a versão para empresas abrir.</p>
-      <p><a class="cta" href="#cadastro">Garantir minha vaga</a></p>
+      <p><a class="cta" href="#cadastro">Entrar na lista</a></p>
     </section>
 
     <section>
