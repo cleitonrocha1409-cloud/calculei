@@ -28,6 +28,15 @@ function origemAtual(): string {
   return fonte ? `${location.pathname}?f=${fonte}` : location.pathname;
 }
 
+/** true quando a visita chegou por uma campanha (utm ou clique do Google Ads). */
+export function veioDeCampanha(): boolean {
+  try {
+    return !!sessionStorage.getItem(FONTE);
+  } catch {
+    return false;
+  }
+}
+
 export function jaInscrito(): boolean {
   try {
     return !!localStorage.getItem(CHAVE);

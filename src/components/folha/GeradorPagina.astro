@@ -3,6 +3,7 @@
 import Base from "../../layouts/Base.astro";
 import ListaEspera from "./ListaEspera.astro";
 import ConviteImpressao from "./ConviteImpressao.astro";
+import ConviteTopo from "./ConviteTopo.astro";
 import Icone, { type NomeIcone } from "../Icone.astro";
 import "../../styles/calculadora.css";
 import "../../styles/documento-folha.css";
@@ -38,6 +39,8 @@ const equipe = pessoa === "equipe";
     <h1 class="gerador__titulo"><span class="gerador__icone"><Icone nome={icone} tamanho={30} /></span>{h1}</h1>
     <p class="cabecalho__apoio">{apoio}</p>
   </div>
+
+  <ConviteTopo />
 
   <div class="envelope gerador">
     <form id="form" class="form" novalidate autocomplete="off">

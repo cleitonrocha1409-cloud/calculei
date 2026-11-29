@@ -1,0 +1,126 @@
+---
+// Convite curto da lista de espera no topo dos geradores, só para quem chegou por anúncio
+// (utm ou clique do Google Ads) e ainda não está na lista. No celular, o convite completo
+// fica abaixo da ferramenta e quase ninguém chega até ele.
+---
+
+<aside class="envelope topo-lista" id="topo-lista" hidden aria-labelledby="topo-lista-titulo">
+  <div class="topo-lista__caixa">
+    <p class="topo-lista__titulo" id="topo-lista-titulo"><strong>Guia grátis: o fim da 6x1 para empresas (PDF)</strong></p>
+    <p class="topo-lista__texto">Checklist, custo da hora e escalas 5x2 prontas. Receba agora e entre na lista do Cálculo em Dia Empresas: os 100 primeiros ganham 3 meses grátis.</p>
+    <form class="topo-lista__form" id="topo-form" novalidate>
+      <div class="topo-lista__linha">
+        <input id="topo-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" aria-label="Seu e-mail" />
+        <button type="submit" id="topo-enviar">Receber o guia</button>
+      </div>
+      <input class="topo-lista__mel" id="topo-site" tabindex="-1" autocomplete="off" aria-hidden="true" />
+      <label class="marcar topo-lista__consent">
+        <input type="checkbox" id="topo-consent" />
+        <span>Autorizo o aviso de lançamento por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span>
+      </label>
+      <p class="topo-lista__erro" id="topo-erro" role="alert" hidden></p>
+    </form>
+    <p class="topo-lista__ok" id="topo-ok" hidden role="status">
+      <strong>Pronto, você está na lista.</strong> <a href="/guias/fim-da-6x1-para-empresas.pdf" download>Baixar o guia (PDF)</a>
+    </p>
+  </div>
+</aside>
+
+<script>
+  import { inscrever, jaInscrito, veioDeCampanha } from "../../lib/ui/lista-espera";
+  const caixa = document.getElementById("topo-lista") as HTMLElement;
+  const form = document.getElementById("topo-form") as HTMLFormElement;
+  const campo = (id: string) => document.getElementById(id) as HTMLInputElement;
+  let enviadoAqui = false;
+
+  if (veioDeCampanha() && !jaInscrito()) caixa.hidden = false;
+
+  // Se a pessoa se inscrever pelo convite de baixo, este some.
+  document.addEventListener("lista-espera:inscrito", () => {
+    if (!enviadoAqui) caixa.hidden = true;
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const erro = campo("topo-erro");
+    const botao = document.getElementById("topo-enviar") as HTMLButtonElement;
+    erro.hidden = true;
+    botao.disabled = true;
+    try {
+      enviadoAqui = true;
+      await inscrever({ email: campo("topo-email").value, consentimento: campo("topo-consent").checked, site: campo("topo-site").value }, "topo-anuncio");
+      form.hidden = true;
+      campo("topo-ok").hidden = false;
+    } catch (err) {
+      enviadoAqui = false;
+      erro.textContent = (err as Error).message;
+      erro.hidden = false;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .topo-lista[hidden],
+  .topo-lista [hidden] {
+    display: none !important;
+  }
+  .topo-lista__caixa {
+    margin: 0 0 1rem;
+    padding: 0.9rem 1rem;
+    border-radius: var(--raio);
+    background: #fff;
+    border: 1.5px solid var(--carteira);
+  }
+  .topo-lista__titulo {
+    margin: 0 0 0.25rem;
+    font-size: 1.02rem;
+  }
+  .topo-lista__texto {
+    margin: 0 0 0.6rem;
+    font-size: 0.9rem;
+  }
+  .topo-lista__form {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .topo-lista__linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+  .topo-lista__linha input {
+    min-width: 0;
+  }
+  .topo-lista__linha button {
+    border: 0;
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    background: var(--carteira);
+    color: #fff;
+    font: 600 0.95rem var(--texto);
+    cursor: pointer;
+  }
+  .topo-lista__linha button[disabled] {
+    opacity: 0.6;
+  }
+  .topo-lista__consent {
+    font-size: 0.82rem;
+  }
+  .topo-lista__erro {
+    margin: 0.2rem 0 0;
+    color: var(--erro, #b3261e);
+    font-size: 0.9rem;
+  }
+  .topo-lista__ok {
+    margin: 0;
+  }
+  .topo-lista__mel {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+</style>
