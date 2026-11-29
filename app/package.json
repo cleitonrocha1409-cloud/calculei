@@ -1,0 +1,16 @@
+{
+  "name": "calculoemdia-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8789",
+    "deploy": "wrangler deploy",
+    "esquema": "wrangler d1 execute calculoemdia-app --remote --file src/esquema.sql"
+  },
+  "dependencies": {
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "wrangler": "^4.161.0"
+  }
+}

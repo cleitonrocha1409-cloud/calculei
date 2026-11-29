@@ -1,0 +1,452 @@
+// Telas do Cálculo em Dia Empresas (HTML gerado no servidor, pensado primeiro para o celular).
+import { html, raw } from "hono/html";
+import type { HtmlEscapedString } from "hono/utils/html";
+import { mascararCNPJ, mascararCPF } from "../../src/lib/ui/documentos";
+import type { Usuario } from "./acesso";
+import {
+  type Convite,
+  type Empresa,
+  type EmpresaResumo,
+  type Funcionario,
+  type FuncionarioLinha,
+  type Membro,
+  PLANOS,
+  type RegistroAuditoria,
+  type Salario,
+  type Socio,
+  permissoes,
+} from "./dados";
+import { UFS } from "./validacao";
+
+type H = HtmlEscapedString | Promise<HtmlEscapedString>;
+type Valores = Record<string, string | number | null | undefined>;
+type Erros = Record<string, string> | undefined;
+
+const moeda = (v: number | null | undefined) =>
+  v === null || v === undefined ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataBR = (d: string | null | undefined) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "—");
+// teste_ate é o primeiro dia sem acesso; conta os dias que faltam incluindo hoje.
+const diasAte = (d: string | null) => (d ? Math.floor((new Date(`${d}T00:00:00-03:00`).getTime() - Date.now()) / 86400_000) + 1 : 0);
+const nomeEmpresa = (e: { nome_fantasia: string | null; razao_social: string }) => e.nome_fantasia || e.razao_social;
+const PAPEL_NOME = { dono: "Dono", contador: "Contador", auxiliar: "Auxiliar" } as const;
+const MOTIVO_NOME: Record<string, string> = { admissao: "Admissão", reajuste: "Reajuste", promocao: "Promoção", dissidio: "Dissídio", correcao: "Correção" };
+
+const ICONES = {
+  pessoas: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 20a5 5 0 0 0-4-4.9"/>',
+  predio: '<path d="M4 21V5l8-3v19M12 8h8v13M8 7v.01M8 11v.01M8 15v.01M16 12v.01M16 16v.01M2 21h20"/>',
+  chave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  voltar: '<path d="m15 18-6-6 6-6"/>',
+  socio: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+};
+const icone = (n: keyof typeof ICONES) =>
+  raw(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`);
+
+const LOGO = raw(`<svg class="logo__s" viewBox="4 3 36 37" aria-hidden="true"><rect x="5" y="8" width="34" height="31" rx="7" fill="#fff"/><rect x="13" y="4" width="4" height="9" rx="2" fill="#ffe27a"/><rect x="27" y="4" width="4" height="9" rx="2" fill="#ffe27a"/><path d="M10 27.5 34 22.5 35 30 11 34.5z" fill="#ffe27a"/><path d="M14 25.5l5.5 5.5L31 19" fill="none" stroke="#1f3b7a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+
+const CSS = raw(`
+:root{--fundo:#eef1f4;--papel:#fff;--tinta:#16202a;--tinta-2:#4a5866;--azul:#1f3b7a;--azul-e:#172d5e;--azul-c:#e3e9f6;--amarelo:#ffe27a;--verde:#17734a;--vermelho:#b42318;--linha:#d3dae2;--raio:10px}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--azul)}
+.topo{background:var(--azul);color:#fff}
+.topo__in{max-width:960px;margin:0 auto;padding:.7rem 1rem;display:flex;align-items:center;gap:.75rem;justify-content:space-between}
+.logo{display:inline-flex;align-items:center;gap:.3em;color:#fff;text-decoration:none;font-weight:800;letter-spacing:-.02em;font-size:1.1rem;white-space:nowrap}
+.logo__s{width:1.35em;height:1.35em}.logo__d{background:var(--amarelo);color:var(--azul);padding:0 .14em;margin-left:.15em;border-radius:3px}
+.logo__p{font-weight:600;font-size:.78rem;opacity:.85;margin-left:.35rem;letter-spacing:0}
+.topo form{margin:0}.topo button{background:none;border:0;color:#fff;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer;padding:.4rem}
+main{max-width:960px;margin:0 auto;padding:1rem 1rem 4rem}
+h1{font-size:1.45rem;line-height:1.2;margin:.6rem 0 1rem;letter-spacing:-.01em}h2{font-size:1.1rem;margin:1.6rem 0 .6rem}
+.migalha{display:inline-flex;align-items:center;gap:.2rem;font-size:.9rem;text-decoration:none;margin-top:.4rem}
+.cartao{background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:1rem}
+.cartao+.cartao{margin-top:.75rem}
+.ic{width:1.25em;height:1.25em;flex:none;vertical-align:-.25em}
+.lista{list-style:none;margin:0;padding:0;background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden}
+.lista li+li{border-top:1px solid var(--linha)}
+.lista a.item,.lista .item{display:flex;align-items:center;gap:.75rem;padding:.85rem 1rem;text-decoration:none;color:inherit;min-height:56px}
+.lista a.item:hover{background:#f6f8fb}
+.item__t{flex:1;min-width:0}.item__n{font-weight:650;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item__s{font-size:.88rem;color:var(--tinta-2)}
+.item__v{font-weight:650;white-space:nowrap}
+.vazio{padding:1.25rem 1rem;color:var(--tinta-2);text-align:center}
+.atalhos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin:1rem 0}
+.atalho{display:flex;align-items:center;gap:.55rem;background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.8rem;text-decoration:none;color:var(--tinta);font-weight:600;min-height:52px}
+.atalho .ic{color:var(--azul)}
+.botao{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;background:var(--azul);color:#fff;border:0;border-radius:var(--raio);padding:.8rem 1.2rem;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;min-height:48px}
+.botao:hover{background:var(--azul-e)}.botao--sec{background:var(--papel);color:var(--azul);border:1.5px solid var(--azul)}.botao--sec:hover{background:var(--azul-c)}
+.botao--perigo{background:var(--papel);color:var(--vermelho);border:1.5px solid var(--vermelho)}
+.botao--largo{width:100%}
+.acoes{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.2rem}
+form.f{display:grid;gap:.9rem}
+.grade{display:grid;gap:.9rem}@media(min-width:640px){.grade{grid-template-columns:1fr 1fr}.grade .cheia{grid-column:1/-1}}
+label{display:block;font-weight:600;font-size:.95rem}
+label small{font-weight:400;color:var(--tinta-2)}
+input,select,textarea{display:block;width:100%;margin-top:.3rem;font:inherit;font-size:16px;padding:.7rem .75rem;border:1.5px solid var(--linha);border-radius:8px;background:#fff;color:var(--tinta);min-height:48px}
+input:focus,select:focus,textarea:focus,.botao:focus-visible,a:focus-visible{outline:3px solid var(--amarelo);outline-offset:1px;border-color:var(--azul)}
+.marcar{display:flex;align-items:center;gap:.6rem;font-weight:500}.marcar input{width:1.3rem;height:1.3rem;min-height:0;margin:0;flex:none}
+.erro{color:var(--vermelho);font-size:.88rem;font-weight:600;display:block;margin-top:.25rem}
+[aria-invalid=true]{border-color:var(--vermelho)}
+.aviso{border-left:4px solid var(--amarelo);background:#fffbea;padding:.75rem 1rem;border-radius:0 var(--raio) var(--raio) 0;margin:0 0 1rem}
+.aviso--ok{border-color:var(--verde);background:#eaf6ef}.aviso--erro{border-color:var(--vermelho);background:#fdecea}
+.dados{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;margin:0}.dados dt{color:var(--tinta-2)}.dados dd{margin:0;font-weight:600}
+.selo{display:inline-block;font-size:.78rem;font-weight:700;padding:.1rem .5rem;border-radius:99px;background:var(--azul-c);color:var(--azul)}
+.selo--cinza{background:#e7eaee;color:var(--tinta-2)}
+.tabela{width:100%;border-collapse:collapse;font-size:.92rem;background:var(--papel)}.tabela th,.tabela td{text-align:left;padding:.55rem .6rem;border-bottom:1px solid var(--linha)}
+.rolar{overflow-x:auto;border:1px solid var(--linha);border-radius:var(--raio)}
+details summary{cursor:pointer;font-weight:650;color:var(--azul);padding:.4rem 0}
+.mini{font-size:.88rem;color:var(--tinta-2)}
+.centro{max-width:420px;margin:2rem auto}
+`);
+
+export function layout(titulo: string, corpo: H, o: { usuario?: Usuario | null } = {}) {
+  return html`<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1f3b7a">
+<title>${titulo} · Cálculo em Dia Empresas</title><link rel="icon" href="https://calculoemdia.com.br/favicon.svg"><style>${CSS}</style></head>
+<body><header class="topo"><div class="topo__in"><a class="logo" href="/">${LOGO}<span>Cálculo<span class="logo__d">em Dia</span></span><span class="logo__p">Empresas</span></a>
+${o.usuario ? html`<form method="post" action="/sair"><button type="submit">Sair</button></form>` : ""}</div></header>
+<main>${corpo}</main>
+<script>
+document.querySelectorAll("[data-mascara]").forEach(function(i){i.addEventListener("input",function(){var d=i.value.replace(/\\D/g,"");var t=i.dataset.mascara;
+if(t==="cpf"){d=d.slice(0,11);i.value=d.replace(/(\\d{3})(\\d)/,"$1.$2").replace(/(\\d{3})(\\d)/,"$1.$2").replace(/(\\d{3})(\\d{1,2})$/,"$1-$2")}
+if(t==="cnpj"){d=d.slice(0,14);i.value=d.replace(/(\\d{2})(\\d)/,"$1.$2").replace(/(\\d{3})(\\d)/,"$1.$2").replace(/(\\d{3})(\\d)/,"$1/$2").replace(/(\\d{4})(\\d{1,2})$/,"$1-$2")}})});
+document.querySelectorAll("form[data-confirma]").forEach(function(f){f.addEventListener("submit",function(e){if(!confirm(f.dataset.confirma))e.preventDefault()})});
+</script></body></html>`;
+}
+
+// Campos de formulário -------------------------------------------------------
+
+function campo(
+  nome: string,
+  rotulo: string,
+  v: Valores,
+  e: Erros,
+  o: { tipo?: string; dica?: string; obrig?: boolean; mascara?: string; modo?: string; cheia?: boolean; auto?: string; passo?: string } = {},
+) {
+  const erro = e?.[nome];
+  return html`<label class="${o.cheia ? "cheia" : ""}">${rotulo}${o.dica ? html` <small>${o.dica}</small>` : ""}
+<input name="${nome}" id="${nome}" type="${o.tipo ?? "text"}" value="${v[nome] ?? ""}" ${o.obrig ? raw("required") : ""}
+ ${o.mascara ? raw(`data-mascara="${o.mascara}"`) : ""} ${o.modo ? raw(`inputmode="${o.modo}"`) : ""} ${o.auto ? raw(`autocomplete="${o.auto}"`) : ""}
+ ${o.passo ? raw(`step="${o.passo}"`) : ""} ${erro ? raw('aria-invalid="true"') : ""}>
+${erro ? html`<span class="erro">${erro}</span>` : ""}</label>`;
+}
+
+function escolha(nome: string, rotulo: string, opcoes: [string, string][], v: Valores, o: { cheia?: boolean; dica?: string } = {}) {
+  const atual = String(v[nome] ?? opcoes[0][0]);
+  return html`<label class="${o.cheia ? "cheia" : ""}">${rotulo}${o.dica ? html` <small>${o.dica}</small>` : ""}<select name="${nome}">
+${opcoes.map(([valor, texto]) => html`<option value="${valor}" ${valor === atual ? raw("selected") : ""}>${texto}</option>`)}</select></label>`;
+}
+
+const marcar = (nome: string, rotulo: string, v: Valores, cheia = true) =>
+  html`<label class="marcar ${cheia ? "cheia" : ""}"><input type="checkbox" name="${nome}" value="1" ${v[nome] && v[nome] !== "0" ? raw("checked") : ""}> ${rotulo}</label>`;
+
+const resumoErros = (e: Erros) => (e && Object.keys(e).length ? html`<p class="aviso aviso--erro" role="alert">Confira os campos marcados.</p>` : "");
+const migalha = (href: string, texto: string) => html`<a class="migalha" href="${href}">${icone("voltar")} ${texto}</a>`;
+
+// Acesso -------------------------------------------------------------------
+
+export const telaEntrar = (o: { erro?: string; email?: string } = {}) =>
+  layout(
+    "Entrar",
+    html`<div class="centro"><h1>Entrar</h1>
+<p>Digite seu e-mail. Enviamos um link para você entrar, sem senha.</p>
+${o.erro ? html`<p class="aviso aviso--erro" role="alert">${o.erro}</p>` : ""}
+<form class="f" method="post" action="/entrar">
+${campo("email", "E-mail", { email: o.email ?? "" }, undefined, { tipo: "email", obrig: true, auto: "email", modo: "email" })}
+<button class="botao botao--largo" type="submit">Receber link</button></form>
+<p class="mini">Ao entrar, você concorda com a <a href="https://calculoemdia.com.br/privacidade/">política de privacidade</a>.</p></div>`,
+  );
+
+export const telaEnviado = (email: string, linkDev?: string) =>
+  layout(
+    "Confira seu e-mail",
+    html`<div class="centro"><h1>Confira seu e-mail</h1>
+<p>Se <strong>${email}</strong> puder entrar, o link chega em instantes. Ele vale por 15 minutos.</p>
+<p class="mini">Não chegou? Veja a caixa de spam ou <a href="/entrar">peça outro</a>.</p>
+${linkDev ? html`<p class="aviso">Ambiente de teste: <a href="${linkDev}">abrir o link</a></p>` : ""}</div>`,
+  );
+
+export const telaLink = (token: string) =>
+  layout(
+    "Entrar",
+    html`<div class="centro"><h1>Entrar no Cálculo em Dia Empresas</h1>
+<form class="f" method="post" action="/entrar/link"><input type="hidden" name="t" value="${token}">
+<button class="botao botao--largo" type="submit">Entrar agora</button></form></div>`,
+  );
+
+export const telaLinkInvalido = () =>
+  layout(
+    "Link expirado",
+    html`<div class="centro"><h1>Este link não vale mais</h1><p>Ele já foi usado ou passou de 15 minutos.</p>
+<a class="botao botao--largo" href="/entrar">Pedir um novo link</a></div>`,
+  );
+
+// Painel -------------------------------------------------------------------
+
+export const telaPainel = (u: Usuario, empresas: EmpresaResumo[]) =>
+  layout(
+    "Suas empresas",
+    html`<h1>Suas empresas</h1>
+${
+  empresas.length
+    ? html`<ul class="lista">${empresas.map(
+        (e) => html`<li><a class="item" href="/e/${e.id}">${icone("predio")}<span class="item__t"><span class="item__n">${nomeEmpresa(e)}</span>
+<span class="item__s">${mascararCNPJ(e.cnpj)} · ${PAPEL_NOME[e.papel]}</span></span><span class="item__s">${e.ativos} func.</span></a></li>`,
+      )}</ul>`
+    : html`<div class="cartao"><p><strong>Comece cadastrando sua empresa.</strong></p><p class="mini">Leva um minuto. Depois você adiciona os funcionários.</p></div>`
+}
+<div class="acoes"><a class="botao" href="/empresas/nova">${icone("mais")} Cadastrar empresa</a></div>
+<p class="mini" style="margin-top:2rem">Conectado como ${u.email}</p>`,
+    { usuario: u },
+  );
+
+// Empresa ------------------------------------------------------------------
+
+const REGIMES_OP: [string, string][] = [
+  ["simples", "Simples Nacional"],
+  ["presumido", "Lucro Presumido"],
+  ["real", "Lucro Real"],
+  ["mei", "MEI"],
+];
+
+export function telaFormEmpresa(u: Usuario, v: Valores, e: Erros, o: { acao: string; titulo: string; voltar: [string, string] }) {
+  return layout(
+    o.titulo,
+    html`${migalha(o.voltar[0], o.voltar[1])}<h1>${o.titulo}</h1>${resumoErros(e)}
+<form class="f" method="post" action="${o.acao}"><div class="grade">
+${campo("cnpj", "CNPJ", v, e, { obrig: true, mascara: "cnpj", modo: "numeric" })}
+${campo("razao_social", "Razão social", v, e, { obrig: true })}
+${campo("nome_fantasia", "Nome fantasia", v, e, { dica: "(opcional)" })}
+${escolha("regime", "Regime tributário", REGIMES_OP, v)}
+${escolha("uf", "Estado", [["", "Selecione"], ...UFS.map((x) => [x, x] as [string, string])], v)}
+${campo("municipio", "Município", v, e, { dica: "(opcional)" })}
+${campo("convencao", "Convenção coletiva ou sindicato", v, e, { dica: "(opcional)", cheia: true })}
+${marcar("acordo_42h", "Tem acordo coletivo para jornada de 42 horas (regra de transição do fim da 6x1)", v)}
+<details class="cheia"><summary>Encargos (só para Lucro Presumido ou Real)</summary><div class="grade" style="margin-top:.6rem">
+${campo("rat", "RAT (%)", v, e, { modo: "decimal", dica: "1, 2 ou 3" })}
+${campo("fap", "FAP", v, e, { modo: "decimal", dica: "0,50 a 2,00" })}
+${campo("terceiros", "Terceiros (%)", v, e, { modo: "decimal", dica: "ex.: 5,8" })}</div></details>
+</div><button class="botao botao--largo" type="submit">Salvar</button></form>`,
+    { usuario: u },
+  );
+}
+
+export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioLinha[], socios: Socio[], aviso?: string) {
+  const p = permissoes(emp.papel);
+  const plano = PLANOS[emp.plano] ?? PLANOS.teste;
+  const dias = diasAte(emp.teste_ate);
+  return layout(
+    nomeEmpresa(emp),
+    html`${migalha("/", "Empresas")}<h1>${nomeEmpresa(emp)}</h1>
+${aviso ? html`<p class="aviso aviso--ok" role="status">${aviso}</p>` : ""}
+${
+  emp.situacao === "teste"
+    ? html`<p class="aviso">${dias > 0 ? html`Teste grátis: faltam <strong>${dias} ${dias === 1 ? "dia" : "dias"}</strong>.` : html`O teste grátis terminou.`}</p>`
+    : ""
+}
+<h2>Funcionários <span class="selo">${funcionarios.length}${plano.limite !== Infinity ? ` de ${plano.limite}` : ""}</span></h2>
+${
+  funcionarios.length
+    ? html`<ul class="lista">${funcionarios.map(
+        (f) => html`<li><a class="item" href="/e/${emp.id}/funcionarios/${f.id}">${icone("socio")}<span class="item__t"><span class="item__n">${f.nome}</span>
+<span class="item__s">${f.cargo ?? "Sem cargo"} · desde ${dataBR(f.admissao)}</span></span><span class="item__v">${moeda(f.salario)}</span></a></li>`,
+      )}</ul>`
+    : html`<div class="lista"><p class="vazio">Nenhum funcionário ainda.</p></div>`
+}
+${p.editarPessoas ? html`<div class="acoes"><a class="botao" href="/e/${emp.id}/funcionarios/novo">${icone("mais")} Adicionar funcionário</a>
+<a class="botao botao--sec" href="/e/${emp.id}/funcionarios?todos=1">Ver desligados</a></div>` : ""}
+<h2>Mais</h2><nav class="atalhos">
+<a class="atalho" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios <span class="selo selo--cinza">${socios.length}</span></a>
+${p.empresa ? html`<a class="atalho" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
+${p.equipe ? html`<a class="atalho" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}
+${p.auditoria ? html`<a class="atalho" href="/e/${emp.id}/historico">${icone("lista")} Histórico de acessos</a>` : ""}
+</nav>
+<p class="mini">Seu acesso: ${PAPEL_NOME[emp.papel]} · Plano: ${plano.nome}</p>`,
+    { usuario: u },
+  );
+}
+
+export const telaDesligados = (u: Usuario, emp: Empresa, lista: FuncionarioLinha[]) =>
+  layout(
+    "Todos os funcionários",
+    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Todos os funcionários</h1>
+<ul class="lista">${
+      lista.length
+        ? lista.map(
+            (f) => html`<li><a class="item" href="/e/${emp.id}/funcionarios/${f.id}"><span class="item__t"><span class="item__n">${f.nome}</span>
+<span class="item__s">${f.desligamento ? `Desligado em ${dataBR(f.desligamento)}` : "Ativo"}</span></span></a></li>`,
+          )
+        : html`<li class="vazio">Nenhum funcionário.</li>`
+    }</ul>`,
+    { usuario: u },
+  );
+
+// Funcionário ----------------------------------------------------------------
+
+const ESCALAS_OP: [string, string][] = [
+  ["5x2", "5x2 (segunda a sexta)"],
+  ["6x1", "6x1"],
+  ["12x36", "12x36"],
+  ["outra", "Outra"],
+];
+
+export function telaFormFuncionario(u: Usuario, emp: Empresa, v: Valores, e: Erros, o: { acao: string; novo: boolean; voltar: string }) {
+  return layout(
+    o.novo ? "Novo funcionário" : "Editar funcionário",
+    html`${migalha(o.voltar, "Voltar")}<h1>${o.novo ? "Novo funcionário" : "Editar funcionário"}</h1>${resumoErros(e)}
+<form class="f" method="post" action="${o.acao}"><div class="grade">
+${campo("nome", "Nome completo", v, e, { obrig: true, cheia: true, auto: "off" })}
+${campo("cpf", "CPF", v, e, { obrig: true, mascara: "cpf", modo: "numeric", auto: "off" })}
+${campo("admissao", "Admissão", v, e, { obrig: true, tipo: "date" })}
+${o.novo ? campo("salario", "Salário", v, e, { obrig: true, modo: "decimal", dica: "(mensal ou valor da hora)" }) : ""}
+${escolha("tipo_salario", "Forma de pagamento", [["mensal", "Mensalista"], ["hora", "Horista"]], v)}
+${campo("cargo", "Cargo", v, e)}
+${escolha("escala", "Escala", ESCALAS_OP, v)}
+${campo("jornada_semanal", "Jornada semanal (horas)", { ...v, jornada_semanal: v.jornada_semanal ?? 44 }, e, { modo: "decimal" })}
+${campo("dependentes_ir", "Dependentes no IR", { ...v, dependentes_ir: v.dependentes_ir ?? 0 }, e, { modo: "numeric" })}
+${campo("filhos_salario_familia", "Filhos para salário-família", { ...v, filhos_salario_familia: v.filhos_salario_familia ?? 0 }, e, { modo: "numeric", dica: "(até 14 anos)" })}
+<details class="cheia"><summary>Mais dados (opcionais)</summary><div class="grade" style="margin-top:.6rem">
+${campo("pis", "PIS/NIS", v, e, { modo: "numeric", auto: "off" })}
+${campo("nascimento", "Nascimento", v, e, { tipo: "date" })}
+${campo("cbo", "CBO", v, e, { modo: "numeric" })}
+${campo("banco", "Conta ou chave Pix para pagamento", v, e, { auto: "off" })}
+${campo("vale_transporte", "Vale-transporte por mês (R$)", v, e, { modo: "decimal" })}
+${campo("adiantamento_pct", "Adiantamento (% do salário)", v, e, { modo: "decimal", dica: "ex.: 40" })}
+${escolha("insalubridade", "Insalubridade", [["0", "Não tem"], ["10", "Grau mínimo (10%)"], ["20", "Grau médio (20%)"], ["40", "Grau máximo (40%)"]], v)}
+${marcar("periculosidade", "Recebe periculosidade (30%)", v)}
+</div></details></div>
+<p class="mini">CPF, PIS, nascimento e conta ficam guardados com criptografia.</p>
+<button class="botao botao--largo" type="submit">Salvar</button></form>`,
+    { usuario: u },
+  );
+}
+
+export function telaFuncionario(u: Usuario, emp: Empresa, f: Funcionario, salarios: Salario[], o: { aviso?: string; erros?: Erros; v?: Valores } = {}) {
+  const p = permissoes(emp.papel);
+  const atual = salarios.find((s) => s.vigencia <= new Date().toISOString().slice(0, 10)) ?? salarios[salarios.length - 1];
+  const hoje = new Date().toISOString().slice(0, 10);
+  return layout(
+    f.nome,
+    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>${f.nome}</h1>
+${o.aviso ? html`<p class="aviso aviso--ok" role="status">${o.aviso}</p>` : ""}
+${f.desligamento ? html`<p class="aviso">Desligado em ${dataBR(f.desligamento)}.</p>` : ""}
+<div class="cartao"><dl class="dados">
+<dt>Salário</dt><dd>${moeda(atual?.valor)}${f.tipo_salario === "hora" ? " / hora" : ""}</dd>
+<dt>Cargo</dt><dd>${f.cargo ?? "—"}</dd>
+<dt>Admissão</dt><dd>${dataBR(f.admissao)}</dd>
+<dt>Escala</dt><dd>${f.escala} · ${String(f.jornada_semanal).replace(".", ",")}h por semana</dd>
+<dt>Dependentes IR</dt><dd>${f.dependentes_ir}</dd>
+${p.verSensivel ? html`<dt>CPF</dt><dd>${f.cpf ? mascararCPF(f.cpf) : "—"}</dd><dt>PIS</dt><dd>${f.pis ?? "—"}</dd>
+<dt>Nascimento</dt><dd>${dataBR(f.nascimento)}</dd><dt>Pagamento</dt><dd>${f.banco ?? "—"}</dd>` : ""}
+</dl>
+${p.editarPessoas ? html`<div class="acoes"><a class="botao botao--sec" href="/e/${emp.id}/funcionarios/${f.id}/editar">Editar dados</a></div>` : ""}</div>
+
+<h2>Histórico de salário</h2>
+<div class="rolar"><table class="tabela"><thead><tr><th>Desde</th><th>Valor</th><th>Motivo</th></tr></thead><tbody>
+${salarios.map((s) => html`<tr><td>${dataBR(s.vigencia)}</td><td>${moeda(s.valor)}</td><td>${MOTIVO_NOME[s.motivo] ?? s.motivo}</td></tr>`)}
+</tbody></table></div>
+${
+  p.editarPessoas && !f.desligamento
+    ? html`<details ${o.erros ? raw("open") : ""}><summary>Registrar novo salário</summary>${resumoErros(o.erros)}
+<form class="f" method="post" action="/e/${emp.id}/funcionarios/${f.id}/salario"><div class="grade">
+${campo("valor", "Novo salário", o.v ?? {}, o.erros, { obrig: true, modo: "decimal" })}
+${campo("vigencia", "Vale a partir de", o.v ?? { vigencia: hoje }, o.erros, { obrig: true, tipo: "date" })}
+${escolha("motivo", "Motivo", [["reajuste", "Reajuste"], ["promocao", "Promoção"], ["dissidio", "Dissídio"], ["correcao", "Correção de cadastro"]], o.v ?? {})}
+</div><button class="botao" type="submit">Registrar</button></form></details>`
+    : ""
+}
+${
+  p.editarPessoas
+    ? f.desligamento
+      ? html`<h2>Desligamento</h2><form method="post" action="/e/${emp.id}/funcionarios/${f.id}/reativar" data-confirma="Reativar este funcionário?">
+<button class="botao botao--sec" type="submit">Desfazer desligamento</button></form>`
+      : html`<h2>Desligamento</h2><details><summary>Registrar desligamento</summary>
+<form class="f" method="post" action="/e/${emp.id}/funcionarios/${f.id}/desligar" data-confirma="Confirmar o desligamento?"><div class="grade">
+${campo("data", "Data do desligamento", { data: hoje }, undefined, { obrig: true, tipo: "date" })}
+${escolha("motivo", "Motivo", [["sem-justa-causa", "Dispensa sem justa causa"], ["pedido", "Pedido de demissão"], ["justa-causa", "Justa causa"], ["acordo", "Acordo (art. 484-A)"], ["fim-contrato", "Fim de contrato"], ["outro", "Outro"]], {})}
+</div><button class="botao botao--perigo" type="submit">Desligar</button></form>
+<p class="mini">Para calcular as verbas, use a <a href="https://calculoemdia.com.br/trabalhista/calculadora-de-rescisao/">calculadora de rescisão</a>.</p></details>`
+    : ""
+}`,
+    { usuario: u },
+  );
+}
+
+// Sócios ---------------------------------------------------------------------
+
+export const telaSocios = (u: Usuario, emp: Empresa, socios: Socio[], o: { v?: Valores; erros?: Erros; aviso?: string } = {}) => {
+  const p = permissoes(emp.papel);
+  return layout(
+    "Sócios",
+    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Sócios e pró-labore</h1>
+${o.aviso ? html`<p class="aviso aviso--ok" role="status">${o.aviso}</p>` : ""}
+<ul class="lista">${
+      socios.length
+        ? socios.map(
+            (s) => html`<li><div class="item"><span class="item__t"><span class="item__n">${s.nome}</span>
+<span class="item__s">${s.saida ? `Saiu em ${dataBR(s.saida)}` : `${s.dependentes_ir} dependente(s) no IR`}</span></span><span class="item__v">${moeda(s.pro_labore)}</span></div>
+${p.editarPessoas ? html`<details style="padding:0 1rem .8rem"><summary>Alterar</summary><form class="f" method="post" action="/e/${emp.id}/socios/${s.id}"><div class="grade">
+${campo("pro_labore", "Pró-labore", { pro_labore: String(s.pro_labore).replace(".", ",") }, undefined, { modo: "decimal" })}
+${campo("dependentes_ir", "Dependentes no IR", { dependentes_ir: s.dependentes_ir }, undefined, { modo: "numeric" })}
+${campo("saida", "Data de saída da sociedade", { saida: s.saida ?? "" }, undefined, { tipo: "date", dica: "(se saiu)" })}
+</div><button class="botao" type="submit">Salvar</button></form></details>` : ""}</li>`,
+          )
+        : html`<li class="vazio">Nenhum sócio cadastrado.</li>`
+    }</ul>
+${p.editarPessoas ? html`<h2>Adicionar sócio</h2>${resumoErros(o.erros)}<form class="f" method="post" action="/e/${emp.id}/socios"><div class="grade">
+${campo("nome", "Nome completo", o.v ?? {}, o.erros, { obrig: true })}
+${campo("cpf", "CPF", o.v ?? {}, o.erros, { obrig: true, mascara: "cpf", modo: "numeric" })}
+${campo("pro_labore", "Pró-labore mensal", o.v ?? {}, o.erros, { modo: "decimal" })}
+${campo("dependentes_ir", "Dependentes no IR", o.v ?? { dependentes_ir: 0 }, o.erros, { modo: "numeric" })}
+</div><button class="botao" type="submit">Adicionar</button></form>` : ""}`,
+    { usuario: u },
+  );
+};
+
+// Equipe e auditoria -----------------------------------------------------------
+
+export const telaEquipe = (u: Usuario, emp: Empresa, d: { membros: Membro[]; convites: Convite[] }, o: { aviso?: string; erro?: string } = {}) =>
+  layout(
+    "Quem acessa",
+    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Quem acessa</h1>
+${o.aviso ? html`<p class="aviso aviso--ok" role="status">${o.aviso}</p>` : ""}${o.erro ? html`<p class="aviso aviso--erro" role="alert">${o.erro}</p>` : ""}
+<ul class="lista">${d.membros.map(
+      (m) => html`<li><div class="item"><span class="item__t"><span class="item__n">${m.email}</span><span class="item__s">${PAPEL_NOME[m.papel]}</span></span>
+${m.usuario_id !== u.id ? html`<form method="post" action="/e/${emp.id}/equipe/remover" data-confirma="Remover o acesso de ${m.email}?"><input type="hidden" name="usuario" value="${m.usuario_id}"><button class="botao botao--perigo" type="submit">Remover</button></form>` : html`<span class="selo">Você</span>`}</div></li>`,
+    )}
+${d.convites.map(
+  (c) => html`<li><div class="item"><span class="item__t"><span class="item__n">${c.email}</span><span class="item__s">${PAPEL_NOME[c.papel]} · convite aguardando o primeiro acesso</span></span>
+<form method="post" action="/e/${emp.id}/equipe/cancelar"><input type="hidden" name="convite" value="${c.id}"><button class="botao botao--sec" type="submit">Cancelar</button></form></div></li>`,
+)}</ul>
+<h2>Dar acesso</h2><form class="f" method="post" action="/e/${emp.id}/equipe"><div class="grade">
+${campo("email", "E-mail da pessoa", {}, undefined, { tipo: "email", obrig: true, modo: "email" })}
+${escolha("papel", "Acesso", [["contador", "Contador — vê e altera tudo, menos quem acessa"], ["auxiliar", "Auxiliar — vê a lista, sem dados pessoais"], ["dono", "Dono — acesso total"]], {})}
+</div><button class="botao" type="submit">Dar acesso</button></form>
+<p class="mini">A pessoa entra com o próprio e-mail em app.calculoemdia.com.br.</p>`,
+    { usuario: u },
+  );
+
+const ACAO_NOME: Record<string, string> = { ver: "Viu", criar: "Cadastrou", alterar: "Alterou", excluir: "Excluiu", exportar: "Exportou", fechar: "Fechou", entrar: "Entrou", desligar: "Desligou", acesso: "Alterou acesso" };
+
+export const telaAuditoria = (u: Usuario, emp: Empresa, registros: RegistroAuditoria[]) =>
+  layout(
+    "Histórico de acessos",
+    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Histórico de acessos</h1><p class="mini">Últimos 200 registros.</p>
+<div class="rolar"><table class="tabela"><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th></tr></thead><tbody>
+${registros.map(
+  (r) => html`<tr><td>${new Date(r.quando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</td><td>${r.email ?? "—"}</td>
+<td>${ACAO_NOME[r.acao] ?? r.acao} ${r.entidade ?? ""}${r.detalhe ? html` <span class="mini">(${r.detalhe})</span>` : ""}</td></tr>`,
+)}</tbody></table></div>`,
+    { usuario: u },
+  );
+
+export const telaNaoEncontrado = (u: Usuario | null) =>
+  layout("Não encontrado", html`<div class="centro"><h1>Não encontrado</h1><p>Esta página não existe ou você não tem acesso a ela.</p><a class="botao" href="/">Voltar ao início</a></div>`, { usuario: u });
+
+export const telaLimitePlano = (u: Usuario, emp: Empresa) =>
+  layout(
+    "Limite do plano",
+    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Limite do plano atingido</h1>
+<p>O plano ${PLANOS[emp.plano].nome} permite até ${PLANOS[emp.plano].limite} funcionários ativos. Para adicionar mais, mude de plano.</p>`,
+    { usuario: u },
+  );

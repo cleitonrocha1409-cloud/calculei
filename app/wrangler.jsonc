@@ -1,0 +1,11 @@
+{
+  // Cálculo em Dia Empresas: o sistema pago, em app.calculoemdia.com.br.
+  // Usa o mesmo motor de cálculo do site (../src/lib). Esquema do banco em src/esquema.sql.
+  // Segredos (configurar no painel do Cloudflare, nunca no código): APP_CHAVE, RESEND_API_KEY.
+  "name": "calculoemdia-app",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-12",
+  "routes": [{ "pattern": "app.calculoemdia.com.br", "custom_domain": true }],
+  "d1_databases": [{ "binding": "APP", "database_name": "calculoemdia-app", "database_id": "f6f9df3c-05b3-4f45-a8b8-b33aa6334043" }],
+  "observability": { "enabled": true }
+}
