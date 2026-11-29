@@ -94,6 +94,21 @@ app.post("/sair", async (c) => {
   return c.redirect("/entrar", 303);
 });
 
+// Gera a chave APP_CHAVE no próprio navegador: o valor nunca passa pelo servidor nem fica guardado.
+app.get("/gerar-chave", (c) =>
+  c.html(
+    t.layout(
+      "Gerar chave",
+      html`<div class="centro"><h1>Chave de criptografia</h1>
+<p>Esta chave é gerada no seu navegador e não é enviada a lugar nenhum. Copie e cole no Cloudflare como o segredo <strong>APP_CHAVE</strong>.</p>
+<p class="aviso">Guarde uma cópia em local seguro. Se a chave for trocada ou perdida depois do cadastro de funcionários, os dados pessoais deixam de poder ser lidos.</p>
+<input id="chave" readonly style="font-family:monospace"><div class="acoes"><button class="botao" type="button" id="copiar">Copiar</button></div></div>
+<script>var b=new Uint8Array(32);crypto.getRandomValues(b);var k=btoa(String.fromCharCode.apply(null,b));var i=document.getElementById("chave");i.value=k;
+document.getElementById("copiar").onclick=function(){navigator.clipboard.writeText(k);this.textContent="Copiado"};</script>`,
+    ),
+  ),
+);
+
 // Daqui em diante, só com sessão.
 app.use("*", async (c, next) => {
   const u = await usuarioDaSessao(c.env, getCookie(c, COOKIE));
