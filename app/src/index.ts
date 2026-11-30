@@ -11,6 +11,7 @@ import {
   cookieSessao,
   criarLink,
   encerrarSessao,
+  enviarEmail,
   enviarLink,
   ipHash,
   podeEntrar,
@@ -25,6 +26,8 @@ import * as tf from "./paginas-folha";
 import * as tfe from "./paginas-ferias";
 import * as te from "./paginas-escala";
 import * as escalas from "./escalas";
+import * as adm from "./admin";
+import * as ta from "./paginas-admin";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
 import { conferirPedido, documentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
 import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
@@ -151,12 +154,14 @@ app.post("/empresas/nova", async (c) => {
 app.use("/e/:id/*", async (c, next) => {
   const emp = await db.empresaDoUsuario(c.env, c.req.param("id"), c.get("usuario").id);
   if (!emp) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  if (emp.situacao === "bloqueada") return c.html(t.telaBloqueada(c.get("usuario"), emp), 403);
   c.set("empresa", emp);
   await next();
 });
 app.use("/e/:id", async (c, next) => {
   const emp = await db.empresaDoUsuario(c.env, c.req.param("id"), c.get("usuario").id);
   if (!emp) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  if (emp.situacao === "bloqueada") return c.html(t.telaBloqueada(c.get("usuario"), emp), 403);
   c.set("empresa", emp);
   await next();
 });
@@ -967,6 +972,169 @@ app.post("/e/:id/escalas/:eid/excluir", async (c) => {
   await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "excluir", entidade: "escala", entidade_id: eid, ip_hash: c.get("ip") });
   return c.redirect(`/e/${emp.id}/escalas`, 303);
 });
+
+// Fale conosco (cliente) ---------------------------------------------------------------
+
+const avisarAdmins = async (env: Env, assunto: string, de: string, texto: string, conversaId: string) => {
+  const para = await adm.emailsAdmins(env);
+  const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+  await enviarEmail(env, para, `Nova mensagem: ${assunto}`, `${de} escreveu:\n\n${texto}\n\nhttps://app.calculoemdia.com.br/admin/mensagens/${conversaId}`,
+    `<p><strong>${esc(de)}</strong> escreveu:</p><blockquote style="border-left:3px solid #ffe27a;padding-left:.8rem;white-space:pre-wrap">${esc(texto)}</blockquote><p><a href="https://app.calculoemdia.com.br/admin/mensagens/${conversaId}">Responder no painel</a></p>`);
+};
+
+app.get("/mensagens", async (c) => {
+  const u = c.get("usuario");
+  return c.html(ta.telaMinhasMensagens(u, await adm.conversasDoUsuario(c.env, u.id), c.env.WHATSAPP));
+});
+
+app.get("/mensagens/nova", async (c) => {
+  const u = c.get("usuario");
+  const emps = (await db.empresasDoUsuario(c.env, u.id)).map((e) => ({ id: e.id, nome: e.nome_fantasia || e.razao_social }));
+  return c.html(ta.telaNovaMensagem(u, emps));
+});
+
+app.post("/mensagens/nova", async (c) => {
+  const u = c.get("usuario");
+  const v = await campos(c);
+  const emps = await db.empresasDoUsuario(c.env, u.id);
+  const assunto = String(v.assunto ?? "").trim().slice(0, 120);
+  const texto = String(v.texto ?? "").trim().slice(0, 4000);
+  if (assunto.length < 3 || texto.length < 3)
+    return c.html(ta.telaNovaMensagem(u, emps.map((e) => ({ id: e.id, nome: e.nome_fantasia || e.razao_social })), "Escreva o assunto e a mensagem.", v), 400);
+  const empresa = emps.find((e) => e.id === v.empresa)?.id ?? null;
+  const id = await adm.novaConversa(c.env, u.id, empresa, assunto, texto, u.email);
+  await avisarAdmins(c.env, assunto, u.email, texto, id);
+  return c.redirect(`/mensagens/${id}`, 303);
+});
+
+async function conversaDoCliente(env: Env, u: Usuario, id: string) {
+  const conv = await adm.obterConversa(env, id);
+  return conv && conv.usuario_id === u.id ? conv : null;
+}
+
+app.get("/mensagens/:cid", async (c) => {
+  const u = c.get("usuario");
+  const conv = await conversaDoCliente(c.env, u, c.req.param("cid"));
+  if (!conv) return c.html(t.telaNaoEncontrado(u), 404);
+  await adm.marcarLida(c.env, conv.id, "cliente");
+  return c.html(ta.telaConversa(u, conv, await adm.mensagensDa(c.env, conv.id), "cliente"));
+});
+
+app.post("/mensagens/:cid", async (c) => {
+  const u = c.get("usuario");
+  const conv = await conversaDoCliente(c.env, u, c.req.param("cid"));
+  if (!conv || conv.comunicado) return c.html(t.telaNaoEncontrado(u), 404);
+  const texto = String((await campos(c)).texto ?? "").trim().slice(0, 4000);
+  if (texto) {
+    await adm.responder(c.env, conv.id, "cliente", u.email, texto);
+    await avisarAdmins(c.env, conv.assunto, u.email, texto, conv.id);
+  }
+  return c.redirect(`/mensagens/${conv.id}`, 303);
+});
+
+// Administração ------------------------------------------------------------------------
+
+app.use("/admin/*", async (c, next) => {
+  if (!(await adm.ehAdmin(c.env, c.get("usuario").email))) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  await next();
+});
+app.use("/admin", async (c, next) => {
+  if (!(await adm.ehAdmin(c.env, c.get("usuario").email))) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  await next();
+});
+
+const auditarAdmin = (c: Context<{ Bindings: Env; Variables: Vars }, any>, acao: string, empresa: string | null, detalhe: string) =>
+  auditar(c.env, { empresa_id: empresa, usuario_id: c.get("usuario").id, acao, entidade: "administração", detalhe, ip_hash: c.get("ip") });
+
+app.get("/admin", async (c) => c.html(ta.telaAdmin(c.get("usuario"), await adm.clientes(c.env), hojeBR())));
+
+app.get("/admin/e/:eid", async (c) => {
+  const eid = c.req.param("eid");
+  const cs = await adm.clientes(c.env);
+  const cli = cs.find((x) => x.id === eid);
+  if (!cli) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  const convs = (await adm.conversasAdmin(c.env, "todas")).filter((x) => x.empresa_id === eid);
+  const avisos: Record<string, string> = { teste: "Teste estendido.", link: "Link de acesso enviado ao dono.", bloqueio: "Acesso atualizado." };
+  return c.html(ta.telaAdminCliente(c.get("usuario"), cli, await adm.uso(c.env, eid), convs, avisos[c.req.query("ok") ?? ""]));
+});
+
+app.post("/admin/e/:eid/teste", async (c) => {
+  const eid = c.req.param("eid");
+  const dias = Number((await campos(c)).dias) === 14 ? 14 : 7;
+  await adm.estenderTeste(c.env, eid, dias);
+  await auditarAdmin(c, "alterar", eid, `teste estendido em ${dias} dias`);
+  return c.redirect(`/admin/e/${eid}?ok=teste`, 303);
+});
+
+app.post("/admin/e/:eid/bloqueio", async (c) => {
+  const eid = c.req.param("eid");
+  const bloquear = (await campos(c)).bloquear === "1";
+  await adm.definirBloqueio(c.env, eid, bloquear);
+  await auditarAdmin(c, "alterar", eid, bloquear ? "acesso bloqueado" : "acesso desbloqueado");
+  return c.redirect(`/admin/e/${eid}?ok=bloqueio`, 303);
+});
+
+app.post("/admin/e/:eid/link", async (c) => {
+  const eid = c.req.param("eid");
+  const cli = (await adm.clientes(c.env)).find((x) => x.id === eid);
+  const email = cli?.donos?.split(", ")[0];
+  if (email) {
+    const r = await criarLink(c.env, email, new URL(c.req.url).origin, c.get("ip"));
+    if ("link" in r) await enviarLink(c.env, email, r.link);
+  }
+  await auditarAdmin(c, "acesso", eid, "link de acesso reenviado ao dono");
+  return c.redirect(`/admin/e/${eid}?ok=link`, 303);
+});
+
+app.get("/admin/mensagens", async (c) => {
+  const todas = c.req.query("todas") === "1";
+  return c.html(ta.telaAdminMensagens(c.get("usuario"), await adm.conversasAdmin(c.env, todas ? "todas" : "abertas"), todas ? "todas" : "abertas"));
+});
+
+app.get("/admin/mensagens/:cid", async (c) => {
+  const conv = await adm.obterConversa(c.env, c.req.param("cid"));
+  if (!conv) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  await adm.marcarLida(c.env, conv.id, "admin");
+  return c.html(ta.telaConversa(c.get("usuario"), conv, await adm.mensagensDa(c.env, conv.id), "admin"));
+});
+
+app.post("/admin/mensagens/:cid", async (c) => {
+  const u = c.get("usuario");
+  const conv = await adm.obterConversa(c.env, c.req.param("cid"));
+  if (!conv) return c.html(t.telaNaoEncontrado(u), 404);
+  const texto = String((await campos(c)).texto ?? "").trim().slice(0, 4000);
+  if (texto) {
+    await adm.responder(c.env, conv.id, "admin", u.email, texto);
+    const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+    await enviarEmail(c.env, [conv.email], `Resposta: ${conv.assunto}`, `A equipe do Cálculo em Dia respondeu:\n\n${texto}\n\nhttps://app.calculoemdia.com.br/mensagens/${conv.id}`,
+      `<p>A equipe do Cálculo em Dia respondeu sua mensagem <strong>${esc(conv.assunto)}</strong>:</p><blockquote style="border-left:3px solid #ffe27a;padding-left:.8rem;white-space:pre-wrap">${esc(texto)}</blockquote><p><a href="https://app.calculoemdia.com.br/mensagens/${conv.id}">Ver a conversa</a></p>`);
+  }
+  return c.redirect(`/admin/mensagens/${conv.id}`, 303);
+});
+
+app.post("/admin/mensagens/:cid/encerrar", async (c) => {
+  await adm.encerrar(c.env, c.req.param("cid"));
+  return c.redirect("/admin/mensagens", 303);
+});
+
+app.get("/admin/comunicado", (c) => c.html(ta.telaComunicado(c.get("usuario"))));
+app.post("/admin/comunicado", async (c) => {
+  const u = c.get("usuario");
+  const v = await campos(c);
+  const assunto = String(v.assunto ?? "").trim().slice(0, 120);
+  const texto = String(v.texto ?? "").trim().slice(0, 4000);
+  if (assunto.length < 3 || texto.length < 3) return c.html(ta.telaComunicado(u, "Escreva o assunto e a mensagem."), 400);
+  const emails = await adm.comunicado(c.env, assunto, texto, u.email);
+  if (v.email) {
+    const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+    for (const e of emails)
+      await enviarEmail(c.env, [e], assunto, `${texto}\n\nhttps://app.calculoemdia.com.br/mensagens`, `<div style="white-space:pre-wrap">${esc(texto)}</div><p><a href="https://app.calculoemdia.com.br/mensagens">Abrir no Cálculo em Dia</a></p>`);
+  }
+  await auditarAdmin(c, "criar", null, `comunicado para ${emails.length} usuários`);
+  return c.html(ta.telaComunicado(u, `Comunicado enviado para ${emails.length} ${emails.length === 1 ? "usuário" : "usuários"}.`));
+});
+
+app.get("/admin/lista", async (c) => c.html(ta.telaAdminLista(c.get("usuario"), await adm.listaEspera(c.env))));
 
 app.notFound((c) => c.html(t.telaNaoEncontrado(c.get("usuario") ?? null), 404));
 app.onError((e, c) => {

@@ -55,7 +55,7 @@ a{color:var(--azul)}
 .logo{display:inline-flex;align-items:center;gap:.3em;color:#fff;text-decoration:none;font-weight:800;letter-spacing:-.02em;font-size:1.1rem;white-space:nowrap}
 .logo__s{width:1.35em;height:1.35em}.logo__d{background:var(--amarelo);color:var(--azul);padding:0 .14em;margin-left:.15em;border-radius:3px}
 .logo__p{font-weight:600;font-size:.78rem;opacity:.85;margin-left:.35rem;letter-spacing:0}
-.topo form{margin:0}.topo button{background:none;border:0;color:#fff;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer;padding:.4rem}
+.topo form{margin:0}.topo__nav{display:flex;align-items:center;gap:.6rem}.topo__nav a{color:#fff;font-size:.9rem}.topo button{background:none;border:0;color:#fff;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer;padding:.4rem}
 main{max-width:960px;margin:0 auto;padding:1rem 1rem 4rem}
 h1{font-size:1.45rem;line-height:1.2;margin:.6rem 0 1rem;letter-spacing:-.01em}h2{font-size:1.1rem;margin:1.6rem 0 .6rem}
 .migalha{display:inline-flex;align-items:center;gap:.2rem;font-size:.9rem;text-decoration:none;margin-top:.4rem}
@@ -96,6 +96,9 @@ input:focus,select:focus,textarea:focus,.botao:focus-visible,a:focus-visible{out
 details summary{cursor:pointer;font-weight:650;color:var(--azul);padding:.4rem 0}
 .mini{font-size:.88rem;color:var(--tinta-2)}
 .centro{max-width:420px;margin:2rem auto}
+.conversa{display:grid;gap:.6rem;margin:1rem 0}.msg{background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.7rem .9rem;max-width:88%}
+.msg--minha{justify-self:end;background:var(--azul-c);border-color:#c9d4ee}.msg__quem{font-size:.8rem;color:var(--tinta-2);margin-bottom:.2rem}.msg__texto{white-space:pre-wrap}
+textarea{resize:vertical}
 @media(min-width:640px){.grade3{grid-template-columns:1fr 1fr 1fr}}
 .lista details>summary{list-style:none;cursor:pointer}.lista details>summary::-webkit-details-marker{display:none}
 .lista details[open]>summary{background:#f6f8fb}
@@ -110,7 +113,7 @@ export function layout(titulo: string, corpo: H, o: { usuario?: Usuario | null }
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1f3b7a">
 <title>${titulo} · Cálculo em Dia Empresas</title><link rel="icon" href="https://calculoemdia.com.br/favicon.svg"><style>${CSS}</style></head>
 <body><header class="topo"><div class="topo__in"><a class="logo" href="/">${LOGO}<span>Cálculo<span class="logo__d">em Dia</span></span><span class="logo__p">Empresas</span></a>
-${o.usuario ? html`<form method="post" action="/sair"><button type="submit">Sair</button></form>` : ""}</div></header>
+${o.usuario ? html`<nav class="topo__nav"><a href="/mensagens">Fale conosco</a><form method="post" action="/sair"><button type="submit">Sair</button></form></nav>` : ""}</div></header>
 <main>${corpo}</main>
 <script>
 document.querySelectorAll("[data-mascara]").forEach(function(i){i.addEventListener("input",function(){var d=i.value.replace(/\\D/g,"");var t=i.dataset.mascara;
@@ -457,5 +460,13 @@ export const telaLimitePlano = (u: Usuario, emp: Empresa) =>
     "Limite do plano",
     html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Limite do plano atingido</h1>
 <p>O plano ${PLANOS[emp.plano].nome} permite até ${PLANOS[emp.plano].limite} funcionários ativos. Para adicionar mais, mude de plano.</p>`,
+    { usuario: u },
+  );
+
+export const telaBloqueada = (u: Usuario, emp: Empresa) =>
+  layout(
+    "Acesso suspenso",
+    html`<div class="centro"><h1>Acesso suspenso</h1><p>O acesso de ${nomeEmpresa(emp)} está suspenso no momento. Os dados continuam guardados.</p>
+<a class="botao botao--largo" href="/mensagens/nova">Falar com a equipe</a></div>`,
     { usuario: u },
   );

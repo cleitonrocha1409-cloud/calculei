@@ -9,6 +9,10 @@ export interface Env {
   MODO?: string;
   /** "aberto" libera o acesso a qualquer e-mail; sem isso, só liberados, usuários e convidados. */
   APP_ACESSO?: string;
+  /** Número do WhatsApp de atendimento (só dígitos, com DDI), para o botão "Falar no WhatsApp". */
+  WHATSAPP?: string;
+  /** Banco da lista de espera do site (só leitura, no painel do administrador). */
+  LISTA?: D1Database;
   /** Só em teste local: endereço usado nos links de acesso. */
   APP_ORIGEM?: string;
 }

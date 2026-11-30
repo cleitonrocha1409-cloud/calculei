@@ -20,9 +20,9 @@ export const permissoes = (p: Papel) => ({
 
 export const PLANOS = {
   teste: { nome: "Teste grátis", limite: 20 },
-  essencial: { nome: "Essencial", limite: 3 },
-  profissional: { nome: "Profissional", limite: 10 },
-  negocio: { nome: "Negócio", limite: Infinity }, // R$ 5 por funcionário acima de 20
+  essencial: { nome: "Essencial", limite: 3, preco: 29 },
+  profissional: { nome: "Profissional", limite: 10, preco: 69 },
+  negocio: { nome: "Negócio", limite: Infinity, preco: 119, extra: 5 }, // R$ 5 por funcionário acima de 20
 } as const;
 export type Plano = keyof typeof PLANOS;
 export const TESTE_DIAS = 14;

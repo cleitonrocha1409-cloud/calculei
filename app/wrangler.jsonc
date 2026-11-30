@@ -6,7 +6,11 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-12",
   "routes": [{ "pattern": "app.calculoemdia.com.br", "custom_domain": true }],
-  "d1_databases": [{ "binding": "APP", "database_name": "calculoemdia-app", "database_id": "f6f9df3c-05b3-4f45-a8b8-b33aa6334043" }],
+  "d1_databases": [
+    { "binding": "APP", "database_name": "calculoemdia-app", "database_id": "f6f9df3c-05b3-4f45-a8b8-b33aa6334043" },
+    // Lista de espera do site, só para leitura no painel /admin.
+    { "binding": "LISTA", "database_name": "calculoemdia-lista", "database_id": "9d7f2b6c-a142-46fe-ab9f-b535ac4ed382" }
+  ],
   "observability": { "enabled": true },
   // Lembretes de guias e férias: todo dia às 11h UTC (8h em Brasília).
   "triggers": { "crons": ["0 11 * * *"] }
