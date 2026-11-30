@@ -22,12 +22,12 @@ type H = HtmlEscapedString | Promise<HtmlEscapedString>;
 type Valores = Record<string, string | number | null | undefined>;
 type Erros = Record<string, string> | undefined;
 
-const moeda = (v: number | null | undefined) =>
+export const moeda = (v: number | null | undefined) =>
   v === null || v === undefined ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const dataBR = (d: string | null | undefined) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "—");
+export const dataBR = (d: string | null | undefined) => (d ? d.slice(0, 10).split("-").reverse().join("/") : "—");
 // teste_ate é o primeiro dia sem acesso; conta os dias que faltam incluindo hoje.
 const diasAte = (d: string | null) => (d ? Math.floor((new Date(`${d}T00:00:00-03:00`).getTime() - Date.now()) / 86400_000) + 1 : 0);
-const nomeEmpresa = (e: { nome_fantasia: string | null; razao_social: string }) => e.nome_fantasia || e.razao_social;
+export const nomeEmpresa = (e: { nome_fantasia: string | null; razao_social: string }) => e.nome_fantasia || e.razao_social;
 const PAPEL_NOME = { dono: "Dono", contador: "Contador", auxiliar: "Auxiliar" } as const;
 const MOTIVO_NOME: Record<string, string> = { admissao: "Admissão", reajuste: "Reajuste", promocao: "Promoção", dissidio: "Dissídio", correcao: "Correção" };
 
@@ -40,7 +40,7 @@ const ICONES = {
   voltar: '<path d="m15 18-6-6 6-6"/>',
   socio: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 };
-const icone = (n: keyof typeof ICONES) =>
+export const icone = (n: keyof typeof ICONES) =>
   raw(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`);
 
 const LOGO = raw(`<svg class="logo__s" viewBox="4 3 36 37" aria-hidden="true"><rect x="5" y="8" width="34" height="31" rx="7" fill="#fff"/><rect x="13" y="4" width="4" height="9" rx="2" fill="#ffe27a"/><rect x="27" y="4" width="4" height="9" rx="2" fill="#ffe27a"/><path d="M10 27.5 34 22.5 35 30 11 34.5z" fill="#ffe27a"/><path d="M14 25.5l5.5 5.5L31 19" fill="none" stroke="#1f3b7a" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
@@ -96,6 +96,12 @@ input:focus,select:focus,textarea:focus,.botao:focus-visible,a:focus-visible{out
 details summary{cursor:pointer;font-weight:650;color:var(--azul);padding:.4rem 0}
 .mini{font-size:.88rem;color:var(--tinta-2)}
 .centro{max-width:420px;margin:2rem auto}
+@media(min-width:640px){.grade3{grid-template-columns:1fr 1fr 1fr}}
+.lista details>summary{list-style:none;cursor:pointer}.lista details>summary::-webkit-details-marker{display:none}
+.lista details[open]>summary{background:#f6f8fb}
+.hol{border:1px solid var(--linha);border-radius:8px;margin:.6rem 0}.hol td{padding:.35rem .6rem;font-size:.9rem}.hol .v{text-align:right;white-space:nowrap}.hol .d{color:var(--vermelho)}
+.destaque{display:flex;align-items:center;gap:.8rem;text-decoration:none;color:var(--tinta);border:2px solid var(--azul);margin-top:.5rem}
+.destaque .ic{width:2rem;height:2rem;color:var(--azul)}
 `);
 
 export function layout(titulo: string, corpo: H, o: { usuario?: Usuario | null } = {}) {
@@ -116,7 +122,7 @@ document.querySelectorAll("form[data-confirma]").forEach(function(f){f.addEventL
 
 // Campos de formulário -------------------------------------------------------
 
-function campo(
+export function campo(
   nome: string,
   rotulo: string,
   v: Valores,
@@ -131,17 +137,17 @@ function campo(
 ${erro ? html`<span class="erro">${erro}</span>` : ""}</label>`;
 }
 
-function escolha(nome: string, rotulo: string, opcoes: [string, string][], v: Valores, o: { cheia?: boolean; dica?: string } = {}) {
+export function escolha(nome: string, rotulo: string, opcoes: [string, string][], v: Valores, o: { cheia?: boolean; dica?: string } = {}) {
   const atual = String(v[nome] ?? opcoes[0][0]);
   return html`<label class="${o.cheia ? "cheia" : ""}">${rotulo}${o.dica ? html` <small>${o.dica}</small>` : ""}<select name="${nome}">
 ${opcoes.map(([valor, texto]) => html`<option value="${valor}" ${valor === atual ? raw("selected") : ""}>${texto}</option>`)}</select></label>`;
 }
 
-const marcar = (nome: string, rotulo: string, v: Valores, cheia = true) =>
+export const marcar = (nome: string, rotulo: string, v: Valores, cheia = true) =>
   html`<label class="marcar ${cheia ? "cheia" : ""}"><input type="checkbox" name="${nome}" value="1" ${v[nome] && v[nome] !== "0" ? raw("checked") : ""}> ${rotulo}</label>`;
 
-const resumoErros = (e: Erros) => (e && Object.keys(e).length ? html`<p class="aviso aviso--erro" role="alert">Confira os campos marcados.</p>` : "");
-const migalha = (href: string, texto: string) => html`<a class="migalha" href="${href}">${icone("voltar")} ${texto}</a>`;
+export const resumoErros = (e: Erros) => (e && Object.keys(e).length ? html`<p class="aviso aviso--erro" role="alert">Confira os campos marcados.</p>` : "");
+export const migalha = (href: string, texto: string) => html`<a class="migalha" href="${href}">${icone("voltar")} ${texto}</a>`;
 
 // Acesso -------------------------------------------------------------------
 
@@ -244,6 +250,7 @@ ${
     ? html`<p class="aviso">${dias > 0 ? html`Teste grátis: faltam <strong>${dias} ${dias === 1 ? "dia" : "dias"}</strong>.` : html`O teste grátis terminou.`}</p>`
     : ""
 }
+<a class="cartao destaque" href="/e/${emp.id}/folha">${icone("lista")}<span><strong>Folha do mês</strong><br><span class="mini">Holerites de todos, encargos e FGTS</span></span></a>
 <h2>Funcionários <span class="selo">${funcionarios.length}${plano.limite !== Infinity ? ` de ${plano.limite}` : ""}</span></h2>
 ${
   funcionarios.length

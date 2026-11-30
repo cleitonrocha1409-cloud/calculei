@@ -1,5 +1,5 @@
 // Rotas do Cálculo em Dia Empresas (app.calculoemdia.com.br).
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { html } from "hono/html";
 import {
@@ -20,6 +20,10 @@ import {
 import { chaves } from "./cripto";
 import * as db from "./dados";
 import * as t from "./paginas";
+import * as tf from "./paginas-folha";
+import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, calcularItem, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
+import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
+import { numeroControle } from "../../src/lib/ui/documentos";
 import { type Campos, PAPEIS, numero, validarDesligamento, validarEmail, validarEmpresa, validarFuncionario, validarSalario, validarSocio } from "./validacao";
 
 type Vars = { usuario: Usuario; empresa: db.Empresa; ip: string };
@@ -162,7 +166,8 @@ const AVISOS: Record<string, string> = {
   socio: "Sócio salvo.",
 };
 const aviso = (c: { req: { query: (k: string) => string | undefined } }) => AVISOS[c.req.query("ok") ?? ""];
-const negar = (c: { get: (k: "usuario") => Usuario; html: (h: unknown, s: number) => Response }) => c.html(t.telaNaoEncontrado(c.get("usuario")), 403);
+// biome-ignore lint: o contexto varia por rota
+const negar = (c: Context<{ Bindings: Env; Variables: Vars }, any>) => c.html(t.telaNaoEncontrado(c.get("usuario")), 403);
 
 app.get("/e/:id", async (c) => {
   const emp = c.get("empresa");
@@ -389,6 +394,241 @@ app.get("/e/:id/historico", async (c) => {
   const emp = c.get("empresa");
   if (!db.permissoes(emp.papel).auditoria) return negar(c);
   return c.html(t.telaAuditoria(c.get("usuario"), emp, await db.auditoriaDaEmpresa(c.env, emp.id)));
+});
+
+
+// Folha do mês -----------------------------------------------------------------
+
+/** Competência sugerida: o mês atual no horário de Brasília. */
+const competenciaAtual = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 7);
+const COMPETENCIA_MAX = "2026-12"; // tabelas de INSS e IRRF disponíveis
+
+interface ItemSalvo {
+  funcionario: FuncionarioFolha;
+  entrada: unknown;
+  resultado: ItemFolha["resultado"];
+  dias: number;
+  avisos: string[];
+}
+interface ResumoSalvo {
+  resumo: ResumoFolha;
+  socios: { nome: string; recibo: DocumentoFolha }[];
+}
+
+/** Monta a folha: em rascunho, calcula com o cadastro de hoje; fechada, lê o que foi congelado. */
+async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
+  if (folha.situacao === "fechada") {
+    const itens = (await db.itensDaFolhaFechada(env, folha.id)).map((i) => JSON.parse(i.resultado) as ItemSalvo);
+    itens.sort((a, b) => a.funcionario.nome.localeCompare(b.funcionario.nome, "pt-BR"));
+    const salvo = JSON.parse(folha.resumo ?? "null") as ResumoSalvo | null;
+    return {
+      linhas: itens.map((i) => ({ item: i as unknown as ItemFolha, lancs: [] })),
+      resumo: salvo?.resumo ?? resumirFolha(emp, itens as unknown as ItemFolha[]),
+      socios: salvo?.socios ?? [],
+    };
+  }
+  const [funcs, lancs, socios] = await Promise.all([
+    db.funcionariosDaCompetencia(env, emp.id, folha.competencia),
+    db.lancamentosDaFolha(env, folha.id),
+    db.listarSocios(env, emp.id),
+  ]);
+  const linhas = funcs.map((f) => {
+    const l = lancs.get(f.id) ?? [];
+    return { item: calcularItem(f, l, folha.competencia), lancs: l };
+  });
+  const ativos = socios.filter((s) => !s.saida || s.saida >= `${folha.competencia}-01`).filter((s) => s.pro_labore > 0);
+  const recibos = ativos.map((s) => ({ socio: s, recibo: reciboSocio(s, folha.competencia) }));
+  return {
+    linhas,
+    resumo: resumirFolha(emp, linhas.map((x) => x.item), recibos),
+    socios: recibos.map((r) => ({ nome: r.socio.nome, recibo: r.recibo })),
+  };
+}
+
+app.get("/e/:id/folha", async (c) => {
+  const emp = c.get("empresa");
+  return c.html(tf.telaFolhas(c.get("usuario"), emp, await db.listarFolhas(c.env, emp.id), competenciaAtual()));
+});
+
+app.post("/e/:id/folha", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).fecharFolha) return negar(c);
+  const comp = (await campos(c)).competencia ?? "";
+  const lista = () => db.listarFolhas(c.env, emp.id);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(comp)) return c.html(tf.telaFolhas(u, emp, await lista(), competenciaAtual(), "Escolha o mês da folha."), 400);
+  if (comp > COMPETENCIA_MAX) return c.html(tf.telaFolhas(u, emp, await lista(), competenciaAtual(), "As tabelas de INSS e IRRF de 2027 ainda não foram publicadas. Por enquanto, a folha vai até dezembro de 2026."), 400);
+  if (comp < "2026-01") return c.html(tf.telaFolhas(u, emp, await lista(), competenciaAtual(), "A folha usa as tabelas de 2026. Meses anteriores ainda não estão disponíveis."), 400);
+  try {
+    const id = await db.criarFolha(c.env, emp.id, comp);
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "criar", entidade: "folha", entidade_id: id, detalhe: comp, ip_hash: c.get("ip") });
+    return c.redirect(`/e/${emp.id}/folha/${id}`, 303);
+  } catch (e) {
+    if (e instanceof db.FolhaExiste) return c.redirect(`/e/${emp.id}/folha/${e.id}`, 303);
+    throw e;
+  }
+});
+
+const AVISOS_FOLHA: Record<string, string> = {
+  lancado: "Lançamentos salvos e folha recalculada.",
+  fechada: "Folha fechada. Os holerites estão prontos para imprimir.",
+  "ja-fechada": "Esta folha já estava fechada.",
+};
+
+app.get("/e/:id/folha/:fid", async (c) => {
+  const emp = c.get("empresa");
+  const folha = await db.obterFolha(c.env, emp.id, c.req.param("fid"));
+  if (!folha) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  const m = await montarFolha(c.env, emp, folha);
+  return c.html(
+    tf.telaFolha(c.get("usuario"), emp, folha, m.linhas, m.resumo, {
+      aviso: AVISOS_FOLHA[c.req.query("ok") ?? ""],
+      aberto: c.req.query("f"),
+      socios: m.socios.map((s) => ({ nome: s.nome, liquido: s.recibo.liquido })),
+    }),
+  );
+});
+
+/** Lê o formulário de lançamentos de um funcionário. */
+function lerLancamentos(v: Campos): Lancamento[] {
+  const out: Lancamento[] = [];
+  const qtd = (r: Rubrica, max: number) => {
+    const n = numero(v[r]);
+    if (n !== null && n > 0) out.push({ rubrica: r, quantidade: Math.min(n, max) });
+  };
+  const val = (r: Rubrica) => {
+    const n = numero(v[r]);
+    if (n !== null && n > 0) out.push({ rubrica: r, valor: Math.min(n, 10_000_000) });
+  };
+  qtd("he50", 300);
+  qtd("he100", 300);
+  qtd("noturnas", 300);
+  qtd("faltas", 30);
+  qtd("dsr", 10);
+  val("comissoes");
+  // Adiantamento: aceita zero explícito (não houve adiantamento neste mês).
+  const ad = numero(v.adiantamento);
+  if (ad !== null && ad >= 0 && String(v.adiantamento ?? "").trim() !== "") out.push({ rubrica: "adiantamento", valor: ad });
+  val("pensao");
+  val("plano_saude");
+  const pv = numero(v.provento_valor);
+  if (pv !== null && pv > 0) out.push({ rubrica: "provento", descricao: String(v.provento_desc ?? "").trim().slice(0, 40) || "Outro provento", valor: pv, incide: v.provento_incide ? 1 : 0 });
+  const dv = numero(v.desconto_valor);
+  if (dv !== null && dv > 0) out.push({ rubrica: "desconto", descricao: String(v.desconto_desc ?? "").trim().slice(0, 40) || "Outro desconto", valor: dv });
+  return out;
+}
+
+app.post("/e/:id/folha/:fid/lancar/:funcId", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).lancarFolha) return negar(c);
+  const folha = await db.obterFolha(c.env, emp.id, c.req.param("fid"));
+  if (!folha) return c.html(t.telaNaoEncontrado(u), 404);
+  if (folha.situacao !== "rascunho") return c.redirect(`/e/${emp.id}/folha/${folha.id}?ok=ja-fechada`, 303);
+  const funcId = c.req.param("funcId");
+  const funcs = await db.funcionariosDaCompetencia(c.env, emp.id, folha.competencia);
+  const f = funcs.find((x) => x.id === funcId);
+  if (!f) return c.html(t.telaNaoEncontrado(u), 404);
+  const lancs = lerLancamentos(await campos(c));
+  await db.salvarLancamentos(c.env, folha.id, f.id, lancs);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "folha", entidade_id: folha.id, detalhe: `${folha.competencia}: lançamentos de ${f.nome}`, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/folha/${folha.id}?ok=lancado&f=${f.id}#f-${f.id}`, 303);
+});
+
+app.post("/e/:id/folha/:fid/fechar", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).fecharFolha) return negar(c);
+  const folha = await db.obterFolha(c.env, emp.id, c.req.param("fid"));
+  if (!folha) return c.html(t.telaNaoEncontrado(u), 404);
+  if (folha.situacao !== "rascunho") return c.redirect(`/e/${emp.id}/folha/${folha.id}?ok=ja-fechada`, 303);
+  const m = await montarFolha(c.env, emp, folha);
+  const itens = m.linhas.map(({ item }) => {
+    const r = item.resultado;
+    const congelado: ItemSalvo = { funcionario: item.funcionario, entrada: item.entrada, resultado: r, dias: item.dias, avisos: item.avisos };
+    return {
+      funcionario_id: item.funcionario.id,
+      resultado: congelado,
+      total_vencimentos: r.totalVencimentos,
+      total_descontos: r.totalDescontos,
+      liquido: r.liquido,
+      base_inss: r.baseINSS,
+      base_fgts: r.baseFGTS,
+      base_irrf: r.baseIRRF,
+      fgts: r.fgts,
+      inss: r.inss,
+      irrf: r.irrf,
+      numero_controle: numeroControle(JSON.stringify([emp.cnpj, folha.competencia, item.funcionario.id, r.linhas])),
+    };
+  });
+  const ok = await db.fecharFolha(c.env, folha.id, u.id, itens, { resumo: m.resumo, socios: m.socios } satisfies ResumoSalvo);
+  if (ok)
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "fechar", entidade: "folha", entidade_id: folha.id, detalhe: `${folha.competencia}: ${itens.length} ${itens.length === 1 ? "holerite" : "holerites"}`, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/folha/${folha.id}?ok=${ok ? "fechada" : "ja-fechada"}`, 303);
+});
+
+app.post("/e/:id/folha/:fid/excluir", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).fecharFolha) return negar(c);
+  const fid = c.req.param("fid");
+  if (await db.excluirFolhaRascunho(c.env, emp.id, fid))
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "excluir", entidade: "folha", entidade_id: fid, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/folha`, 303);
+});
+
+const n2 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+app.get("/e/:id/folha/:fid/holerites", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  const folha = await db.obterFolha(c.env, emp.id, c.req.param("fid"));
+  if (!folha) return c.html(t.telaNaoEncontrado(u), 404);
+  const m = await montarFolha(c.env, emp, folha);
+  const so = c.req.query("f");
+  const ref = `Referência: ${nomeCompetencia(folha.competencia)}`;
+  const docs: tf.DocImpressao[] = m.linhas
+    .filter(({ item }) => !so || item.funcionario.id === so)
+    .map(({ item }) => {
+      const r = item.resultado;
+      return {
+        titulo: "Recibo de pagamento de salário",
+        referencia: folha.situacao === "fechada" ? ref : `${ref} (prévia)`,
+        pessoa: { nome: item.funcionario.nome, cargo: item.funcionario.cargo, admissao: item.funcionario.admissao },
+        linhas: r.linhas,
+        totalVencimentos: r.totalVencimentos,
+        totalDescontos: r.totalDescontos,
+        liquido: r.liquido,
+        bases: [
+          { rotulo: "Salário-base", valor: n2(item.funcionario.tipo_salario === "hora" ? item.funcionario.salario * item.funcionario.jornada_semanal * 5 : item.funcionario.salario) },
+          { rotulo: "Base INSS", valor: n2(r.baseINSS) },
+          { rotulo: "Base FGTS", valor: n2(r.baseFGTS) },
+          { rotulo: "FGTS do mês", valor: n2(r.fgts) },
+          { rotulo: "Base IRRF", valor: n2(r.baseIRRF) },
+          { rotulo: "Faixa IRRF", valor: r.faixaIRRF },
+        ],
+        declaracao: "Declaro ter recebido a importância líquida discriminada neste recibo.",
+        controle: numeroControle(JSON.stringify([emp.cnpj, folha.competencia, item.funcionario.id, r.linhas])),
+      };
+    });
+  if (!so)
+    for (const s of m.socios)
+      docs.push({
+        titulo: s.recibo.titulo,
+        referencia: s.recibo.referencia,
+        pessoa: { nome: s.nome, cargo: "Sócio", rotulo: "Sócio" },
+        linhas: s.recibo.linhas,
+        totalVencimentos: s.recibo.totalVencimentos,
+        totalDescontos: s.recibo.totalDescontos,
+        liquido: s.recibo.liquido,
+        bases: s.recibo.bases,
+        declaracao: s.recibo.declaracao,
+        controle: numeroControle(JSON.stringify([emp.cnpj, folha.competencia, s.nome, s.recibo.linhas])),
+      });
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "exportar", entidade: "holerites", entidade_id: folha.id, detalhe: `${folha.competencia}${so ? " (1 funcionário)" : ""}`, ip_hash: c.get("ip") });
+  const separadas = c.req.query("vias") === "separadas";
+  const base = `/e/${emp.id}/folha/${folha.id}/holerites?${so ? `f=${so}` : "x=1"}`;
+  return c.html(tf.telaHolerites(emp, folha.competencia, docs, separadas, base));
 });
 
 app.notFound((c) => c.html(t.telaNaoEncontrado(c.get("usuario") ?? null), 404));

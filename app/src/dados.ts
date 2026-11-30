@@ -1,5 +1,7 @@
 // Leitura e gravação no banco do Cálculo em Dia Empresas.
 import type { Env } from "./acesso";
+import type { FuncionarioFolha, Lancamento, ResumoFolha, Rubrica } from "./folha";
+import { VERSAO_TABELAS, fimMes, inicioMes } from "./folha";
 import { type Chaves, cifrar, decifrar, marca, novoId } from "./cripto";
 import type { DadosEmpresa, DadosFuncionario } from "./validacao";
 
@@ -12,6 +14,8 @@ export const permissoes = (p: Papel) => ({
   equipe: p === "dono", // convidar e remover acessos
   empresa: p !== "auxiliar", // dados da empresa
   auditoria: p === "dono",
+  lancarFolha: true, // todos lançam horas extras, faltas e comissões
+  fecharFolha: p !== "auxiliar", // abrir, fechar e excluir a folha
 });
 
 export const PLANOS = {
@@ -350,3 +354,153 @@ export async function auditoriaDaEmpresa(env: Env, empresaId: string, limite = 2
       .all<RegistroAuditoria>()
   ).results;
 }
+
+// Folha do mês ---------------------------------------------------------------
+
+
+export interface Folha {
+  id: string;
+  empresa_id: string;
+  competencia: string;
+  tipo: string;
+  situacao: "rascunho" | "fechada";
+  versao_tabelas: string;
+  fechada_em: string | null;
+  fechada_por_email: string | null;
+  resumo: string | null;
+}
+
+export async function listarFolhas(env: Env, empresaId: string) {
+  return (
+    await env.APP.prepare(
+      `SELECT f.id, f.competencia, f.tipo, f.situacao, f.fechada_em,
+         (SELECT COUNT(*) FROM folha_itens i WHERE i.folha_id = f.id) AS itens,
+         (SELECT SUM(liquido) FROM folha_itens i WHERE i.folha_id = f.id) AS liquido
+       FROM folhas f WHERE f.empresa_id = ? ORDER BY f.competencia DESC, f.criado_em DESC`,
+    )
+      .bind(empresaId)
+      .all<{ id: string; competencia: string; tipo: string; situacao: string; fechada_em: string | null; itens: number; liquido: number | null }>()
+  ).results;
+}
+
+export class FolhaExiste extends Error {
+  constructor(public id: string) {
+    super("folha já existe");
+  }
+}
+
+export async function criarFolha(env: Env, empresaId: string, competencia: string): Promise<string> {
+  const existe = await env.APP.prepare("SELECT id FROM folhas WHERE empresa_id = ? AND competencia = ? AND tipo = 'mensal'").bind(empresaId, competencia).first<{ id: string }>();
+  if (existe) throw new FolhaExiste(existe.id);
+  const id = novoId();
+  await env.APP.prepare("INSERT INTO folhas (id, empresa_id, competencia, tipo, versao_tabelas) VALUES (?, ?, ?, 'mensal', ?)")
+    .bind(id, empresaId, competencia, VERSAO_TABELAS)
+    .run();
+  return id;
+}
+
+export async function obterFolha(env: Env, empresaId: string, id: string): Promise<Folha | null> {
+  return env.APP.prepare(
+    "SELECT f.*, u.email AS fechada_por_email FROM folhas f LEFT JOIN usuarios u ON u.id = f.fechada_por WHERE f.id = ? AND f.empresa_id = ?",
+  )
+    .bind(id, empresaId)
+    .first<Folha>();
+}
+
+/** Funcionários com vínculo na competência, com o salário vigente no último dia do mês. */
+export async function funcionariosDaCompetencia(env: Env, empresaId: string, competencia: string): Promise<FuncionarioFolha[]> {
+  const ini = inicioMes(competencia);
+  const fim = fimMes(competencia);
+  const r = await env.APP.prepare(
+    `SELECT f.id, f.nome, f.cargo, f.admissao, f.desligamento, f.tipo_salario, f.jornada_semanal, f.escala, f.dependentes_ir,
+       f.filhos_salario_familia, f.vale_transporte, f.adiantamento_pct, f.insalubridade, f.periculosidade,
+       (SELECT s.valor FROM salarios s WHERE s.funcionario_id = f.id AND s.vigencia <= ?2 ORDER BY s.vigencia DESC, s.criado_em DESC LIMIT 1) AS salario,
+       (SELECT COUNT(*) FROM salarios s WHERE s.funcionario_id = f.id AND s.vigencia > ?1 AND s.vigencia <= ?2 AND s.motivo <> 'admissao') AS mudou
+     FROM funcionarios f
+     WHERE f.empresa_id = ?3 AND f.admissao <= ?2 AND (f.desligamento IS NULL OR f.desligamento >= ?1)
+     ORDER BY f.nome`,
+  )
+    .bind(ini, fim, empresaId)
+    .all<FuncionarioFolha & { mudou: number }>();
+  return r.results.filter((f) => f.salario !== null).map(({ mudou, ...f }) => ({ ...f, salarioMudouNoMes: mudou > 0 }));
+}
+
+export async function lancamentosDaFolha(env: Env, folhaId: string): Promise<Map<string, (Lancamento & { id: string })[]>> {
+  const r = await env.APP.prepare("SELECT id, funcionario_id, rubrica, descricao, quantidade, valor, incide FROM lancamentos WHERE folha_id = ? ORDER BY rowid")
+    .bind(folhaId)
+    .all<Lancamento & { id: string; funcionario_id: string }>();
+  const m = new Map<string, (Lancamento & { id: string })[]>();
+  for (const l of r.results) {
+    const lista = m.get(l.funcionario_id) ?? [];
+    lista.push(l);
+    m.set(l.funcionario_id, lista);
+  }
+  return m;
+}
+
+/** Substitui todos os lançamentos do funcionário na folha. */
+export async function salvarLancamentos(env: Env, folhaId: string, funcionarioId: string, lancs: Lancamento[]) {
+  const ops = [env.APP.prepare("DELETE FROM lancamentos WHERE folha_id = ? AND funcionario_id = ?").bind(folhaId, funcionarioId)];
+  for (const l of lancs)
+    ops.push(
+      env.APP.prepare("INSERT INTO lancamentos (id, folha_id, funcionario_id, rubrica, descricao, quantidade, valor, incide) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
+        novoId(),
+        folhaId,
+        funcionarioId,
+        l.rubrica as Rubrica,
+        l.descricao ?? null,
+        l.quantidade ?? null,
+        l.valor ?? null,
+        l.incide ?? null,
+      ),
+    );
+  await env.APP.batch(ops);
+}
+
+export interface ItemCongelado {
+  funcionario_id: string;
+  resultado: string;
+  total_vencimentos: number;
+  total_descontos: number;
+  liquido: number;
+  numero_controle: string | null;
+}
+
+/** Fecha a folha: grava o resultado de cada funcionário e o resumo. Só funciona se ainda estiver em rascunho. */
+export async function fecharFolha(
+  env: Env,
+  folhaId: string,
+  usuarioId: string,
+  itens: { funcionario_id: string; resultado: unknown; total_vencimentos: number; total_descontos: number; liquido: number; base_inss: number; base_fgts: number; base_irrf: number; fgts: number; inss: number; irrf: number; numero_controle: string }[],
+  resumo: unknown,
+): Promise<boolean> {
+  const marcada = await env.APP.prepare(
+    "UPDATE folhas SET situacao = 'fechada', fechada_em = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), fechada_por = ?, resumo = ? WHERE id = ? AND situacao = 'rascunho' RETURNING id",
+  )
+    .bind(usuarioId, JSON.stringify(resumo), folhaId)
+    .first();
+  if (!marcada) return false;
+  const ops = itens.map((i) =>
+    env.APP.prepare(
+      `INSERT INTO folha_itens (folha_id, funcionario_id, resultado, total_vencimentos, total_descontos, liquido, base_inss, base_fgts, base_irrf, fgts, inss, irrf, numero_controle)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(folhaId, i.funcionario_id, JSON.stringify(i.resultado), i.total_vencimentos, i.total_descontos, i.liquido, i.base_inss, i.base_fgts, i.base_irrf, i.fgts, i.inss, i.irrf, i.numero_controle),
+  );
+  if (ops.length) await env.APP.batch(ops);
+  return true;
+}
+
+export async function itensDaFolhaFechada(env: Env, folhaId: string): Promise<ItemCongelado[]> {
+  return (
+    await env.APP.prepare("SELECT funcionario_id, resultado, total_vencimentos, total_descontos, liquido, numero_controle FROM folha_itens WHERE folha_id = ?")
+      .bind(folhaId)
+      .all<ItemCongelado>()
+  ).results;
+}
+
+export async function excluirFolhaRascunho(env: Env, empresaId: string, folhaId: string): Promise<boolean> {
+  const r = await env.APP.prepare("DELETE FROM folhas WHERE id = ? AND empresa_id = ? AND situacao = 'rascunho' RETURNING id").bind(folhaId, empresaId).first();
+  return !!r;
+}
+
+export type { ResumoFolha };

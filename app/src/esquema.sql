@@ -150,6 +150,7 @@ CREATE TABLE IF NOT EXISTS folhas (
   versao_tabelas TEXT NOT NULL,               -- ex.: 2026.1
   fechada_em TEXT,
   fechada_por TEXT REFERENCES usuarios(id),
+  resumo TEXT,                                -- JSON com totais e encargos, congelado ao fechar
   criado_em TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS folhas_unica ON folhas (empresa_id, competencia, tipo) WHERE tipo <> 'complementar';

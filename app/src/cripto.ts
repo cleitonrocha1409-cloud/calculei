@@ -26,7 +26,7 @@ export function chaves(segredo: string | undefined): Promise<Chaves> {
       const bruto = deB64(segredo);
       if (bruto.length < 32) throw new Error("APP_CHAVE precisa ter 32 bytes");
       const base = await crypto.subtle.importKey("raw", bruto, "HKDF", false, ["deriveKey"]);
-      const derivar = (info: string, alg: AesKeyGenParams | HmacKeyGenParams, usos: KeyUsage[]) =>
+      const derivar = (info: string, alg: Parameters<typeof crypto.subtle.deriveKey>[2], usos: Parameters<typeof crypto.subtle.deriveKey>[4]) =>
         crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: enc.encode(info) }, base, alg, false, usos);
       return {
         cifra: await derivar("calculoemdia/cifra/v1", { name: "AES-GCM", length: 256 }, ["encrypt", "decrypt"]),
