@@ -264,6 +264,7 @@ ${p.editarPessoas ? html`<div class="acoes"><a class="botao" href="/e/${emp.id}/
 <a class="botao botao--sec" href="/e/${emp.id}/funcionarios?todos=1">Ver desligados</a></div>` : ""}
 <h2>Mais</h2><nav class="atalhos">
 <a class="atalho" href="/e/${emp.id}/ferias">${icone("lista")} Férias</a>
+<a class="atalho" href="/e/${emp.id}/escalas">${icone("lista")} Escalas e ponto</a>
 <a class="atalho" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios <span class="selo selo--cinza">${socios.length}</span></a>
 ${p.empresa ? html`<a class="atalho" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
 ${p.equipe ? html`<a class="atalho" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}

@@ -23,6 +23,9 @@ import * as db from "./dados";
 import * as t from "./paginas";
 import * as tf from "./paginas-folha";
 import * as tfe from "./paginas-ferias";
+import * as te from "./paginas-escala";
+import * as escalas from "./escalas";
+import { montarEscala } from "../../src/lib/trabalhista/escala";
 import { conferirPedido, documentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
 import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
 import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
@@ -865,6 +868,104 @@ app.post("/e/:id/ferias/:rid/excluir", async (c) => {
   if (await db.excluirFerias(c.env, emp.id, rid))
     await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "excluir", entidade: "férias", entidade_id: rid, ip_hash: c.get("ip") });
   return c.redirect(`/e/${emp.id}/ferias`, 303);
+});
+
+// Escalas e ponto ------------------------------------------------------------------
+
+const compValida = (c: string | undefined) => (c && /^\d{4}-(0[1-9]|1[0-2])$/.test(c) ? c : competenciaAtual());
+const ativosEm = <T extends { admissao: string; desligamento: string | null }>(lista: T[], comp: string) =>
+  lista.filter((f) => f.admissao <= `${comp}-31` && (!f.desligamento || f.desligamento >= `${comp}-01`));
+
+/** Valores do formulário a partir de uma escala salva. */
+function valoresEscala(e: escalas.Escala, equipe: { id: string; escala_id: string | null }[]): Record<string, string> {
+  const c = e.config;
+  const v: Record<string, string> = { nome: e.nome, modo: c.modo, entrada: c.horario.entrada, saida: c.horario.saida, intervalo: String(c.horario.intervalo) };
+  for (const d of c.folgas) v[`folga${d}`] = "1";
+  if (c.horarioSabado) Object.assign(v, { sab_entrada: c.horarioSabado.entrada, sab_saida: c.horarioSabado.saida, sab_intervalo: String(c.horarioSabado.intervalo) });
+  if (c.trabalhaFeriados) v.trabalhaFeriados = "1";
+  if (c.inicio12x36) v.inicio12x36 = c.inicio12x36;
+  v.equipe = equipe.filter((f) => f.escala_id === e.id).map((f) => f.id).join(",");
+  return v;
+}
+
+app.get("/e/:id/escalas", async (c) => {
+  const emp = c.get("empresa");
+  const comp = competenciaAtual();
+  const [lista, equipe] = await Promise.all([escalas.listarEscalas(c.env, emp.id), escalas.equipeDasEscalas(c.env, emp.id)]);
+  const comR = lista.map((e) => ({ ...e, r: montarEscala({ ...e.config, competencia: comp, acordo42h: !!emp.acordo_42h }) }));
+  const aviso = c.req.query("ok") === "salva" ? "Escala salva." : undefined;
+  return c.html(te.telaEscalas(c.get("usuario"), emp, comR, ativosEm(equipe, comp), comp, aviso));
+});
+
+async function formEscalaPost(c: Context<{ Bindings: Env; Variables: Vars }, any>, id: string | null) {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const body = await c.req.parseBody({ all: true });
+  const v: Campos = {};
+  for (const [k, x] of Object.entries(body)) if (typeof x === "string") v[k] = x;
+  const equipeSel = ([] as unknown[]).concat(body.equipe ?? []).filter((x): x is string => typeof x === "string");
+  v.equipe = equipeSel.join(",");
+  const equipe = ativosEm(await escalas.equipeDasEscalas(c.env, emp.id), competenciaAtual());
+  const r = escalas.validarEscala(v, !!emp.acordo_42h);
+  if (r.erros) return c.html(te.telaFormEscala(u, emp, equipe, { id: id ?? undefined, v, erros: r.erros }), 400);
+  const validos = equipeSel.filter((f) => equipe.some((x) => x.id === f));
+  const eid = await escalas.salvarEscala(c.env, emp.id, id, r.dados!.nome, r.dados!.config, validos);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: id ? "alterar" : "criar", entidade: "escala", entidade_id: eid, detalhe: r.dados!.nome, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/escalas?ok=salva`, 303);
+}
+
+app.get("/e/:id/escalas/nova", async (c) => {
+  const emp = c.get("empresa");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const equipe = ativosEm(await escalas.equipeDasEscalas(c.env, emp.id), competenciaAtual());
+  const v = { modo: "semanal", entrada: "08:00", saida: "17:00", intervalo: "60", folga0: "1", folga6: "1" };
+  return c.html(te.telaFormEscala(c.get("usuario"), emp, equipe, { v }));
+});
+app.post("/e/:id/escalas/nova", (c) => formEscalaPost(c, null));
+
+app.get("/e/:id/escalas/imprimir", async (c) => {
+  const emp = c.get("empresa");
+  const comp = compValida(c.req.query("c"));
+  const [lista, equipe] = await Promise.all([escalas.listarEscalas(c.env, emp.id), escalas.equipeDasEscalas(c.env, emp.id)]);
+  const ativos = ativosEm(equipe, comp);
+  const grupos = lista
+    .map((e) => ({ escala: e, r: montarEscala({ ...e.config, competencia: comp, acordo42h: !!emp.acordo_42h }), membros: ativos.filter((f) => f.escala_id === e.id) }))
+    .filter((g) => g.membros.length);
+  return c.html(te.telaImprimirEscala(emp, comp, grupos));
+});
+
+app.get("/e/:id/ponto", async (c) => {
+  const emp = c.get("empresa");
+  const comp = compValida(c.req.query("c"));
+  const [lista, equipe] = await Promise.all([escalas.listarEscalas(c.env, emp.id), escalas.equipeDasEscalas(c.env, emp.id)]);
+  const so = c.req.query("f");
+  const itens = ativosEm(equipe, comp)
+    .filter((f) => !so || f.id === so)
+    .map((f) => {
+      const e = lista.find((x) => x.id === f.escala_id) ?? null;
+      return { membro: f, escala: e, r: e ? montarEscala({ ...e.config, competencia: comp, acordo42h: !!emp.acordo_42h }) : null };
+    });
+  return c.html(te.telaFolhasPonto(emp, comp, itens));
+});
+
+app.get("/e/:id/escalas/:eid", async (c) => {
+  const emp = c.get("empresa");
+  const [lista, equipe] = await Promise.all([escalas.listarEscalas(c.env, emp.id), escalas.equipeDasEscalas(c.env, emp.id)]);
+  const e = lista.find((x) => x.id === c.req.param("eid"));
+  if (!e) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  const previa = montarEscala({ ...e.config, competencia: competenciaAtual(), acordo42h: !!emp.acordo_42h });
+  return c.html(te.telaFormEscala(c.get("usuario"), emp, ativosEm(equipe, competenciaAtual()), { id: e.id, v: valoresEscala(e, equipe), previa }));
+});
+app.post("/e/:id/escalas/:eid", (c) => formEscalaPost(c, c.req.param("eid")));
+app.post("/e/:id/escalas/:eid/excluir", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const eid = c.req.param("eid");
+  await escalas.excluirEscala(c.env, emp.id, eid);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "excluir", entidade: "escala", entidade_id: eid, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/escalas`, 303);
 });
 
 app.notFound((c) => c.html(t.telaNaoEncontrado(c.get("usuario") ?? null), 404));
