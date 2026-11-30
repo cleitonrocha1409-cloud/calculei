@@ -76,7 +76,10 @@ export async function podeEntrar(env: Env, email: string): Promise<boolean> {
 
 export async function enviarLink(env: Env, email: string, link: string): Promise<boolean> {
   if (env.MODO === "dev") return true;
-  if (!env.RESEND_API_KEY) return false;
+  if (!env.RESEND_API_KEY) {
+    console.error("enviarLink: segredo RESEND_API_KEY não configurado");
+    return false;
+  }
   const texto = `Para entrar no Cálculo em Dia Empresas, abra este link (vale por ${LINK_MINUTOS} minutos e só pode ser usado uma vez):\n\n${link}\n\nSe não foi você que pediu, ignore este e-mail.`;
   const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#16202a;max-width:480px">
 <p style="font-weight:700;color:#1f3b7a;font-size:18px">Cálculo em Dia Empresas</p>
@@ -88,6 +91,7 @@ export async function enviarLink(env: Env, email: string, link: string): Promise
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: "Cálculo em Dia <acesso@calculoemdia.com.br>", to: [email], subject: "Seu link para entrar", text: texto, html }),
   });
+  if (!r.ok) console.error("enviarLink: Resend respondeu", r.status, (await r.text()).slice(0, 300));
   return r.ok;
 }
 
