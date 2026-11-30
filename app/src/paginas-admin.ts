@@ -2,6 +2,7 @@
 import { html, raw } from "hono/html";
 import type { Usuario } from "./acesso";
 import type { ClienteAdmin, Conversa, Mensagem, UsoEmpresa } from "./admin";
+import type { FaturaResumo } from "./cobranca";
 import { PLANOS, type Plano } from "./dados";
 import { campo, dataBR, icone, layout, migalha, moeda } from "./paginas";
 
@@ -16,6 +17,8 @@ const SITUACAO: Record<string, [string, string]> = {
   bloqueada: ["Bloqueada", "selo--vermelho"],
 };
 const selo = (s: string) => html`<span class="selo ${SITUACAO[s]?.[1] ?? ""}">${SITUACAO[s]?.[0] ?? s}</span>`;
+const FATURA: Record<string, [string, string]> = { paid: ["Paga", "selo--verde"], open: ["Em aberto", "selo--amarelo"], uncollectible: ["Não paga", "selo--vermelho"], void: ["Anulada", "selo--cinza"], draft: ["Rascunho", "selo--cinza"] };
+const seloFatura = (s: string) => html`<span class="selo ${FATURA[s]?.[1] ?? ""}">${FATURA[s]?.[0] ?? s}</span>`;
 const nome = (c: { nome_fantasia: string | null; razao_social: string }) => c.nome_fantasia || c.razao_social;
 
 /** Mensalidade de uma assinatura ativa (para o MRR). */
@@ -33,7 +36,7 @@ const navAdmin = (atual: string) =>
     ["/admin/lista", "Lista de espera"],
   ].map(([h, t]) => html`<a class="atalho" href="${h}" ${h === atual ? raw('aria-current="page" style="border-color:var(--azul)"') : ""}>${t}</a>`)}</nav>`;
 
-export function telaAdmin(u: Usuario, cs: ClienteAdmin[], hoje: string) {
+export function telaAdmin(u: Usuario, cs: ClienteAdmin[], hoje: string, faturas: FaturaResumo[] | null = null) {
   const conta = (s: string) => cs.filter((c) => c.situacao === s).length;
   const mrr = cs.filter((c) => c.situacao === "ativa").reduce((t, c) => t + mensalidade(c.plano, c.ativos), 0);
   const em3dias = new Date(new Date(`${hoje}T12:00:00Z`).getTime() + 3 * 86_400_000).toISOString().slice(0, 10);
@@ -63,6 +66,17 @@ ${c.nao_lidas ? html`<span class="selo selo--amarelo">${c.nao_lidas} msg</span>`
           )
         : html`<li class="vazio">Nenhum cliente ainda.</li>`
     }</ul>
+<h2>Cobranças recentes</h2>
+${
+  faturas === null
+    ? html`<p class="mini">Cobrança ainda não configurada (segredo STRIPE_SECRET_KEY).</p>`
+    : faturas.length
+      ? html`<ul class="lista">${faturas.map(
+          (f) => html`<li><div class="item"><span class="item__t"><span class="item__n">${f.cliente}</span><span class="item__s">${dataBR(f.data)} · ${f.email ?? ""}${f.link ? html` · <a href="${f.link}" target="_blank" rel="noopener">fatura</a>` : ""}</span></span>
+<span class="item__v">${moeda(f.valor)}</span>${seloFatura(f.situacao)}</div></li>`,
+        )}</ul>`
+      : html`<p class="mini">Nenhuma cobrança ainda.</p>`
+}
 <p class="mini">Por segurança, a administração vê só contagens de funcionários, nunca nomes, CPFs ou salários.</p>`,
     { usuario: u },
   );

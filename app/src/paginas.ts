@@ -96,6 +96,8 @@ input:focus,select:focus,textarea:focus,.botao:focus-visible,a:focus-visible{out
 details summary{cursor:pointer;font-weight:650;color:var(--azul);padding:.4rem 0}
 .mini{font-size:.88rem;color:var(--tinta-2)}
 .centro{max-width:420px;margin:2rem auto}
+.planos{display:grid;gap:.75rem}@media(min-width:640px){.planos{grid-template-columns:repeat(3,1fr)}}.planos .cartao+.cartao{margin-top:0}
+.plano{display:grid;gap:.4rem;align-content:start}.preco{font-size:1.6rem;font-weight:800;color:var(--azul)}.preco small{font-size:.9rem;font-weight:600;color:var(--tinta-2)}
 .conversa{display:grid;gap:.6rem;margin:1rem 0}.msg{background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.7rem .9rem;max-width:88%}
 .msg--minha{justify-self:end;background:var(--azul-c);border-color:#c9d4ee}.msg__quem{font-size:.8rem;color:var(--tinta-2);margin-bottom:.2rem}.msg__texto{white-space:pre-wrap}
 textarea{resize:vertical}
@@ -250,8 +252,12 @@ export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioL
 ${aviso ? html`<p class="aviso aviso--ok" role="status">${aviso}</p>` : ""}
 ${
   emp.situacao === "teste"
-    ? html`<p class="aviso">${dias > 0 ? html`Teste grátis: faltam <strong>${dias} ${dias === 1 ? "dia" : "dias"}</strong>.` : html`O teste grátis terminou.`}</p>`
-    : ""
+    ? html`<p class="aviso">${dias > 0 ? html`Teste grátis: faltam <strong>${dias} ${dias === 1 ? "dia" : "dias"}</strong>. <a href="/e/${emp.id}/plano">Ver planos</a>` : html`O teste grátis terminou. <a href="/e/${emp.id}/plano">Escolha um plano</a> para continuar lançando.`}</p>`
+    : emp.situacao === "expirada" || emp.situacao === "cancelada"
+      ? html`<p class="aviso">Seus dados estão guardados para consulta. <a href="/e/${emp.id}/plano">Escolha um plano</a> para continuar lançando.</p>`
+      : emp.situacao === "atrasada"
+        ? html`<p class="aviso aviso--erro">O último pagamento não foi aprovado. <a href="/e/${emp.id}/plano">Atualizar pagamento</a></p>`
+        : ""
 }
 <a class="cartao destaque" href="/e/${emp.id}/folha">${icone("lista")}<span><strong>Folha do mês</strong><br><span class="mini">Holerites de todos, encargos e FGTS</span></span></a>
 <h2>Funcionários <span class="selo">${funcionarios.length}${plano.limite !== Infinity ? ` de ${plano.limite}` : ""}</span></h2>
@@ -273,7 +279,7 @@ ${p.empresa ? html`<a class="atalho" href="/e/${emp.id}/dados">${icone("predio")
 ${p.equipe ? html`<a class="atalho" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}
 ${p.auditoria ? html`<a class="atalho" href="/e/${emp.id}/historico">${icone("lista")} Histórico de acessos</a>` : ""}
 </nav>
-<p class="mini">Seu acesso: ${PAPEL_NOME[emp.papel]} · Plano: ${plano.nome}</p>`,
+<p class="mini">Seu acesso: ${PAPEL_NOME[emp.papel]} · Plano: <a href="/e/${emp.id}/plano">${plano.nome}</a></p>`,
     { usuario: u },
   );
 }

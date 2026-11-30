@@ -56,12 +56,16 @@ export interface Empresa extends DadosEmpresa {
   plano: Plano;
   situacao: string;
   teste_ate: string | null;
+  periodo_ate: string | null;
+  stripe_cliente: string | null;
 }
 
 /** Empresa com o papel do usuário; null se ele não tem acesso. */
 export async function empresaDoUsuario(env: Env, empresaId: string, usuarioId: string): Promise<Empresa | null> {
   return env.APP.prepare(
-    `SELECT e.*, m.papel, COALESCE(a.plano, 'teste') AS plano, COALESCE(a.situacao, 'teste') AS situacao, a.teste_ate
+    `SELECT e.*, m.papel, COALESCE(a.plano, 'teste') AS plano,
+       CASE WHEN COALESCE(a.situacao, 'teste') = 'teste' AND a.teste_ate IS NOT NULL AND a.teste_ate <= date('now', '-3 hours') THEN 'expirada' ELSE COALESCE(a.situacao, 'teste') END AS situacao,
+       a.teste_ate, a.periodo_ate, a.stripe_cliente
      FROM empresas e JOIN membros m ON m.empresa_id = e.id AND m.usuario_id = ?
      LEFT JOIN assinaturas a ON a.empresa_id = e.id
      WHERE e.id = ? AND e.excluida_em IS NULL`,

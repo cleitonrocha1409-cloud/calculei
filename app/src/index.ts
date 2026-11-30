@@ -28,6 +28,8 @@ import * as te from "./paginas-escala";
 import * as escalas from "./escalas";
 import * as adm from "./admin";
 import * as ta from "./paginas-admin";
+import * as tp from "./paginas-plano";
+import { type EnvCobranca, ErroStripe, LOOKUP, abrirCheckout, abrirPortal, sincronizarQuantidades, tratarEvento, ultimasFaturas, webhookValido } from "./cobranca";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
 import { conferirPedido, documentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
 import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
@@ -107,6 +109,22 @@ app.post("/sair", async (c) => {
   return c.redirect("/entrar", 303);
 });
 
+// Webhook do Stripe: público, autenticado pela assinatura do cabeçalho.
+app.post("/stripe/webhook", async (c) => {
+  const env = c.env as EnvCobranca;
+  const corpo = await c.req.text();
+  if (!env.STRIPE_WEBHOOK_SECRET || !(await webhookValido(corpo, c.req.header("stripe-signature") ?? null, env.STRIPE_WEBHOOK_SECRET))) return c.text("assinatura inválida", 400);
+  const evento = JSON.parse(corpo) as { id: string; type: string; data: { object: Record<string, unknown> } };
+  try {
+    const r = await tratarEvento(env, evento);
+    console.log("stripe", evento.id, evento.type, r);
+    return c.json({ ok: true });
+  } catch (e) {
+    console.error("stripe webhook", evento.type, e);
+    return c.text("erro", 500);
+  }
+});
+
 // Gera a chave APP_CHAVE no próprio navegador: o valor nunca passa pelo servidor nem fica guardado.
 app.get("/gerar-chave", (c) =>
   c.html(
@@ -155,6 +173,9 @@ app.use("/e/:id/*", async (c, next) => {
   const emp = await db.empresaDoUsuario(c.env, c.req.param("id"), c.get("usuario").id);
   if (!emp) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
   if (emp.situacao === "bloqueada") return c.html(t.telaBloqueada(c.get("usuario"), emp), 403);
+  // Sem plano (teste acabou ou cancelou): pode consultar e imprimir; lançar e alterar, só com plano.
+  const semPlano = emp.situacao === "expirada" || emp.situacao === "cancelada";
+  if (semPlano && c.req.method === "POST" && !c.req.path.includes("/plano")) return c.redirect(`/e/${emp.id}/plano`, 303);
   c.set("empresa", emp);
   await next();
 });
@@ -973,6 +994,42 @@ app.post("/e/:id/escalas/:eid/excluir", async (c) => {
   return c.redirect(`/e/${emp.id}/escalas`, 303);
 });
 
+// Plano e assinatura ---------------------------------------------------------------------
+
+app.get("/e/:id/plano", async (c) => {
+  const emp = c.get("empresa");
+  const avisos: Record<string, string> = { assinado: "Assinatura recebida. Em alguns segundos o plano aparece aqui." };
+  return c.html(tp.telaPlano(c.get("usuario"), emp, await db.contarAtivos(c.env, emp.id), { dono: emp.papel === "dono", aviso: avisos[c.req.query("ok") ?? ""] }));
+});
+
+app.post("/e/:id/plano/assinar", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (emp.papel !== "dono") return negar(c);
+  const plano = String((await campos(c)).plano ?? "");
+  const ativos = await db.contarAtivos(c.env, emp.id);
+  const limite = (db.PLANOS as Record<string, { limite: number }>)[plano]?.limite;
+  if (!LOOKUP[plano] || ativos > (limite ?? 0)) return c.redirect(`/e/${emp.id}/plano`, 303);
+  try {
+    const url = await abrirCheckout(c.env as EnvCobranca, emp, plano, u.email, ativos, new URL(c.req.url).origin);
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "criar", entidade: "assinatura", detalhe: `checkout ${plano}`, ip_hash: c.get("ip") });
+    return c.redirect(url, 303);
+  } catch (e) {
+    return c.html(tp.telaPlano(u, emp, ativos, { dono: true, erro: e instanceof ErroStripe ? "Não conseguimos abrir o pagamento agora. Tente de novo em instantes ou fale conosco." : "Erro inesperado." }), 502);
+  }
+});
+
+app.post("/e/:id/plano/portal", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (emp.papel !== "dono" || !emp.stripe_cliente) return negar(c);
+  try {
+    return c.redirect(await abrirPortal(c.env as EnvCobranca, emp.stripe_cliente, `${new URL(c.req.url).origin}/e/${emp.id}/plano`), 303);
+  } catch {
+    return c.html(tp.telaPlano(u, emp, await db.contarAtivos(c.env, emp.id), { dono: true, erro: "Não conseguimos abrir o portal de pagamento agora. Fale conosco." }), 502);
+  }
+});
+
 // Fale conosco (cliente) ---------------------------------------------------------------
 
 const avisarAdmins = async (env: Env, assunto: string, de: string, texto: string, conversaId: string) => {
@@ -1046,7 +1103,10 @@ app.use("/admin", async (c, next) => {
 const auditarAdmin = (c: Context<{ Bindings: Env; Variables: Vars }, any>, acao: string, empresa: string | null, detalhe: string) =>
   auditar(c.env, { empresa_id: empresa, usuario_id: c.get("usuario").id, acao, entidade: "administração", detalhe, ip_hash: c.get("ip") });
 
-app.get("/admin", async (c) => c.html(ta.telaAdmin(c.get("usuario"), await adm.clientes(c.env), hojeBR())));
+app.get("/admin", async (c) => {
+  const faturas = await ultimasFaturas(c.env as EnvCobranca).catch(() => null);
+  return c.html(ta.telaAdmin(c.get("usuario"), await adm.clientes(c.env), hojeBR(), faturas));
+});
 
 app.get("/admin/e/:eid", async (c) => {
   const eid = c.req.param("eid");
@@ -1147,5 +1207,6 @@ export default {
   // Rotina diária às 8h de Brasília: lembretes de guias e de férias.
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(rodarLembretes(env).then((r) => console.log("lembretes", JSON.stringify(r))));
+    ctx.waitUntil(sincronizarQuantidades(env as EnvCobranca).then((n) => console.log("quantidades atualizadas no Stripe:", n)).catch((e) => console.error("sincronizar quantidades", e)));
   },
 };
