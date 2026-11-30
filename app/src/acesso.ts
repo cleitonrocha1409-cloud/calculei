@@ -95,6 +95,28 @@ export async function enviarLink(env: Env, email: string, link: string): Promise
   return r.ok;
 }
 
+/** Envia um e-mail pelo Resend. Em teste local, só registra no log. */
+export async function enviarEmail(env: Env, para: string[], assunto: string, texto: string, htmlCorpo: string): Promise<boolean> {
+  if (env.MODO === "dev") {
+    console.log("e-mail (dev):", para.join(", "), "|", assunto, "|", texto.slice(0, 200));
+    return true;
+  }
+  if (!env.RESEND_API_KEY || !para.length) return false;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: "Cálculo em Dia <avisos@calculoemdia.com.br>",
+      to: para,
+      subject: assunto,
+      text: texto,
+      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5;color:#16202a;max-width:520px"><p style="font-weight:700;color:#1f3b7a;font-size:18px">Cálculo em Dia Empresas</p>${htmlCorpo}<p style="color:#4a5866;font-size:13px">Você recebe este aviso porque tem acesso à empresa como dono ou contador.</p></div>`,
+    }),
+  });
+  if (!r.ok) console.error("enviarEmail: Resend respondeu", r.status, (await r.text()).slice(0, 300));
+  return r.ok;
+}
+
 /** Usa o link (uma vez só). Cria o usuário no primeiro acesso, aceita convites e abre a sessão. */
 export async function usarLink(env: Env, token: string, request: Request): Promise<{ sessao: string; usuario: Usuario } | null> {
   const h = await sha256(token);

@@ -2,7 +2,7 @@
 // e dos lançamentos do mês, usando o mesmo motor de cálculo do site (src/lib/trabalhista).
 import { INSS_2026 } from "../../src/data/parametros-2026";
 import { arred } from "../../src/lib/dinheiro";
-import { type DadosHolerite, type Escala, type ResultadoHolerite, calcularHolerite } from "../../src/lib/trabalhista/holerite";
+import { type DadosHolerite, type Escala, type ResultadoHolerite, calcularHolerite, feriadosNacionais as feriadosDoAno } from "../../src/lib/trabalhista/holerite";
 import { type DocumentoFolha, recibo13, reciboProLabore } from "../../src/lib/trabalhista/recibos";
 import { nomeCompetencia } from "../../src/lib/ui/documentos";
 
@@ -311,3 +311,68 @@ export function calcularItem13(
 export const CODIGOS_VARIAVEIS = ["010", "011", "015", "020", "021"];
 
 export { INSS_2026, nomeCompetencia };
+
+// Guias e prazos ----------------------------------------------------------------
+
+
+/** Dia útil no próprio dia ou antes (FGTS Digital e DARF antecipam quando o vencimento cai em dia sem expediente bancário). */
+export function diaUtilAnterior(dataISO: string): string {
+  let d = new Date(`${dataISO}T12:00:00Z`);
+  for (let i = 0; i < 10; i++) {
+    const s = d.toISOString().slice(0, 10);
+    const w = d.getUTCDay();
+    if (w !== 0 && w !== 6 && !feriadosDoAno(d.getUTCFullYear()).includes(s)) return s;
+    d = new Date(d.getTime() - 86_400_000);
+  }
+  return dataISO;
+}
+
+/** Dia útil no próprio dia ou depois (o DAS do Simples é prorrogado quando cai em dia sem expediente). */
+export function diaUtilPosterior(dataISO: string): string {
+  let d = new Date(`${dataISO}T12:00:00Z`);
+  for (let i = 0; i < 10; i++) {
+    const s = d.toISOString().slice(0, 10);
+    const w = d.getUTCDay();
+    if (w !== 0 && w !== 6 && !feriadosDoAno(d.getUTCFullYear()).includes(s)) return s;
+    d = new Date(d.getTime() + 86_400_000);
+  }
+  return dataISO;
+}
+
+export interface Guia {
+  codigo: "fgts" | "dctfweb" | "das";
+  nome: string;
+  vencimento: string;
+  valor: number | null;
+  detalhe: string;
+}
+
+/** Guias da folha: FGTS Digital, DCTFWeb (INSS e IRRF) e, no Simples, o DAS. */
+export function guiasDaFolha(tipo: string, competencia: string, regime: string, r: ResumoFolha, salarioFamilia = 0): Guia[] {
+  const [a, m] = competencia.split("-").map(Number);
+  const proximo = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
+  const dia20Seguinte = diaUtilAnterior(`${proximo}-20`);
+  // 13º: o FGTS da 1ª parcela vence no dia 20 do mês seguinte; o INSS e o IRRF do 13º vencem em 20/12 (DCTFWeb anual).
+  const vencINSS = tipo === "13-2" ? diaUtilAnterior(`${a}-12-20`) : dia20Seguinte;
+  const guias: Guia[] = [];
+  if (r.fgts > 0) guias.push({ codigo: "fgts", nome: "FGTS (FGTS Digital)", vencimento: dia20Seguinte, valor: r.fgts, detalhe: "8% sobre a remuneração. Guia emitida no portal FGTS Digital." });
+  const inssTotal = arred(r.inssEmpregados + r.inssPatronal + r.ratAjustado + r.terceiros + r.inssSocios + r.inssPatronalSocios - salarioFamilia);
+  const irrf = arred(r.irrf + r.irrfSocios);
+  if (tipo !== "13-1" && inssTotal + irrf > 0)
+    guias.push({
+      codigo: "dctfweb",
+      nome: "INSS e IRRF (DARF da DCTFWeb)",
+      vencimento: vencINSS,
+      valor: arred(inssTotal + irrf),
+      detalhe: `INSS ${inssTotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}${salarioFamilia ? " (já descontado o salário-família)" : ""} e IRRF ${irrf.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}. Confira no eSocial e na DCTFWeb antes de pagar.`,
+    });
+  if (tipo === "mensal" && (regime === "simples" || regime === "mei"))
+    guias.push({
+      codigo: "das",
+      nome: regime === "mei" ? "DAS-MEI" : "DAS (Simples Nacional)",
+      vencimento: diaUtilPosterior(`${proximo}-20`),
+      valor: null,
+      detalhe: "O valor depende do faturamento e é calculado no PGDAS-D (ou fixo no MEI).",
+    });
+  return guias;
+}

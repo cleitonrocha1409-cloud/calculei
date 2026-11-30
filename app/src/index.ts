@@ -18,12 +18,13 @@ import {
   usuarioDaSessao,
 } from "./acesso";
 import { chaves } from "./cripto";
+import { agendarGuias, rodarLembretes } from "./lembretes";
 import * as db from "./dados";
 import * as t from "./paginas";
 import * as tf from "./paginas-folha";
 import * as tfe from "./paginas-ferias";
 import { conferirPedido, documentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
-import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
+import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
 import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
 import { numeroControle } from "../../src/lib/ui/documentos";
 import { type Campos, PAPEIS, numero, validarDesligamento, validarEmail, validarEmpresa, validarFuncionario, validarSalario, validarSocio } from "./validacao";
@@ -510,6 +511,8 @@ app.get("/e/:id/folha/:fid", async (c) => {
       aviso: AVISOS_FOLHA[c.req.query("ok") ?? ""],
       aberto: c.req.query("f"),
       socios: m.socios.map((s) => ({ nome: s.nome, liquido: s.recibo.liquido })),
+      guias: guiasDaFolha(folha.tipo, folha.competencia, emp.regime, m.resumo, salarioFamiliaDe(m.linhas)),
+      podeExportar: db.permissoes(emp.papel).verSensivel,
     }),
   );
 });
@@ -598,6 +601,10 @@ app.post("/e/:id/folha/:fid/fechar", async (c) => {
     };
   });
   const ok = await db.fecharFolha(c.env, folha.id, u.id, itens, { resumo: m.resumo, socios: m.socios } satisfies ResumoSalvo);
+  if (ok) {
+    const { tituloFolha } = tf;
+    await agendarGuias(c.env, emp.id, folha.id, tituloFolha(folha), guiasDaFolha(folha.tipo, folha.competencia, emp.regime, m.resumo, salarioFamiliaDe(m.linhas)));
+  }
   if (ok)
     await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "fechar", entidade: "folha", entidade_id: folha.id, detalhe: `${folha.competencia}: ${itens.length} ${itens.length === 1 ? "holerite" : "holerites"}`, ip_hash: c.get("ip") });
   return c.redirect(`/e/${emp.id}/folha/${folha.id}?ok=${ok ? "fechada" : "ja-fechada"}`, 303);
@@ -679,6 +686,58 @@ app.get("/e/:id/folha/:fid/holerites", async (c) => {
   const separadas = c.req.query("vias") === "separadas";
   const base = `/e/${emp.id}/folha/${folha.id}/holerites?${so ? `f=${so}` : "x=1"}`;
   return c.html(tf.telaHolerites(emp, folha.competencia, docs, separadas, base));
+});
+
+const salarioFamiliaDe = (linhas: { item: ItemFolha }[]) =>
+  linhas.reduce((t, { item }) => t + (item.resultado.linhas.find((l) => l.codigo === "040")?.vencimento ?? 0), 0);
+
+/** Planilha da folha para o contador (CSV com ; e vírgula decimal, abre direto no Excel). */
+app.get("/e/:id/folha/:fid/planilha.csv", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).verSensivel) return negar(c);
+  const folha = await db.obterFolha(c.env, emp.id, c.req.param("fid"));
+  if (!folha) return c.html(t.telaNaoEncontrado(u), 404);
+  const m = await montarFolha(c.env, emp, folha);
+  const k = await chaves(c.env.APP_CHAVE);
+  const cpfs = new Map<string, string>();
+  for (const { item } of m.linhas) {
+    const f = await db.obterFuncionario(c.env, k, emp.id, item.funcionario.id);
+    if (f?.cpf) cpfs.set(f.id, f.cpf);
+  }
+  const colunas: [string, string][] = [
+    ["001", "Salário"], ["005", "Periculosidade"], ["006", "Insalubridade"], ["010", "HE 50%"], ["011", "HE 100%"], ["015", "Adic. noturno"], ["020", "Comissões"], ["021", "DSR s/ variáveis"],
+    ["040", "Salário-família"], ["050", "Férias"], ["051", "1/3 férias"], ["060", "13º 1ª parcela"], ["061", "13º integral"],
+    ["101", "Faltas"], ["102", "DSR s/ faltas"], ["201", "INSS"], ["202", "IRRF"], ["210", "Vale-transporte"], ["211", "Adiantamento"], ["212", "Pensão"], ["213", "Plano de saúde"], ["215", "Adiant. 13º"],
+  ];
+  const n = (v: number | undefined) => (v ? v.toFixed(2).replace(".", ",") : "0,00");
+  const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const linhas = [
+    ["Nome", "CPF", "Cargo", "Admissão", "Dias/avos", ...colunas.map((x) => x[1]), "Outros proventos", "Outros descontos", "Total vencimentos", "Total descontos", "Líquido", "Base INSS", "Base FGTS", "FGTS", "Base IRRF"].map(q).join(";"),
+  ];
+  for (const { item } of m.linhas) {
+    const r = item.resultado;
+    const val = (cod: string) => r.linhas.filter((l) => l.codigo === cod).reduce((t, l) => t + (l.vencimento ?? l.desconto ?? 0), 0);
+    const conhecidos = new Set(colunas.map((x) => x[0]));
+    const outrosP = r.linhas.filter((l) => !conhecidos.has(l.codigo) && l.vencimento).reduce((t, l) => t + (l.vencimento ?? 0), 0);
+    const outrosD = r.linhas.filter((l) => !conhecidos.has(l.codigo) && l.desconto).reduce((t, l) => t + (l.desconto ?? 0), 0);
+    const f = item.funcionario;
+    linhas.push(
+      [
+        q(f.nome), q(cpfs.get(f.id) ?? ""), q(f.cargo ?? ""), q(f.admissao.split("-").reverse().join("/")), String(item.dias),
+        ...colunas.map((x) => n(val(x[0]))), n(outrosP), n(outrosD), n(r.totalVencimentos), n(r.totalDescontos), n(r.liquido), n(r.baseINSS), n(r.baseFGTS), n(r.fgts), n(r.baseIRRF),
+      ].join(";"),
+    );
+  }
+  for (const s of m.socios) {
+    const val = (cod: string) => s.recibo.linhas.find((l) => l.codigo === cod)?.vencimento ?? s.recibo.linhas.find((l) => l.codigo === cod)?.desconto ?? 0;
+    linhas.push([q(s.nome), q(""), q("Sócio (pró-labore)"), q(""), "", ...colunas.map((x) => n(x[0] === "001" ? val("001") : x[0] === "201" || x[0] === "202" ? val(x[0]) : 0)), "0,00", "0,00", n(s.recibo.totalVencimentos), n(s.recibo.totalDescontos), n(s.recibo.liquido), "", "", "", ""].join(";"));
+  }
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "exportar", entidade: "planilha", entidade_id: folha.id, detalhe: `${folha.competencia} ${folha.tipo}`, ip_hash: c.get("ip") });
+  const nome = `folha-${folha.competencia}${folha.tipo === "mensal" ? "" : `-${folha.tipo}`}.csv`;
+  return new Response(`\uFEFF${linhas.join("\r\n")}\r\n`, {
+    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${nome}"`, "Cache-Control": "no-store" },
+  });
 });
 
 // Férias -----------------------------------------------------------------------
@@ -814,4 +873,10 @@ app.onError((e, c) => {
   return c.html(t.layout("Erro", html`<div class="centro"><h1>Algo deu errado</h1><p>Tente de novo em instantes.</p><a class="botao" href="/">Voltar ao início</a></div>`), 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  // Rotina diária às 8h de Brasília: lembretes de guias e de férias.
+  async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(rodarLembretes(env).then((r) => console.log("lembretes", JSON.stringify(r))));
+  },
+};

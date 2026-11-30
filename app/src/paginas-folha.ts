@@ -4,7 +4,7 @@ import { mascararCNPJ } from "../../src/lib/ui/documentos";
 import type { LinhaHolerite } from "../../src/lib/trabalhista/holerite";
 import type { Usuario } from "./acesso";
 import { type Empresa, permissoes } from "./dados";
-import { type ItemFolha, type Lancamento, RUBRICAS, type ResumoFolha, TIPOS_FOLHA, type TipoFolha, nomeCompetencia } from "./folha";
+import { type Guia, type ItemFolha, type Lancamento, RUBRICAS, type ResumoFolha, TIPOS_FOLHA, type TipoFolha, nomeCompetencia } from "./folha";
 import { campo, dataBR, icone, layout, migalha, moeda, nomeEmpresa } from "./paginas";
 
 type Valores = Record<string, string | number | null | undefined>;
@@ -129,7 +129,7 @@ export function telaFolha(
   folha: { id: string; tipo: string; competencia: string; situacao: string; fechada_em: string | null; fechada_por_email: string | null },
   linhas: LinhaFolhaTela[],
   resumo: ResumoFolha,
-  o: { aviso?: string; aberto?: string; socios?: { nome: string; liquido: number }[] } = {},
+  o: { aviso?: string; aberto?: string; socios?: { nome: string; liquido: number }[]; guias?: Guia[]; podeExportar?: boolean } = {},
 ) {
   const fechada = folha.situacao === "fechada";
   const pode = permissoes(emp.papel).lancarFolha && !fechada;
@@ -200,6 +200,15 @@ ${campo("desconto_valor", "Valor do desconto", v, undefined, { modo: "decimal", 
 }
 ${!e13 && o.socios?.length ? html`<h2>Pró-labore</h2><ul class="lista">${o.socios.map((s) => html`<li><div class="item"><span class="item__t"><span class="item__n">${s.nome}</span><span class="item__s">Sócio</span></span><span class="item__v">${moeda(s.liquido)}</span></div></li>`)}</ul>` : ""}
 ${quadroResumo(resumo, emp.regime)}
+${
+  o.guias?.length
+    ? html`<h2>Guias e prazos</h2><ul class="lista">${o.guias.map(
+        (g) => html`<li><div class="item"><span class="item__t"><span class="item__n">${g.nome}</span><span class="item__s">Vence em ${dataBR(g.vencimento)} · ${g.detalhe}</span></span>
+<span class="item__v">${g.valor === null ? "—" : moeda(g.valor)}</span></div></li>`,
+      )}</ul>${fechada ? html`<p class="mini">Você recebe um lembrete por e-mail 3 dias antes de cada vencimento.</p>` : html`<p class="mini">Valores da prévia. Feche a folha para receber lembretes por e-mail antes dos vencimentos.</p>`}`
+    : ""
+}
+${o.podeExportar ? html`<p><a class="botao botao--sec" href="${base}/planilha.csv">Baixar planilha para o contador</a></p>` : ""}
 ${
   podeFechar
     ? html`<div class="acoes">
