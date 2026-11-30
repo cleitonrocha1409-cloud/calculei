@@ -96,6 +96,7 @@ input:focus,select:focus,textarea:focus,.botao:focus-visible,a:focus-visible{out
 details summary{cursor:pointer;font-weight:650;color:var(--azul);padding:.4rem 0}
 .mini{font-size:.88rem;color:var(--tinta-2)}
 .centro{max-width:420px;margin:2rem auto}
+.passos{margin:.5rem 0 0;padding-left:1.4rem;display:grid;gap:.3rem}.passos li.ok{color:var(--tinta-2);text-decoration:line-through}
 .planos{display:grid;gap:.75rem}@media(min-width:640px){.planos{grid-template-columns:repeat(3,1fr)}}.planos .cartao+.cartao{margin-top:0}
 .plano{display:grid;gap:.4rem;align-content:start}.preco{font-size:1.6rem;font-weight:800;color:var(--azul)}.preco small{font-size:.9rem;font-weight:600;color:var(--tinta-2)}
 .conversa{display:grid;gap:.6rem;margin:1rem 0}.msg{background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.7rem .9rem;max-width:88%}
@@ -220,7 +221,7 @@ const REGIMES_OP: [string, string][] = [
   ["mei", "MEI"],
 ];
 
-export function telaFormEmpresa(u: Usuario, v: Valores, e: Erros, o: { acao: string; titulo: string; voltar: [string, string] }) {
+export function telaFormEmpresa(u: Usuario, v: Valores, e: Erros, o: { acao: string; titulo: string; voltar: [string, string]; lgpd?: { id: string; erro?: string } }) {
   return layout(
     o.titulo,
     html`${migalha(o.voltar[0], o.voltar[1])}<h1>${o.titulo}</h1>${resumoErros(e)}
@@ -237,12 +238,38 @@ ${marcar("acordo_42h", "Tem acordo coletivo para jornada de 42 horas (regra de t
 ${campo("rat", "RAT (%)", v, e, { modo: "decimal", dica: "1, 2 ou 3" })}
 ${campo("fap", "FAP", v, e, { modo: "decimal", dica: "0,50 a 2,00" })}
 ${campo("terceiros", "Terceiros (%)", v, e, { modo: "decimal", dica: "ex.: 5,8" })}</div></details>
-</div><button class="botao botao--largo" type="submit">Salvar</button></form>`,
+</div><button class="botao botao--largo" type="submit">Salvar</button></form>
+${
+  o.lgpd
+    ? html`<h2>Seus dados</h2><div class="cartao"><p>Baixe tudo o que a empresa tem no sistema: funcionários, salários, folhas, férias, escalas e histórico.</p>
+<a class="botao botao--sec" href="/e/${o.lgpd.id}/dados/exportar">Baixar todos os dados</a></div>
+<details class="cartao" style="margin-top:.75rem" ${o.lgpd.erro ? raw("open") : ""}><summary style="color:var(--vermelho)">Excluir a empresa</summary>
+<p>Apaga a empresa e todos os dados dela de forma definitiva. Baixe os dados antes. Se houver assinatura, cancele primeiro em Plano.</p>
+${o.lgpd.erro ? html`<p class="aviso aviso--erro">${o.lgpd.erro}</p>` : ""}
+<form class="f" method="post" action="/e/${o.lgpd.id}/dados/excluir" data-confirma="Excluir a empresa e todos os dados? Isso não pode ser desfeito.">
+<label>Para confirmar, digite o CNPJ<input name="cnpj" inputmode="numeric" data-mascara="cnpj" required></label>
+<button class="botao botao--perigo" type="submit">Excluir definitivamente</button></form></details>`
+    : ""
+}`,
     { usuario: u },
   );
 }
 
-export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioLinha[], socios: Socio[], aviso?: string) {
+function primeirosPassos(emp: Empresa, g: { funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number }) {
+  const passos: [boolean, string, string][] = [
+    [true, "Cadastrar a empresa", `/e/${emp.id}/dados`],
+    [g.funcionarios > 0, "Adicionar os funcionários", `/e/${emp.id}/funcionarios/novo`],
+    [g.escalas > 0, "Montar a escala da equipe", `/e/${emp.id}/escalas/nova`],
+    [g.folhas > 0, "Abrir a folha do mês", `/e/${emp.id}/folha`],
+    [g.fechadas > 0, "Conferir e fechar a folha", `/e/${emp.id}/folha`],
+    [g.membros > 1, "Dar acesso ao contador (opcional)", `/e/${emp.id}/equipe`],
+  ];
+  const feitos = passos.filter((x) => x[0]).length;
+  return html`<div class="cartao" style="margin-top:.5rem"><strong>Primeiros passos</strong> <span class="mini">${feitos} de ${passos.length}</span>
+<ol class="passos">${passos.map(([ok, texto, href]) => html`<li class="${ok ? "ok" : ""}">${ok ? html`<span>${texto}</span>` : html`<a href="${href}">${texto}</a>`}</li>`)}</ol></div>`;
+}
+
+export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioLinha[], socios: Socio[], aviso?: string, prog?: { funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number }) {
   const p = permissoes(emp.papel);
   const plano = PLANOS[emp.plano] ?? PLANOS.teste;
   const dias = diasAte(emp.teste_ate);
@@ -259,6 +286,7 @@ ${
         ? html`<p class="aviso aviso--erro">O último pagamento não foi aprovado. <a href="/e/${emp.id}/plano">Atualizar pagamento</a></p>`
         : ""
 }
+${prog && !prog.fechadas && p.editarPessoas ? primeirosPassos(emp, prog) : ""}
 <a class="cartao destaque" href="/e/${emp.id}/folha">${icone("lista")}<span><strong>Folha do mês</strong><br><span class="mini">Holerites de todos, encargos e FGTS</span></span></a>
 <h2>Funcionários <span class="selo">${funcionarios.length}${plano.limite !== Infinity ? ` de ${plano.limite}` : ""}</span></h2>
 ${

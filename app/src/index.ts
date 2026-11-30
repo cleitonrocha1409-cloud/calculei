@@ -175,7 +175,7 @@ app.use("/e/:id/*", async (c, next) => {
   if (emp.situacao === "bloqueada") return c.html(t.telaBloqueada(c.get("usuario"), emp), 403);
   // Sem plano (teste acabou ou cancelou): pode consultar e imprimir; lançar e alterar, só com plano.
   const semPlano = emp.situacao === "expirada" || emp.situacao === "cancelada";
-  if (semPlano && c.req.method === "POST" && !c.req.path.includes("/plano")) return c.redirect(`/e/${emp.id}/plano`, 303);
+  if (semPlano && c.req.method === "POST" && !c.req.path.includes("/plano") && !c.req.path.endsWith("/dados/excluir")) return c.redirect(`/e/${emp.id}/plano`, 303);
   c.set("empresa", emp);
   await next();
 });
@@ -203,8 +203,8 @@ const negar = (c: Context<{ Bindings: Env; Variables: Vars }, any>) => c.html(t.
 
 app.get("/e/:id", async (c) => {
   const emp = c.get("empresa");
-  const [funcionarios, socios] = await Promise.all([db.listarFuncionarios(c.env, emp.id), db.listarSocios(c.env, emp.id)]);
-  return c.html(t.telaEmpresa(c.get("usuario"), emp, funcionarios, socios, aviso(c)));
+  const [funcionarios, socios, prog] = await Promise.all([db.listarFuncionarios(c.env, emp.id), db.listarSocios(c.env, emp.id), db.progresso(c.env, emp.id)]);
+  return c.html(t.telaEmpresa(c.get("usuario"), emp, funcionarios, socios, aviso(c), prog));
 });
 
 app.get("/e/:id/funcionarios", async (c) => {
@@ -213,13 +213,13 @@ app.get("/e/:id/funcionarios", async (c) => {
 });
 
 // Dados da empresa
-const formEmpresa = (id: string) => ({ acao: `/e/${id}/dados`, titulo: "Dados da empresa", voltar: [`/e/${id}`, "Voltar"] as [string, string] });
+const formEmpresa = (id: string, dono = false, erro?: string) => ({ acao: `/e/${id}/dados`, titulo: "Dados da empresa", voltar: [`/e/${id}`, "Voltar"] as [string, string], lgpd: dono ? { id, erro } : undefined });
 app.get("/e/:id/dados", (c) => {
   const emp = c.get("empresa");
   if (!db.permissoes(emp.papel).empresa) return negar(c);
   const v = { ...emp, rat: emp.rat ?? "", fap: emp.fap ?? "", terceiros: emp.terceiros ?? "" } as Record<string, string | number | null>;
   for (const k of ["rat", "fap", "terceiros"]) if (typeof v[k] === "number") v[k] = String(v[k]).replace(".", ",");
-  return c.html(t.telaFormEmpresa(c.get("usuario"), v, undefined, formEmpresa(emp.id)));
+  return c.html(t.telaFormEmpresa(c.get("usuario"), v, undefined, formEmpresa(emp.id, emp.papel === "dono")));
 });
 app.post("/e/:id/dados", async (c) => {
   const emp = c.get("empresa");
@@ -740,7 +740,8 @@ app.get("/e/:id/folha/:fid/planilha.csv", async (c) => {
     ["101", "Faltas"], ["102", "DSR s/ faltas"], ["201", "INSS"], ["202", "IRRF"], ["210", "Vale-transporte"], ["211", "Adiantamento"], ["212", "Pensão"], ["213", "Plano de saúde"], ["215", "Adiant. 13º"],
   ];
   const n = (v: number | undefined) => (v ? v.toFixed(2).replace(".", ",") : "0,00");
-  const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  // Texto entre aspas; células que começam com = + - @ ganham apóstrofo para o Excel não executar fórmulas.
+  const q = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   const linhas = [
     ["Nome", "CPF", "Cargo", "Admissão", "Dias/avos", ...colunas.map((x) => x[1]), "Outros proventos", "Outros descontos", "Total vencimentos", "Total descontos", "Líquido", "Base INSS", "Base FGTS", "FGTS", "Base IRRF"].map(q).join(";"),
   ];
@@ -992,6 +993,31 @@ app.post("/e/:id/escalas/:eid/excluir", async (c) => {
   await escalas.excluirEscala(c.env, emp.id, eid);
   await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "excluir", entidade: "escala", entidade_id: eid, ip_hash: c.get("ip") });
   return c.redirect(`/e/${emp.id}/escalas`, 303);
+});
+
+app.get("/e/:id/dados/exportar", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (emp.papel !== "dono") return negar(c);
+  const dados = await db.exportarEmpresa(c.env, await chaves(c.env.APP_CHAVE), emp.id);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "exportar", entidade: "todos os dados", ip_hash: c.get("ip") });
+  return new Response(JSON.stringify(dados, null, 2), {
+    headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="calculoemdia-${emp.cnpj}-${hojeBR()}.json"`, "Cache-Control": "no-store" },
+  });
+});
+
+app.post("/e/:id/dados/excluir", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (emp.papel !== "dono") return negar(c);
+  const cnpj = String((await campos(c)).cnpj ?? "").replace(/\D/g, "");
+  const v = { ...emp } as unknown as Record<string, string>;
+  if (cnpj !== emp.cnpj) return c.html(t.telaFormEmpresa(u, v, undefined, formEmpresa(emp.id, true, "O CNPJ digitado não confere.")), 400);
+  if (emp.situacao === "ativa" || emp.situacao === "atrasada")
+    return c.html(t.telaFormEmpresa(u, v, undefined, formEmpresa(emp.id, true, "Cancele a assinatura em Plano antes de excluir a empresa.")), 400);
+  const n = await db.excluirEmpresa(c.env, emp.id);
+  await auditar(c.env, { usuario_id: u.id, acao: "excluir", entidade: "empresa", entidade_id: emp.id, detalhe: `${emp.razao_social} (${n} funcionários)`, ip_hash: c.get("ip") });
+  return c.redirect("/empresas", 303);
 });
 
 // Plano e assinatura ---------------------------------------------------------------------

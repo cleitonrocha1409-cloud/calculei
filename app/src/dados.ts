@@ -601,3 +601,88 @@ export async function mediaVariaveis(env: Env, empresaId: string, funcionarioId:
   }
   return { soma, meses: r.results.length };
 }
+
+// Primeiros passos e LGPD ---------------------------------------------------------------
+
+export async function progresso(env: Env, empresaId: string) {
+  const r = await env.APP.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM funcionarios WHERE empresa_id = ?1) AS funcionarios,
+       (SELECT COUNT(*) FROM escalas WHERE empresa_id = ?1) AS escalas,
+       (SELECT COUNT(*) FROM folhas WHERE empresa_id = ?1) AS folhas,
+       (SELECT COUNT(*) FROM folhas WHERE empresa_id = ?1 AND situacao = 'fechada') AS fechadas,
+       (SELECT COUNT(*) FROM membros WHERE empresa_id = ?1) AS membros`,
+  )
+    .bind(empresaId)
+    .first<{ funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number }>();
+  return r!;
+}
+
+/** Todos os dados da empresa, com os dados pessoais decifrados (só para o dono). */
+export async function exportarEmpresa(env: Env, k: Chaves, empresaId: string) {
+  const q = (sql: string) => env.APP.prepare(sql).bind(empresaId).all().then((r) => r.results as Record<string, unknown>[]);
+  const [empresa, funcs, salarios, socios, folhas, itens, lancs, ferias, escalas, membros, auditoria] = await Promise.all([
+    q("SELECT * FROM empresas WHERE id = ?"),
+    q("SELECT * FROM funcionarios WHERE empresa_id = ?"),
+    q("SELECT s.* FROM salarios s JOIN funcionarios f ON f.id = s.funcionario_id WHERE f.empresa_id = ?"),
+    q("SELECT * FROM socios WHERE empresa_id = ?"),
+    q("SELECT * FROM folhas WHERE empresa_id = ?"),
+    q("SELECT i.* FROM folha_itens i JOIN folhas f ON f.id = i.folha_id WHERE f.empresa_id = ?"),
+    q("SELECT l.* FROM lancamentos l JOIN folhas f ON f.id = l.folha_id WHERE f.empresa_id = ?"),
+    q("SELECT r.* FROM ferias r JOIN funcionarios f ON f.id = r.funcionario_id WHERE f.empresa_id = ?"),
+    q("SELECT * FROM escalas WHERE empresa_id = ?"),
+    q("SELECT u.email, m.papel, m.criado_em FROM membros m JOIN usuarios u ON u.id = m.usuario_id WHERE m.empresa_id = ?"),
+    q("SELECT a.quando, u.email, a.acao, a.entidade, a.detalhe FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id WHERE a.empresa_id = ? ORDER BY a.id"),
+  ]);
+  const abrir = async (linhas: Record<string, unknown>[]) => {
+    for (const l of linhas) {
+      for (const campo of Object.keys(l)) {
+        if (campo.endsWith("_cifrado")) {
+          l[campo.replace("_cifrado", "")] = await decifrar(k, l[campo] as string | null);
+          delete l[campo];
+        }
+        if (campo.endsWith("_hash")) delete l[campo];
+      }
+      for (const j of ["resultado", "recibo", "configuracao", "resumo"]) if (typeof l[j] === "string") l[j] = JSON.parse(l[j] as string);
+    }
+    return linhas;
+  };
+  return {
+    gerado_em: new Date().toISOString(),
+    empresa: empresa[0],
+    funcionarios: await abrir(funcs),
+    salarios,
+    socios: await abrir(socios),
+    folhas: await abrir(folhas),
+    folha_itens: await abrir(itens),
+    lancamentos: lancs,
+    ferias: await abrir(ferias),
+    escalas: await abrir(escalas),
+    acessos: membros,
+    historico: auditoria,
+  };
+}
+
+/** Apaga a empresa e tudo ligado a ela. O registro de auditoria da exclusão fica sem vínculo. */
+export async function excluirEmpresa(env: Env, empresaId: string) {
+  const ids = (await env.APP.prepare("SELECT id FROM funcionarios WHERE empresa_id = ?").bind(empresaId).all<{ id: string }>()).results.map((x) => x.id);
+  const ops = [
+    env.APP.prepare("DELETE FROM lancamentos WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
+    env.APP.prepare("DELETE FROM folha_itens WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
+    env.APP.prepare("DELETE FROM folhas WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM ferias WHERE funcionario_id IN (SELECT id FROM funcionarios WHERE empresa_id = ?)").bind(empresaId),
+    env.APP.prepare("DELETE FROM salarios WHERE funcionario_id IN (SELECT id FROM funcionarios WHERE empresa_id = ?)").bind(empresaId),
+    env.APP.prepare("DELETE FROM funcionarios WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM socios WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM escalas WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM documentos WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM lembretes WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM convites WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM membros WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM assinaturas WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("UPDATE conversas SET empresa_id = NULL WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM empresas WHERE id = ?").bind(empresaId),
+  ];
+  await env.APP.batch(ops);
+  return ids.length;
+}
