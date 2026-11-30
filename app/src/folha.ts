@@ -3,7 +3,7 @@
 import { INSS_2026 } from "../../src/data/parametros-2026";
 import { arred } from "../../src/lib/dinheiro";
 import { type DadosHolerite, type Escala, type ResultadoHolerite, calcularHolerite } from "../../src/lib/trabalhista/holerite";
-import { type DocumentoFolha, reciboProLabore } from "../../src/lib/trabalhista/recibos";
+import { type DocumentoFolha, recibo13, reciboProLabore } from "../../src/lib/trabalhista/recibos";
 import { nomeCompetencia } from "../../src/lib/ui/documentos";
 
 /** Versão das tabelas de INSS, IRRF e FGTS usada no cálculo (guardada em cada folha). */
@@ -22,7 +22,19 @@ export const RUBRICAS = {
   plano_saude: { nome: "Plano de saúde", unidade: "R$" },
   provento: { nome: "Outro provento", unidade: "R$" },
   desconto: { nome: "Outro desconto", unidade: "R$" },
+  media13: { nome: "Média de variáveis", unidade: "R$" },
+  primeira13: { nome: "1ª parcela paga", unidade: "R$" },
 } as const;
+
+/** Tipos de folha. O 13º usa a competência de novembro (1ª parcela) e de dezembro (2ª). */
+export const TIPOS_FOLHA = {
+  mensal: "Folha mensal",
+  "13-1": "13º salário – 1ª parcela",
+  "13-2": "13º salário – 2ª parcela",
+} as const;
+export type TipoFolha = keyof typeof TIPOS_FOLHA;
+export const competenciaDoTipo = (tipo: TipoFolha, ano: number, mes: string) =>
+  tipo === "13-1" ? `${ano}-11` : tipo === "13-2" ? `${ano}-12` : mes;
 export type Rubrica = keyof typeof RUBRICAS;
 
 export interface Lancamento {
@@ -76,10 +88,13 @@ export function diasNoMes(admissao: string, desligamento: string | null, compete
 
 export interface ItemFolha {
   funcionario: FuncionarioFolha;
-  entrada: DadosHolerite;
+  entrada: DadosHolerite | Record<string, unknown>;
   resultado: ResultadoHolerite;
+  /** Dias pagos no mês (folha mensal) ou avos (13º). */
   dias: number;
   avisos: string[];
+  /** Recibo próprio (13º): título, bases e declaração para imprimir. */
+  documento?: DocumentoFolha;
 }
 
 /** Monta a entrada do motor de cálculo a partir do cadastro e dos lançamentos do mês. */
@@ -229,5 +244,70 @@ export function resumirFolha(emp: EmpresaEncargos, itens: ItemFolha[], socios: {
 
 export const reciboSocio = (s: SocioFolha, competencia: string) =>
   reciboProLabore({ competencia, valor: s.pro_labore, dependentesIR: s.dependentes_ir }, nomeCompetencia(competencia));
+
+/** 13º salário de um funcionário (1ª ou 2ª parcela), no mesmo formato da folha mensal. */
+export function calcularItem13(
+  f: FuncionarioFolha,
+  lanc: Lancamento[],
+  parcela: 1 | 2,
+  ano: number,
+  padrao: { media?: { soma: number; meses: number }; primeiraPaga?: number } = {},
+): ItemFolha {
+  const avisos: string[] = [];
+  const salario = f.tipo_salario === "hora" ? arred(f.salario * f.jornada_semanal * 5) : f.salario;
+  if (f.tipo_salario === "hora") avisos.push(`Horista: 13º sobre ${f.jornada_semanal * 5} horas × valor da hora.`);
+  const lMedia = lanc.find((l) => l.rubrica === "media13");
+  let media = 0;
+  if (lMedia) media = Math.max(0, Number(lMedia.valor ?? 0));
+  else if (padrao.media && padrao.media.meses > 0) {
+    media = arred(padrao.media.soma / padrao.media.meses);
+    if (media > 0) avisos.push(`Média de variáveis calculada de ${padrao.media.meses} ${padrao.media.meses === 1 ? "folha fechada" : "folhas fechadas"} do ano (horas extras, adicional noturno, comissões e DSR).`);
+  }
+  const lPrim = lanc.find((l) => l.rubrica === "primeira13");
+  let primeiraPaga: number | undefined;
+  if (parcela === 2) {
+    if (lPrim) primeiraPaga = Math.max(0, Number(lPrim.valor ?? 0));
+    else if (padrao.primeiraPaga !== undefined) {
+      primeiraPaga = padrao.primeiraPaga;
+      avisos.push("1ª parcela descontada conforme a folha da 1ª parcela fechada no sistema.");
+    } else avisos.push("Sem folha da 1ª parcela fechada no sistema: foi descontada a metade do 13º. Ajuste se pagou outro valor.");
+  }
+  const doc = recibo13({ parcela, ano, salario, mediaVariaveis: media, admissao: f.admissao, dependentesIR: f.dependentes_ir, primeiraPaga });
+  const total = doc.linhas.find((l) => l.codigo === "060" || l.codigo === "061")?.vencimento ?? 0;
+  const avos = Number(doc.linhas[0]?.referencia.split("/")[0] ?? 0);
+  const inss = doc.linhas.find((l) => l.codigo === "201")?.desconto ?? 0;
+  const irrf = doc.linhas.find((l) => l.codigo === "202")?.desconto ?? 0;
+  const primeira = doc.linhas.find((l) => l.codigo === "215")?.desconto ?? 0;
+  const baseFGTS = parcela === 1 ? total : arred(total - primeira);
+  const baseINSS = parcela === 1 ? 0 : total; // INSS do 13º é recolhido em dezembro, sobre o valor integral
+  const resultado: ResultadoHolerite = {
+    linhas: doc.linhas,
+    totalVencimentos: doc.totalVencimentos,
+    totalDescontos: doc.totalDescontos,
+    liquido: doc.liquido,
+    baseINSS,
+    baseFGTS,
+    fgts: arred(baseFGTS * 0.08),
+    baseIRRF: 0,
+    faixaIRRF: "",
+    inss,
+    irrf,
+    diasUteis: 0,
+    diasDescanso: 0,
+    valorHora: 0,
+    avisos: [],
+  };
+  return {
+    funcionario: f,
+    entrada: { parcela, ano, salario, media, primeiraPaga: primeiraPaga ?? null },
+    resultado,
+    dias: avos,
+    avisos: [...avisos, ...doc.avisos.slice(0, 1)],
+    documento: doc,
+  };
+}
+
+/** Códigos de vencimentos variáveis que entram na média do 13º e das férias. */
+export const CODIGOS_VARIAVEIS = ["010", "011", "015", "020", "021"];
 
 export { INSS_2026, nomeCompetencia };

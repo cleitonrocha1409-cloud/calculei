@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FuncionarioFolha, ativoNaCompetencia, calcularItem, diasNoMes, reciboSocio, resumirFolha } from "../app/src/folha";
+import { type FuncionarioFolha, ativoNaCompetencia, calcularItem, calcularItem13, diasNoMes, reciboSocio, resumirFolha } from "../app/src/folha";
 
 const base: FuncionarioFolha = {
   id: "f1",
@@ -102,5 +102,33 @@ describe("resumo e encargos", () => {
     expect(r.proLabore).toBe(3000);
     expect(r.inssSocios).toBe(330);
     expect(r.custoTotal).toBe(5400 + 432 + 3000);
+  });
+});
+
+describe("13º salário na folha", () => {
+  it("1ª parcela: metade do 13º com média de variáveis, sem descontos", () => {
+    const i = calcularItem13(base, [], 1, 2026, { media: { soma: 1200, meses: 4 } });
+    expect(i.dias).toBe(12);
+    expect(i.resultado.linhas[0]).toMatchObject({ codigo: "060", vencimento: 1350 }); // (2400 + 300) / 2
+    expect(i.resultado.totalDescontos).toBe(0);
+    expect(i.resultado.fgts).toBe(108);
+    expect(i.resultado.baseINSS).toBe(0);
+  });
+  it("2ª parcela: desconta a 1ª paga, INSS e IRRF sobre o total", () => {
+    const i = calcularItem13(base, [], 2, 2026, { primeiraPaga: 1000 });
+    const adiant = i.resultado.linhas.find((l) => l.codigo === "215")!;
+    expect(adiant.desconto).toBe(1000);
+    expect(i.resultado.baseINSS).toBe(2400);
+    expect(i.resultado.fgts).toBe(112); // (2400 − 1000) × 8%
+  });
+  it("lançamentos substituem a média e a 1ª parcela padrão", () => {
+    const i = calcularItem13(base, [{ rubrica: "media13", valor: 0 }, { rubrica: "primeira13", valor: 1200 }], 2, 2026, { media: { soma: 900, meses: 3 }, primeiraPaga: 999 });
+    expect(i.resultado.linhas[0].vencimento).toBe(2400);
+    expect(i.resultado.linhas.find((l) => l.codigo === "215")!.desconto).toBe(1200);
+  });
+  it("admitido no ano: avos proporcionais", () => {
+    const i = calcularItem13({ ...base, admissao: "2026-07-10" }, [], 1, 2026);
+    expect(i.dias).toBe(6);
+    expect(i.resultado.linhas[0].vencimento).toBe(600);
   });
 });

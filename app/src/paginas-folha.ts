@@ -4,7 +4,7 @@ import { mascararCNPJ } from "../../src/lib/ui/documentos";
 import type { LinhaHolerite } from "../../src/lib/trabalhista/holerite";
 import type { Usuario } from "./acesso";
 import { type Empresa, permissoes } from "./dados";
-import { type ItemFolha, type Lancamento, RUBRICAS, type ResumoFolha, nomeCompetencia } from "./folha";
+import { type ItemFolha, type Lancamento, RUBRICAS, type ResumoFolha, TIPOS_FOLHA, type TipoFolha, nomeCompetencia } from "./folha";
 import { campo, dataBR, icone, layout, migalha, moeda, nomeEmpresa } from "./paginas";
 
 type Valores = Record<string, string | number | null | undefined>;
@@ -14,14 +14,24 @@ const MES = (c: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
+/** Título da folha: "Folha de novembro/2026" ou "13º salário de 2026 – 1ª parcela". */
+export const tituloFolha = (f: { tipo: string; competencia: string }) =>
+  f.tipo === "13-1" || f.tipo === "13-2"
+    ? `13º salário de ${f.competencia.slice(0, 4)} – ${f.tipo === "13-1" ? "1ª" : "2ª"} parcela`
+    : `Folha de ${nomeCompetencia(f.competencia)}`;
+
 export interface FolhaLista {
   id: string;
+  tipo: string;
   competencia: string;
   situacao: string;
   fechada_em: string | null;
   itens: number;
   liquido: number | null;
 }
+
+/** Tipo já selecionado no formulário. */
+const tipoSugerido = (_comp: string): TipoFolha => "mensal";
 
 export function telaFolhas(u: Usuario, emp: Empresa, folhas: FolhaLista[], sugerida: string, erro?: string) {
   const pode = permissoes(emp.papel).fecharFolha;
@@ -32,16 +42,17 @@ ${erro ? html`<p class="aviso aviso--erro" role="alert">${erro}</p>` : ""}
 ${
   pode
     ? html`<div class="cartao"><form class="f" method="post" action="/e/${emp.id}/folha">
-<label>Mês da folha<input type="month" name="competencia" value="${sugerida}" required></label>
-<button class="botao botao--largo" type="submit">Abrir folha</button></form>
-<p class="mini">A folha já vem com todos os funcionários e o salário de cada um. Você lança só o que muda no mês.</p></div>`
+<label>O que pagar<select name="tipo">${(Object.keys(TIPOS_FOLHA) as TipoFolha[]).map((k) => html`<option value="${k}" ${k === tipoSugerido(sugerida) ? raw("selected") : ""}>${TIPOS_FOLHA[k]}</option>`)}</select></label>
+<label>Mês da folha <small>(no 13º, vale o ano)</small><input type="month" name="competencia" value="${sugerida}" required></label>
+<button class="botao botao--largo" type="submit">Abrir</button></form>
+<p class="mini">A folha já vem com todos os funcionários e o salário de cada um. Você lança só o que muda no mês. No 13º, a média de horas extras e comissões vem das folhas fechadas do ano.</p></div>`
     : ""
 }
 <h2>Folhas</h2>
 <ul class="lista">${
       folhas.length
         ? folhas.map(
-            (f) => html`<li><a class="item" href="/e/${emp.id}/folha/${f.id}">${icone("lista")}<span class="item__t"><span class="item__n">${MES(f.competencia)}</span>
+            (f) => html`<li><a class="item" href="/e/${emp.id}/folha/${f.id}">${icone("lista")}<span class="item__t"><span class="item__n">${f.tipo === "mensal" ? MES(f.competencia) : tituloFolha(f).replace(" de 20", " 20").replace("13º salário", "13º")}</span>
 <span class="item__s">${f.situacao === "fechada" ? `Fechada em ${dataBR(f.fechada_em)} · ${f.itens} ${f.itens === 1 ? "holerite" : "holerites"}` : "Em aberto"}</span></span>
 ${f.situacao === "fechada" ? html`<span class="item__v">${moeda(f.liquido)}</span>` : html`<span class="selo">Rascunho</span>`}</a></li>`,
           )
@@ -115,7 +126,7 @@ export interface LinhaFolhaTela {
 export function telaFolha(
   u: Usuario,
   emp: Empresa,
-  folha: { id: string; competencia: string; situacao: string; fechada_em: string | null; fechada_por_email: string | null },
+  folha: { id: string; tipo: string; competencia: string; situacao: string; fechada_em: string | null; fechada_por_email: string | null },
   linhas: LinhaFolhaTela[],
   resumo: ResumoFolha,
   o: { aviso?: string; aberto?: string; socios?: { nome: string; liquido: number }[] } = {},
@@ -124,16 +135,19 @@ export function telaFolha(
   const pode = permissoes(emp.papel).lancarFolha && !fechada;
   const podeFechar = permissoes(emp.papel).fecharFolha && !fechada;
   const base = `/e/${emp.id}/folha/${folha.id}`;
+  const e13 = folha.tipo !== "mensal";
   return layout(
-    `Folha de ${nomeCompetencia(folha.competencia)}`,
-    html`${migalha(`/e/${emp.id}/folha`, "Folhas")}<h1>Folha de ${nomeCompetencia(folha.competencia)}</h1>
+    tituloFolha(folha),
+    html`${migalha(`/e/${emp.id}/folha`, "Folhas")}<h1>${tituloFolha(folha)}</h1>
 ${o.aviso ? html`<p class="aviso aviso--ok" role="status">${o.aviso}</p>` : ""}
 ${
   fechada
     ? html`<p class="aviso">Folha fechada em ${dataBR(folha.fechada_em)}${folha.fechada_por_email ? ` por ${folha.fechada_por_email}` : ""}. Os valores ficam guardados como foram pagos.</p>`
-    : html`<p class="mini">Toque no nome para lançar horas extras, faltas, comissões e descontos do mês. O cálculo atualiza ao salvar.</p>`
+    : e13
+      ? html`<p class="mini">Toque no nome para conferir ou ajustar a média de variáveis${folha.tipo === "13-2" ? " e o valor pago na 1ª parcela" : ""}. Quem foi desligado no ano recebe o 13º na rescisão e não aparece aqui.</p>`
+      : html`<p class="mini">Toque no nome para lançar horas extras, faltas, comissões e descontos do mês. O cálculo atualiza ao salvar.</p>`
 }
-<div class="acoes" style="margin-top:0"><a class="botao" href="${base}/holerites" target="_blank">${icone("lista")} Holerites para imprimir</a></div>
+<div class="acoes" style="margin-top:0"><a class="botao" href="${base}/holerites" target="_blank">${icone("lista")} ${e13 ? "Recibos para imprimir" : "Holerites para imprimir"}</a></div>
 <h2>Funcionários</h2>
 ${
   linhas.length
@@ -142,14 +156,22 @@ ${
         const r = item.resultado;
         const v = valoresLanc(lancs);
         return html`<li><details ${o.aberto === f.id ? raw("open") : ""} id="f-${f.id}"><summary class="item">
-<span class="item__t"><span class="item__n">${f.nome}</span><span class="item__s">${f.cargo ?? "Sem cargo"}${item.dias < 30 ? ` · ${item.dias} dias` : ""}${lancs.length ? html` · <strong>${resumoLancs(lancs)}</strong>` : ""}</span></span>
+<span class="item__t"><span class="item__n">${f.nome}</span><span class="item__s">${f.cargo ?? "Sem cargo"}${e13 ? ` · ${item.dias}/12 avos` : item.dias < 30 ? ` · ${item.dias} dias` : ""}${lancs.length ? html` · <strong>${resumoLancs(lancs)}</strong>` : ""}</span></span>
 <span class="item__v">${moeda(r.liquido)}</span></summary>
 <div style="padding:0 1rem 1rem">
 ${linhasHolerite(r.linhas)}
 <p class="mini">Vencimentos ${moeda(r.totalVencimentos)} · Descontos ${moeda(r.totalDescontos)} · FGTS ${moeda(r.fgts)}</p>
 ${item.avisos.map((a) => html`<p class="mini">• ${a}</p>`)}
 ${
-  pode
+  pode && e13
+    ? html`<form class="f" method="post" action="${base}/lancar/${f.id}"><div class="grade">
+${campo("media13", "Média de variáveis", v, undefined, { modo: "decimal", dica: "(R$ por mês; em branco = calcular das folhas fechadas)" })}
+${folha.tipo === "13-2" ? campo("primeira13", "1ª parcela paga", v, undefined, { modo: "decimal", dica: "(R$; em branco = valor da folha da 1ª parcela)" }) : ""}
+</div><button class="botao" type="submit">Salvar e recalcular</button></form>`
+    : ""
+}
+${
+  pode && !e13
     ? html`<form class="f" method="post" action="${base}/lancar/${f.id}"><div class="grade grade3">
 ${campo("he50", "Horas extras 50%", v, undefined, { modo: "decimal", dica: "(horas)" })}
 ${campo("he100", "Horas extras 100%", v, undefined, { modo: "decimal", dica: "(horas)" })}
@@ -171,12 +193,12 @@ ${campo("desconto_valor", "Valor do desconto", v, undefined, { modo: "decimal", 
 <button class="botao" type="submit">Salvar e recalcular</button></form>`
     : ""
 }
-<p class="mini"><a href="${base}/holerites?f=${f.id}" target="_blank">Ver holerite de ${f.nome.split(" ")[0]}</a></p>
+<p class="mini"><a href="${base}/holerites?f=${f.id}" target="_blank">Ver ${e13 ? "recibo" : "holerite"} de ${f.nome.split(" ")[0]}</a></p>
 </div></details></li>`;
       })}</ul>`
     : html`<div class="lista"><p class="vazio">Nenhum funcionário com vínculo neste mês.</p></div>`
 }
-${o.socios?.length ? html`<h2>Pró-labore</h2><ul class="lista">${o.socios.map((s) => html`<li><div class="item"><span class="item__t"><span class="item__n">${s.nome}</span><span class="item__s">Sócio</span></span><span class="item__v">${moeda(s.liquido)}</span></div></li>`)}</ul>` : ""}
+${!e13 && o.socios?.length ? html`<h2>Pró-labore</h2><ul class="lista">${o.socios.map((s) => html`<li><div class="item"><span class="item__t"><span class="item__n">${s.nome}</span><span class="item__s">Sócio</span></span><span class="item__v">${moeda(s.liquido)}</span></div></li>`)}</ul>` : ""}
 ${quadroResumo(resumo, emp.regime)}
 ${
   podeFechar

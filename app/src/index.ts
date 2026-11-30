@@ -21,7 +21,7 @@ import { chaves } from "./cripto";
 import * as db from "./dados";
 import * as t from "./paginas";
 import * as tf from "./paginas-folha";
-import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, calcularItem, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
+import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
 import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
 import { numeroControle } from "../../src/lib/ui/documentos";
 import { type Campos, PAPEIS, numero, validarDesligamento, validarEmail, validarEmpresa, validarFuncionario, validarSalario, validarSocio } from "./validacao";
@@ -409,6 +409,7 @@ interface ItemSalvo {
   resultado: ItemFolha["resultado"];
   dias: number;
   avisos: string[];
+  documento?: DocumentoFolha;
 }
 interface ResumoSalvo {
   resumo: ResumoFolha;
@@ -426,6 +427,25 @@ async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
       resumo: salvo?.resumo ?? resumirFolha(emp, itens as unknown as ItemFolha[]),
       socios: salvo?.socios ?? [],
     };
+  }
+  if (folha.tipo === "13-1" || folha.tipo === "13-2") {
+    const ano = Number(folha.competencia.slice(0, 4));
+    const parcela = folha.tipo === "13-1" ? 1 : 2;
+    const fimAno = `${ano}-12-31`;
+    const [funcs, lancs, medias, primeiras] = await Promise.all([
+      db.funcionariosDaCompetencia(env, emp.id, `${ano}-12`),
+      db.lancamentosDaFolha(env, folha.id),
+      db.variaveisDoAno(env, emp.id, ano),
+      parcela === 2 ? db.primeiraParcelaPaga(env, emp.id, ano) : Promise.resolve(new Map<string, number>()),
+    ]);
+    // Quem foi desligado no ano recebe o 13º proporcional na rescisão.
+    const linhas = funcs
+      .filter((f) => !f.desligamento || f.desligamento > fimAno)
+      .map((f) => {
+        const l = lancs.get(f.id) ?? [];
+        return { item: calcularItem13(f, l, parcela as 1 | 2, ano, { media: medias.get(f.id), primeiraPaga: primeiras.get(f.id) }), lancs: l };
+      });
+    return { linhas, resumo: resumirFolha(emp, linhas.map((x) => x.item)), socios: [] as { nome: string; recibo: DocumentoFolha }[] };
   }
   const [funcs, lancs, socios] = await Promise.all([
     db.funcionariosDaCompetencia(env, emp.id, folha.competencia),
@@ -454,14 +474,17 @@ app.post("/e/:id/folha", async (c) => {
   const emp = c.get("empresa");
   const u = c.get("usuario");
   if (!db.permissoes(emp.papel).fecharFolha) return negar(c);
-  const comp = (await campos(c)).competencia ?? "";
+  const form = await campos(c);
+  const tipo: TipoFolha = form.tipo === "13-1" || form.tipo === "13-2" ? form.tipo : "mensal";
+  const mes = form.competencia ?? "";
+  const comp = /^\d{4}-\d{2}$/.test(mes) ? competenciaDoTipo(tipo, Number(mes.slice(0, 4)), mes) : mes;
   const lista = () => db.listarFolhas(c.env, emp.id);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(comp)) return c.html(tf.telaFolhas(u, emp, await lista(), competenciaAtual(), "Escolha o mês da folha."), 400);
   if (comp > COMPETENCIA_MAX) return c.html(tf.telaFolhas(u, emp, await lista(), competenciaAtual(), "As tabelas de INSS e IRRF de 2027 ainda não foram publicadas. Por enquanto, a folha vai até dezembro de 2026."), 400);
   if (comp < "2026-01") return c.html(tf.telaFolhas(u, emp, await lista(), competenciaAtual(), "A folha usa as tabelas de 2026. Meses anteriores ainda não estão disponíveis."), 400);
   try {
-    const id = await db.criarFolha(c.env, emp.id, comp);
-    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "criar", entidade: "folha", entidade_id: id, detalhe: comp, ip_hash: c.get("ip") });
+    const id = await db.criarFolha(c.env, emp.id, comp, tipo);
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "criar", entidade: "folha", entidade_id: id, detalhe: `${comp} ${tipo}`, ip_hash: c.get("ip") });
     return c.redirect(`/e/${emp.id}/folha/${id}`, 303);
   } catch (e) {
     if (e instanceof db.FolhaExiste) return c.redirect(`/e/${emp.id}/folha/${e.id}`, 303);
@@ -518,6 +541,16 @@ function lerLancamentos(v: Campos): Lancamento[] {
   return out;
 }
 
+/** Lançamentos do 13º: média de variáveis e valor pago na 1ª parcela (aceitam zero explícito). */
+function lerLancamentos13(v: Campos): Lancamento[] {
+  const out: Lancamento[] = [];
+  for (const r of ["media13", "primeira13"] as const) {
+    const n = numero(v[r]);
+    if (n !== null && n >= 0 && String(v[r] ?? "").trim() !== "") out.push({ rubrica: r, valor: Math.min(n, 10_000_000) });
+  }
+  return out;
+}
+
 app.post("/e/:id/folha/:fid/lancar/:funcId", async (c) => {
   const emp = c.get("empresa");
   const u = c.get("usuario");
@@ -529,7 +562,8 @@ app.post("/e/:id/folha/:fid/lancar/:funcId", async (c) => {
   const funcs = await db.funcionariosDaCompetencia(c.env, emp.id, folha.competencia);
   const f = funcs.find((x) => x.id === funcId);
   if (!f) return c.html(t.telaNaoEncontrado(u), 404);
-  const lancs = lerLancamentos(await campos(c));
+  const form = await campos(c);
+  const lancs = folha.tipo === "mensal" ? lerLancamentos(form) : lerLancamentos13(form);
   await db.salvarLancamentos(c.env, folha.id, f.id, lancs);
   await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "folha", entidade_id: folha.id, detalhe: `${folha.competencia}: lançamentos de ${f.nome}`, ip_hash: c.get("ip") });
   return c.redirect(`/e/${emp.id}/folha/${folha.id}?ok=lancado&f=${f.id}#f-${f.id}`, 303);
@@ -545,7 +579,7 @@ app.post("/e/:id/folha/:fid/fechar", async (c) => {
   const m = await montarFolha(c.env, emp, folha);
   const itens = m.linhas.map(({ item }) => {
     const r = item.resultado;
-    const congelado: ItemSalvo = { funcionario: item.funcionario, entrada: item.entrada, resultado: r, dias: item.dias, avisos: item.avisos };
+    const congelado: ItemSalvo = { funcionario: item.funcionario, entrada: item.entrada, resultado: r, dias: item.dias, avisos: item.avisos, documento: item.documento };
     return {
       funcionario_id: item.funcionario.id,
       resultado: congelado,
@@ -558,7 +592,7 @@ app.post("/e/:id/folha/:fid/fechar", async (c) => {
       fgts: r.fgts,
       inss: r.inss,
       irrf: r.irrf,
-      numero_controle: numeroControle(JSON.stringify([emp.cnpj, folha.competencia, item.funcionario.id, r.linhas])),
+      numero_controle: numeroControle(JSON.stringify([emp.cnpj, folha.competencia, folha.tipo, item.funcionario.id, r.linhas])),
     };
   });
   const ok = await db.fecharFolha(c.env, folha.id, u.id, itens, { resumo: m.resumo, socios: m.socios } satisfies ResumoSalvo);
@@ -591,6 +625,20 @@ app.get("/e/:id/folha/:fid/holerites", async (c) => {
     .filter(({ item }) => !so || item.funcionario.id === so)
     .map(({ item }) => {
       const r = item.resultado;
+      const d = item.documento;
+      if (d)
+        return {
+          titulo: d.titulo,
+          referencia: folha.situacao === "fechada" ? d.referencia : `${d.referencia} (prévia)`,
+          pessoa: { nome: item.funcionario.nome, cargo: item.funcionario.cargo, admissao: item.funcionario.admissao },
+          linhas: d.linhas,
+          totalVencimentos: d.totalVencimentos,
+          totalDescontos: d.totalDescontos,
+          liquido: d.liquido,
+          bases: d.bases,
+          declaracao: d.declaracao,
+          controle: numeroControle(JSON.stringify([emp.cnpj, folha.competencia, folha.tipo, item.funcionario.id, d.linhas])),
+        };
       return {
         titulo: "Recibo de pagamento de salário",
         referencia: folha.situacao === "fechada" ? ref : `${ref} (prévia)`,

@@ -1,7 +1,7 @@
 // Leitura e gravação no banco do Cálculo em Dia Empresas.
 import type { Env } from "./acesso";
 import type { FuncionarioFolha, Lancamento, ResumoFolha, Rubrica } from "./folha";
-import { VERSAO_TABELAS, fimMes, inicioMes } from "./folha";
+import { CODIGOS_VARIAVEIS, type TipoFolha, VERSAO_TABELAS, fimMes, inicioMes } from "./folha";
 import { type Chaves, cifrar, decifrar, marca, novoId } from "./cripto";
 import type { DadosEmpresa, DadosFuncionario } from "./validacao";
 
@@ -389,14 +389,43 @@ export class FolhaExiste extends Error {
   }
 }
 
-export async function criarFolha(env: Env, empresaId: string, competencia: string): Promise<string> {
-  const existe = await env.APP.prepare("SELECT id FROM folhas WHERE empresa_id = ? AND competencia = ? AND tipo = 'mensal'").bind(empresaId, competencia).first<{ id: string }>();
+export async function criarFolha(env: Env, empresaId: string, competencia: string, tipo: TipoFolha = "mensal"): Promise<string> {
+  const existe = await env.APP.prepare("SELECT id FROM folhas WHERE empresa_id = ? AND competencia = ? AND tipo = ?").bind(empresaId, competencia, tipo).first<{ id: string }>();
   if (existe) throw new FolhaExiste(existe.id);
   const id = novoId();
-  await env.APP.prepare("INSERT INTO folhas (id, empresa_id, competencia, tipo, versao_tabelas) VALUES (?, ?, ?, 'mensal', ?)")
-    .bind(id, empresaId, competencia, VERSAO_TABELAS)
+  await env.APP.prepare("INSERT INTO folhas (id, empresa_id, competencia, tipo, versao_tabelas) VALUES (?, ?, ?, ?, ?)")
+    .bind(id, empresaId, competencia, tipo, VERSAO_TABELAS)
     .run();
   return id;
+}
+
+/** Soma das verbas variáveis e número de folhas mensais fechadas do ano, por funcionário (média do 13º e das férias). */
+export async function variaveisDoAno(env: Env, empresaId: string, ano: number): Promise<Map<string, { soma: number; meses: number }>> {
+  const r = await env.APP.prepare(
+    `SELECT i.funcionario_id, i.resultado FROM folha_itens i JOIN folhas f ON f.id = i.folha_id
+     WHERE f.empresa_id = ? AND f.tipo = 'mensal' AND f.situacao = 'fechada' AND f.competencia LIKE ?`,
+  )
+    .bind(empresaId, `${ano}-%`)
+    .all<{ funcionario_id: string; resultado: string }>();
+  const m = new Map<string, { soma: number; meses: number }>();
+  for (const row of r.results) {
+    const item = JSON.parse(row.resultado) as { resultado: { linhas: { codigo: string; vencimento?: number }[] } };
+    const v = item.resultado.linhas.filter((l) => CODIGOS_VARIAVEIS.includes(l.codigo)).reduce((t, l) => t + (l.vencimento ?? 0), 0);
+    const atual = m.get(row.funcionario_id) ?? { soma: 0, meses: 0 };
+    m.set(row.funcionario_id, { soma: atual.soma + v, meses: atual.meses + 1 });
+  }
+  return m;
+}
+
+/** Valor da 1ª parcela do 13º paga a cada funcionário (folha 13-1 fechada do ano). */
+export async function primeiraParcelaPaga(env: Env, empresaId: string, ano: number): Promise<Map<string, number>> {
+  const r = await env.APP.prepare(
+    `SELECT i.funcionario_id, i.total_vencimentos FROM folha_itens i JOIN folhas f ON f.id = i.folha_id
+     WHERE f.empresa_id = ? AND f.tipo = '13-1' AND f.situacao = 'fechada' AND f.competencia = ?`,
+  )
+    .bind(empresaId, `${ano}-11`)
+    .all<{ funcionario_id: string; total_vencimentos: number }>();
+  return new Map(r.results.map((x) => [x.funcionario_id, x.total_vencimentos]));
 }
 
 export async function obterFolha(env: Env, empresaId: string, id: string): Promise<Folha | null> {
