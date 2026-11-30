@@ -90,7 +90,7 @@ input:focus,select:focus,textarea:focus,.botao:focus-visible,a:focus-visible{out
 .aviso--ok{border-color:var(--verde);background:#eaf6ef}.aviso--erro{border-color:var(--vermelho);background:#fdecea}
 .dados{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;margin:0}.dados dt{color:var(--tinta-2)}.dados dd{margin:0;font-weight:600}
 .selo{display:inline-block;font-size:.78rem;font-weight:700;padding:.1rem .5rem;border-radius:99px;background:var(--azul-c);color:var(--azul)}
-.selo--cinza{background:#e7eaee;color:var(--tinta-2)}
+.selo--cinza{background:#e7eaee;color:var(--tinta-2)}.selo--vermelho{background:#fdecea;color:var(--vermelho)}.selo--amarelo{background:#fff3c4;color:#7a5b00}.selo--verde{background:#eaf6ef;color:var(--verde)}
 .tabela{width:100%;border-collapse:collapse;font-size:.92rem;background:var(--papel)}.tabela th,.tabela td{text-align:left;padding:.55rem .6rem;border-bottom:1px solid var(--linha)}
 .rolar{overflow-x:auto;border:1px solid var(--linha);border-radius:var(--raio)}
 details summary{cursor:pointer;font-weight:650;color:var(--azul);padding:.4rem 0}
@@ -263,6 +263,7 @@ ${
 ${p.editarPessoas ? html`<div class="acoes"><a class="botao" href="/e/${emp.id}/funcionarios/novo">${icone("mais")} Adicionar funcionário</a>
 <a class="botao botao--sec" href="/e/${emp.id}/funcionarios?todos=1">Ver desligados</a></div>` : ""}
 <h2>Mais</h2><nav class="atalhos">
+<a class="atalho" href="/e/${emp.id}/ferias">${icone("lista")} Férias</a>
 <a class="atalho" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios <span class="selo selo--cinza">${socios.length}</span></a>
 ${p.empresa ? html`<a class="atalho" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
 ${p.equipe ? html`<a class="atalho" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}

@@ -533,3 +533,67 @@ export async function excluirFolhaRascunho(env: Env, empresaId: string, folhaId:
 }
 
 export type { ResumoFolha };
+
+// Férias ---------------------------------------------------------------------
+
+export interface FeriasRegistro {
+  id: string;
+  funcionario_id: string;
+  aquisitivo_inicio: string;
+  aquisitivo_fim: string;
+  gozo_inicio: string | null;
+  dias: number | null;
+  abono_dias: number;
+  adianta_13: number;
+  situacao: string;
+  recibo: string | null;
+  criado_em: string;
+}
+
+export async function feriasDaEmpresa(env: Env, empresaId: string): Promise<FeriasRegistro[]> {
+  return (
+    await env.APP.prepare(
+      `SELECT r.* FROM ferias r JOIN funcionarios f ON f.id = r.funcionario_id WHERE f.empresa_id = ? ORDER BY r.gozo_inicio DESC`,
+    )
+      .bind(empresaId)
+      .all<FeriasRegistro>()
+  ).results;
+}
+
+export async function registrarFerias(
+  env: Env,
+  r: { funcionario_id: string; aquisitivo_inicio: string; aquisitivo_fim: string; gozo_inicio: string; dias: number; abono_dias: number; adianta_13: number; recibo: unknown },
+): Promise<string> {
+  const id = novoId();
+  await env.APP.prepare(
+    "INSERT INTO ferias (id, funcionario_id, aquisitivo_inicio, aquisitivo_fim, gozo_inicio, dias, abono_dias, adianta_13, situacao, recibo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paga', ?)",
+  )
+    .bind(id, r.funcionario_id, r.aquisitivo_inicio, r.aquisitivo_fim, r.gozo_inicio, r.dias, r.abono_dias, r.adianta_13, JSON.stringify(r.recibo))
+    .run();
+  return id;
+}
+
+export async function excluirFerias(env: Env, empresaId: string, id: string): Promise<boolean> {
+  const r = await env.APP.prepare(
+    "DELETE FROM ferias WHERE id = ? AND funcionario_id IN (SELECT id FROM funcionarios WHERE empresa_id = ?) RETURNING id",
+  )
+    .bind(id, empresaId)
+    .first();
+  return !!r;
+}
+
+/** Média mensal das verbas variáveis nas folhas mensais fechadas entre duas competências (inclusive). */
+export async function mediaVariaveis(env: Env, empresaId: string, funcionarioId: string, de: string, ate: string): Promise<{ soma: number; meses: number }> {
+  const r = await env.APP.prepare(
+    `SELECT i.resultado FROM folha_itens i JOIN folhas f ON f.id = i.folha_id
+     WHERE f.empresa_id = ? AND i.funcionario_id = ? AND f.tipo = 'mensal' AND f.situacao = 'fechada' AND f.competencia BETWEEN ? AND ?`,
+  )
+    .bind(empresaId, funcionarioId, de, ate)
+    .all<{ resultado: string }>();
+  let soma = 0;
+  for (const row of r.results) {
+    const item = JSON.parse(row.resultado) as { resultado: { linhas: { codigo: string; vencimento?: number }[] } };
+    soma += item.resultado.linhas.filter((l) => CODIGOS_VARIAVEIS.includes(l.codigo)).reduce((t, l) => t + (l.vencimento ?? 0), 0);
+  }
+  return { soma, meses: r.results.length };
+}

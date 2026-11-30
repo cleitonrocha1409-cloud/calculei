@@ -21,6 +21,8 @@ import { chaves } from "./cripto";
 import * as db from "./dados";
 import * as t from "./paginas";
 import * as tf from "./paginas-folha";
+import * as tfe from "./paginas-ferias";
+import { conferirPedido, documentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
 import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
 import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
 import { numeroControle } from "../../src/lib/ui/documentos";
@@ -677,6 +679,133 @@ app.get("/e/:id/folha/:fid/holerites", async (c) => {
   const separadas = c.req.query("vias") === "separadas";
   const base = `/e/${emp.id}/folha/${folha.id}/holerites?${so ? `f=${so}` : "x=1"}`;
   return c.html(tf.telaHolerites(emp, folha.competencia, docs, separadas, base));
+});
+
+// Férias -----------------------------------------------------------------------
+
+const hojeBR = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+
+/** Funcionários ativos com períodos aquisitivos e o que já foi registrado. */
+async function dadosFerias(env: Env, emp: db.Empresa) {
+  const hoje = hojeBR();
+  const [funcs, regs] = await Promise.all([db.funcionariosDaCompetencia(env, emp.id, hoje.slice(0, 7)), db.feriasDaEmpresa(env, emp.id)]);
+  const ativos = funcs.filter((f) => !f.desligamento || f.desligamento > hoje);
+  const linhas = ativos.map((f) => {
+    const ps = periodos(f.admissao, hoje, regs.filter((r) => r.funcionario_id === f.id), f.desligamento);
+    return { f, periodos: ps, principal: periodoPrincipal(ps) };
+  });
+  return { hoje, funcs, regs, linhas };
+}
+
+app.get("/e/:id/ferias", async (c) => {
+  const emp = c.get("empresa");
+  const { hoje, funcs, regs, linhas } = await dadosFerias(c.env, emp);
+  const nomes = new Map(funcs.map((f) => [f.id, f.nome]));
+  const registros = regs.map((r) => {
+    const doc = r.recibo ? (JSON.parse(r.recibo) as { documento: DocumentoFolha }).documento : null;
+    return { id: r.id, nome: nomes.get(r.funcionario_id) ?? "Ex-funcionário", gozo_inicio: r.gozo_inicio, dias: r.dias, abono_dias: r.abono_dias, liquido: doc?.liquido ?? 0 };
+  });
+  const aviso = c.req.query("ok") === "registrada" ? "Férias registradas. O recibo está na lista abaixo." : undefined;
+  return c.html(tfe.telaFerias(c.get("usuario"), emp, linhas, registros, hoje, aviso));
+});
+
+async function formFerias(c: Context<{ Bindings: Env; Variables: Vars }, any>, v: Record<string, string | undefined>) {
+  const emp = c.get("empresa");
+  const { hoje, linhas } = await dadosFerias(c.env, emp);
+  const linha = linhas.find((l) => l.f.id === c.req.query("f"));
+  if (!linha) return null;
+  const abertos = linha.periodos.filter((p) => p.saldo > 0 && p.fim < hoje);
+  return { emp, linha, abertos, hoje };
+}
+
+app.get("/e/:id/ferias/novo", async (c) => {
+  const emp = c.get("empresa");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const x = await formFerias(c, {});
+  if (!x || !x.abertos.length) return c.redirect(`/e/${emp.id}/ferias`, 303);
+  const p = x.abertos[0];
+  const ate = x.hoje.slice(0, 7);
+  const de = `${Number(ate.slice(0, 4)) - 1}${ate.slice(4)}`;
+  const m = await db.mediaVariaveis(c.env, emp.id, x.linha.f.id, de, ate);
+  const inicio = [x.hoje, somarDiasISO(p.fim, 1)].sort()[1];
+  const v = { aquisitivo: p.inicio, inicio, dias: String(Math.min(30, p.saldo)), pagamento: somarDiasISO(inicio, -2), media: m.meses ? String((m.soma / m.meses).toFixed(2)).replace(".", ",") : "" };
+  return c.html(tfe.telaNovaFerias(c.get("usuario"), emp, x.linha.f, x.abertos, v, undefined));
+});
+
+app.post("/e/:id/ferias/novo", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const v = await campos(c);
+  const x = await formFerias(c, v);
+  if (!x || !x.abertos.length) return c.redirect(`/e/${emp.id}/ferias`, 303);
+  const periodo = x.abertos.find((p) => p.inicio === v.aquisitivo) ?? x.abertos[0];
+  const f = x.linha.f;
+  const erros: Record<string, string> = {};
+  const inicio = /^\d{4}-\d{2}-\d{2}$/.test(v.inicio ?? "") ? v.inicio! : "";
+  if (!inicio) erros.inicio = "Informe o início das férias.";
+  const pagamento = /^\d{4}-\d{2}-\d{2}$/.test(v.pagamento ?? "") ? v.pagamento! : inicio ? somarDiasISO(inicio, -2) : "";
+  const pedido = {
+    aquisitivoInicio: periodo.inicio,
+    inicioGozo: inicio,
+    dias: Math.floor(numero(v.dias) ?? 0),
+    vender: !!v.vender,
+    adiantar13: !!v.adiantar13,
+    pagamento,
+    salario: f.tipo_salario === "hora" ? f.salario * f.jornada_semanal * 5 : f.salario,
+    media: Math.max(0, numero(v.media) ?? 0),
+    dependentesIR: f.dependentes_ir,
+  };
+  const conf = inicio ? conferirPedido(pedido, periodo, f.escala) : { erros: {}, avisos: [] };
+  Object.assign(erros, conf.erros);
+  if (Object.keys(erros).length) return c.html(tfe.telaNovaFerias(u, emp, f, x.abertos, v, erros), 400);
+  const doc = documentoFerias(pedido);
+  if (v.acao !== "salvar") return c.html(tfe.telaNovaFerias(u, emp, f, x.abertos, v, undefined, { doc, avisos: conf.avisos }));
+  const id = await db.registrarFerias(c.env, {
+    funcionario_id: f.id,
+    aquisitivo_inicio: periodo.inicio,
+    aquisitivo_fim: periodo.fim,
+    gozo_inicio: inicio,
+    dias: pedido.dias,
+    abono_dias: pedido.vender ? 10 : 0,
+    adianta_13: pedido.adiantar13 ? 1 : 0,
+    recibo: { documento: doc, entrada: pedido, funcionario: { nome: f.nome, cargo: f.cargo, admissao: f.admissao } },
+  });
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "criar", entidade: "férias", entidade_id: id, detalhe: `${f.nome}: ${inicio}, ${pedido.dias} dias`, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/ferias?ok=registrada`, 303);
+});
+
+app.get("/e/:id/ferias/:rid/recibo", async (c) => {
+  const emp = c.get("empresa");
+  const regs = await db.feriasDaEmpresa(c.env, emp.id);
+  const r = regs.find((x) => x.id === c.req.param("rid"));
+  if (!r?.recibo) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  const salvo = JSON.parse(r.recibo) as { documento: DocumentoFolha; funcionario: { nome: string; cargo: string | null; admissao: string } };
+  const d = salvo.documento;
+  const doc: tf.DocImpressao = {
+    titulo: d.titulo,
+    referencia: d.referencia,
+    pessoa: salvo.funcionario,
+    linhas: d.linhas,
+    totalVencimentos: d.totalVencimentos,
+    totalDescontos: d.totalDescontos,
+    liquido: d.liquido,
+    bases: d.bases,
+    declaracao: d.declaracao,
+    controle: numeroControle(JSON.stringify([emp.cnpj, r.id, d.linhas])),
+  };
+  const separadas = c.req.query("vias") === "separadas";
+  return c.html(tf.telaHolerites(emp, (r.gozo_inicio ?? "").slice(0, 7), [doc], separadas, `/e/${emp.id}/ferias/${r.id}/recibo?x=1`));
+});
+
+app.post("/e/:id/ferias/:rid/excluir", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const rid = c.req.param("rid");
+  if (await db.excluirFerias(c.env, emp.id, rid))
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "excluir", entidade: "férias", entidade_id: rid, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/ferias`, 303);
 });
 
 app.notFound((c) => c.html(t.telaNaoEncontrado(c.get("usuario") ?? null), 404));

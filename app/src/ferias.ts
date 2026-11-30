@@ -1,0 +1,130 @@
+// Controle de férias: períodos aquisitivos, prazo para conceder (CLT, arts. 130 a 137) e recibo de férias.
+import { feriadosNacionais } from "../../src/lib/trabalhista/holerite";
+import { type DocumentoFolha, reciboFerias } from "../../src/lib/trabalhista/recibos";
+
+const DIA = 86_400_000;
+const d = (iso: string) => new Date(`${iso}T12:00:00Z`);
+const iso = (x: Date) => x.toISOString().slice(0, 10);
+const somar = (s: string, dias: number) => iso(new Date(d(s).getTime() + dias * DIA));
+/** Mesmo dia, N anos depois. 29/02 em ano não bissexto vira 01/03, e o período termina em 28/02. */
+function somarAnos(s: string, anos: number): string {
+  const [a, m, dd] = s.split("-").map(Number);
+  return iso(new Date(Date.UTC(a + anos, m - 1, dd, 12)));
+}
+export const diasAte = (de: string, ate: string) => Math.round((d(ate).getTime() - d(de).getTime()) / DIA);
+
+export interface GozoRegistrado {
+  id: string;
+  aquisitivo_inicio: string;
+  gozo_inicio: string | null;
+  dias: number | null;
+  abono_dias: number;
+}
+
+export type SituacaoPeriodo = "em-aquisicao" | "a-programar" | "atencao" | "vencida" | "quitado";
+
+export interface Periodo {
+  inicio: string;
+  fim: string;
+  /** Último dia do período concessivo (12 meses depois do aquisitivo). */
+  concessivoFim: string;
+  /** Último dia para começar as férias que faltam sem cair em dobro. */
+  limiteInicio: string;
+  diasUsados: number;
+  saldo: number;
+  situacao: SituacaoPeriodo;
+  gozos: GozoRegistrado[];
+}
+
+/** Períodos aquisitivos desde a admissão até hoje (ou até o desligamento), com o saldo de cada um. */
+export function periodos(admissao: string, hoje: string, gozos: GozoRegistrado[], desligamento?: string | null): Periodo[] {
+  const fimVinculo = desligamento && desligamento < hoje ? desligamento : hoje;
+  const out: Periodo[] = [];
+  for (let n = 0; n < 60; n++) {
+    const inicio = somarAnos(admissao, n);
+    if (inicio > fimVinculo) break;
+    const fim = somar(somarAnos(admissao, n + 1), -1);
+    const concessivoFim = somar(somarAnos(admissao, n + 2), -1);
+    const doPeriodo = gozos.filter((g) => g.aquisitivo_inicio === inicio);
+    const diasUsados = doPeriodo.reduce((t, g) => t + (g.dias ?? 0) + (g.abono_dias ?? 0), 0);
+    const saldo = Math.max(0, 30 - diasUsados);
+    const limiteInicio = somar(concessivoFim, -Math.max(saldo, 1) + 1);
+    let situacao: SituacaoPeriodo;
+    if (saldo === 0) situacao = "quitado";
+    else if (fim >= hoje) situacao = "em-aquisicao";
+    else if (hoje > limiteInicio) situacao = "vencida";
+    else if (diasAte(hoje, limiteInicio) <= 60) situacao = "atencao";
+    else situacao = "a-programar";
+    out.push({ inicio, fim, concessivoFim, limiteInicio, diasUsados, saldo, situacao, gozos: doPeriodo });
+  }
+  return out;
+}
+
+/** O período que mais pede atenção (vencida > atenção > a programar > em aquisição). */
+export function periodoPrincipal(ps: Periodo[]): Periodo | null {
+  const ordem: SituacaoPeriodo[] = ["vencida", "atencao", "a-programar", "em-aquisicao"];
+  for (const s of ordem) {
+    const p = ps.find((x) => x.situacao === s);
+    if (p) return p;
+  }
+  return null;
+}
+
+export interface PedidoFerias {
+  aquisitivoInicio: string;
+  inicioGozo: string;
+  dias: number;
+  vender: boolean;
+  adiantar13: boolean;
+  pagamento: string;
+  salario: number;
+  media: number;
+  dependentesIR: number;
+}
+
+/** Confere o pedido contra a CLT. Devolve erros (impedem) e avisos (só alertam). */
+export function conferirPedido(p: PedidoFerias, periodo: Periodo, escala: string): { erros: Record<string, string>; avisos: string[] } {
+  const erros: Record<string, string> = {};
+  const avisos: string[] = [];
+  const vendidos = p.vender ? 10 : 0;
+  if (!(p.dias >= 5 && p.dias <= 30)) erros.dias = "Cada período de férias tem de 5 a 30 dias.";
+  else if (p.dias + vendidos > periodo.saldo) erros.dias = `Restam ${periodo.saldo} dias neste período aquisitivo${vendidos ? " (contando os 10 vendidos)" : ""}.`;
+  if (p.vender && periodo.diasUsados > 0) erros.vender = "O abono de 10 dias é pedido uma vez por período aquisitivo, junto com as primeiras férias.";
+  if (p.inicioGozo <= periodo.fim) erros.inicio = `O período aquisitivo termina em ${periodo.fim.split("-").reverse().join("/")}. As férias começam depois disso.`;
+  if (!(p.salario > 0)) erros.inicio = "Funcionário sem salário cadastrado.";
+  // Fracionamento (art. 134, § 1º): até 3 períodos, um com 14 dias ou mais.
+  const anteriores = periodo.gozos.filter((g) => (g.dias ?? 0) > 0);
+  if (anteriores.length >= 3) erros.dias = "As férias podem ser divididas em no máximo 3 períodos.";
+  const temQuatorze = anteriores.some((g) => (g.dias ?? 0) >= 14) || p.dias >= 14;
+  if (!temQuatorze && periodo.saldo - p.dias - vendidos < 14) erros.dias = "Um dos períodos precisa ter pelo menos 14 dias.";
+  // Início (art. 134, § 3º): não pode começar nos 2 dias antes de feriado ou do repouso semanal.
+  const ano = Number(p.inicioGozo.slice(0, 4));
+  const feriados = new Set([...feriadosNacionais(ano), ...feriadosNacionais(ano + 1)]);
+  const repouso = (s: string) => {
+    const w = d(s).getUTCDay();
+    return w === 0 || (escala === "5x2" && w === 6) || feriados.has(s);
+  };
+  if (repouso(somar(p.inicioGozo, 1)) || repouso(somar(p.inicioGozo, 2)))
+    avisos.push("As férias não podem começar nos 2 dias que antecedem feriado ou o repouso semanal (CLT, art. 134, § 3º). Confira a data de início.");
+  if (p.inicioGozo > periodo.limiteInicio)
+    avisos.push("Este gozo termina depois do período concessivo: os dias fora do prazo são pagos em dobro (CLT, art. 137).");
+  if (p.adiantar13 && !/^\d{4}-0[1-6]/.test(p.inicioGozo))
+    avisos.push("O adiantamento do 13º nas férias precisa ser pedido pelo funcionário em janeiro (Lei 4.749/1965, art. 2º, § 2º).");
+  return { erros, avisos };
+}
+
+export function documentoFerias(p: PedidoFerias): DocumentoFolha {
+  return reciboFerias({
+    salario: p.salario,
+    mediaVariaveis: p.media,
+    inicioGozo: p.inicioGozo,
+    dias: p.dias,
+    venderDias: p.vender,
+    adiantar13: p.adiantar13,
+    dependentesIR: p.dependentesIR,
+    inicioAquisitivo: p.aquisitivoInicio,
+    pagamento: p.pagamento,
+  });
+}
+
+export { somar as somarDiasISO };
