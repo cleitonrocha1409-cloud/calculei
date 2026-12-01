@@ -108,8 +108,8 @@ export const PROFISSOES: Profissao[] = [
   {
     slug: "frentista",
     nome: "Frentista",
-    titulo: "Escala 6x1 do frentista: o que muda no posto com o fim da 6x1",
-    descricao: "Como fica a escala do frentista com o fim da 6x1: 6x1, 5x2 ou 12x36 no posto de combustível, folgas, adicional de periculosidade e valor da hora a partir de dezembro de 2026.",
+    titulo: "Frentista e o fim da 6x1: duas folgas a partir de 16/12 e periculosidade mantida",
+    descricao: "No posto em 6x1, o frentista passa a ter duas folgas por semana a partir de 16/12/2026, sem redução de salário, e os 30% de periculosidade continuam. Veja a escala e o valor da sua hora.",
     h1: "Fim da escala 6x1 para frentista",
     resposta:
       "O frentista que trabalha em 6x1 passa a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas (40 sem acordo coletivo) e de 40 horas em 16/12/2027; o salário e o adicional de periculosidade de 30% continuam.",
@@ -165,8 +165,8 @@ export const PROFISSOES: Profissao[] = [
   {
     slug: "enfermagem",
     nome: "Enfermagem",
-    titulo: "Fim da escala 6x1 na enfermagem: 12x36, plantões e contratos de 44 horas",
-    descricao: "Como fica a enfermagem com o fim da 6x1: a escala 12x36 continua, contratos de 44 horas em clínicas passam a 40h, o piso não pode ser reduzido e o valor da hora sobe.",
+    titulo: "Enfermagem e o fim da 6x1: a 12x36 continua? Veja o que muda nos plantões",
+    descricao: "Sim, a 12x36 continua. Técnicos e auxiliares em 6x1 ganham duas folgas a partir de 16/12/2026 e chegam a 40 horas em 2027, sem redução do piso. Calcule o novo valor da sua hora.",
     h1: "Fim da escala 6x1 na enfermagem",
     resposta:
       "Na enfermagem, a escala 12x36 continua permitida com o fim da 6x1, mas os contratos de 44 horas em clínicas e ambulatórios passam a ter duas folgas e no máximo 42 horas em 16/12/2026 (40 sem acordo coletivo) e 40 horas em 16/12/2027, sem redução do salário nem do piso.",
@@ -195,8 +195,8 @@ export const PROFISSOES: Profissao[] = [
   {
     slug: "vigilante-e-porteiro",
     nome: "Vigilante e porteiro",
-    titulo: "Porteiro e vigilante na escala 6x1: o que muda com o fim da 6x1 e a 12x36",
-    descricao: "Como fica a escala de vigilantes, porteiros e controladores de acesso com o fim da 6x1: 12x36 continua, mas com limite de 40 horas em 2027; veja folgas e valor da hora.",
+    titulo: "Vigilante e porteiro com o fim da 6x1: a 12x36 continua? Veja o que muda",
+    descricao: "Sim, a 12x36 continua. Porteiro em 6x1 ganha duas folgas por semana a partir de 16/12/2026, sem redução de salário. Veja como fica a escala do condomínio e o valor da sua hora.",
     h1: "Fim da escala 6x1 para vigilante e porteiro",
     resposta:
       "Para vigilantes e porteiros, a escala 12x36 continua permitida com o fim da 6x1, e quem trabalha em 6x1 passa a ter duas folgas a partir de 16/12/2026; a partir de 16/12/2027, a jornada média não pode passar de 40 horas por semana, o que deve ser ajustado em convenção coletiva.",

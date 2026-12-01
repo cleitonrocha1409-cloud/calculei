@@ -8,8 +8,12 @@ const nomes = (ms: number[]) => ms.map((m) => MESES[m - 1]).join(" e ");
 
 const perguntas = [
   {
+    p: "O calendário do PIS 2027 já saiu?",
+    r: "Ainda não. Até 1º/12/2026, o Codefat não tinha aprovado o calendário oficial do abono de 2027. Nos dois últimos anos, ele saiu em dezembro: o de 2025 foi aprovado em dezembro de 2024, e o de 2026, em meados de dezembro de 2025. As datas de 2027 desta página são uma projeção pela regra fixa usada em 2026 (dia 15 do mês, ou o dia útil seguinte, pelo mês de nascimento). Atualizamos a tabela assim que o calendário oficial sair.",
+  },
+  {
     p: "Quando sai o PIS 2027?",
-    r: "O abono de 2027 começa a ser pago em 15/02/2027, para os nascidos em janeiro, e vai até 16/08/2027, para os nascidos em novembro e dezembro. As datas seguem a regra fixa do Codefat: dia 15 do mês, ou o dia útil seguinte. A consulta para saber se você tem direito costuma ser liberada no início de fevereiro, no app Carteira de Trabalho Digital.",
+    r: "Pela regra usada em 2026, o abono de 2027 começa a ser pago em 15/02/2027, para os nascidos em janeiro, e vai até 16/08/2027, para os nascidos em novembro e dezembro. As datas seguem a regra fixa do Codefat: dia 15 do mês, ou o dia útil seguinte. A consulta para saber se você tem direito costuma ser liberada no início de fevereiro, no app Carteira de Trabalho Digital.",
   },
   {
     p: "Quem tem direito ao abono salarial de 2027?",
@@ -24,10 +28,6 @@ const perguntas = [
     r: "Até 30 de dezembro de 2026, para todos os meses de nascimento. Depois disso, o valor só pode ser pedido por convocação ou recurso ao Ministério do Trabalho.",
   },
   {
-    p: "O calendário do PIS 2027 já saiu?",
-    r: "O Codefat passou a usar uma regra fixa: o pagamento sai no dia 15 do mês (ou no dia útil seguinte), de fevereiro a agosto, pelo mês de nascimento. As datas de 2027 desta página seguem essa regra. Se o governo publicar alguma mudança, atualizamos a tabela.",
-  },
-  {
     p: "E o Pasep, de servidores públicos?",
     r: "O Pasep é pago pelo Banco do Brasil e segue o número final da inscrição, não o mês de nascimento. Confira a data no app Carteira de Trabalho Digital ou no Banco do Brasil.",
   },
@@ -36,9 +36,9 @@ const perguntas = [
 
 <CalcPagina
   titulo="Calendário do PIS 2027: quando sai o abono salarial e quem tem direito"
-  descricao="Quando sai o PIS 2027: datas do abono salarial pelo mês de nascimento, a partir de 15/02/2027, quem tem direito (até R$ 2.873,87 em 2025) e o prazo para sacar o de 2026."
+  descricao="Quando sai o calendário do PIS 2027 (ano-base 2025): datas previstas pelo mês de nascimento, a partir de 15/02/2027, quem tem direito (até R$ 2.873,87 em 2025) e o prazo para sacar o de 2026."
   h1="Calendário do PIS (abono salarial)"
-  apoio="O PIS 2027 começa a ser pago em 15/02/2027, para os nascidos em janeiro. Quem ainda não sacou o abono de 2026 tem até 30/12/2026. Escolha o seu mês de nascimento."
+  apoio="O calendário oficial do PIS 2027 sai em dezembro. Pela regra de 2026, o pagamento começa em 15/02/2027, para os nascidos em janeiro. Quem ainda não sacou o abono de 2026 tem até 30/12/2026. Escolha o seu mês de nascimento."
   categoria="calendarios"
   caminho="/calendarios/calendario-pis/"
   nomeApp="Calendário do abono salarial PIS"

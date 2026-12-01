@@ -63,5 +63,117 @@
         "resposta": "Aprovado 1"
       }
     ]
+  },
+  {
+    "data": "2026-12-01",
+    "tipo": "fechamento",
+    "periodo": {
+      "inicio": "2026-11-01",
+      "fim": "2026-11-30"
+    },
+    "observacao": "Mês do lançamento (16/11), sem meta. A maior parte das visitas pós-lançamento veio de anúncios Google Ads do próprio dono; GA4 atribui parte dos cliques pagos como 'google / organic' (a página de rescisão reescreve a URL e remove o gclid) e conta page_view a cada mudança de URL. GA4 com consentimento negado por padrão subconta visitas.",
+    "ga4": {
+      "sessoes": 311,
+      "usuarios": 233,
+      "visualizacoes": 2088,
+      "paginas_por_visita": 6.71,
+      "pos_lancamento_16_30": {
+        "sessoes": 266,
+        "usuarios": 215,
+        "visualizacoes": 1676
+      },
+      "eventos": {
+        "calculo": 27,
+        "compartilhar": 2,
+        "lembrete_agenda": 0,
+        "gerar_documento": 42,
+        "lista_espera": 3
+      },
+      "origem": {
+        "google_organic_ga4": 188,
+        "google_cpc": 48,
+        "direto": 69,
+        "nao_definido": 9,
+        "outros": 2,
+        "ias": 0,
+        "bing": 0
+      },
+      "paginas_mais_vistas": [
+        {
+          "pagina": "/trabalhista/calculo-de-rescisao/",
+          "views": 1497
+        },
+        {
+          "pagina": "/trabalhista/calculo-decimo-terceiro/",
+          "views": 40
+        },
+        {
+          "pagina": "/trabalhista/salario-liquido/",
+          "views": 39
+        },
+        {
+          "pagina": "/aposentadoria/simulador-de-aposentadoria/",
+          "views": 22
+        },
+        {
+          "pagina": "/",
+          "views": 21
+        }
+      ]
+    },
+    "search_console": {
+      "cliques": 17,
+      "impressoes": 2244,
+      "ctr": 0.0076,
+      "posicao": 22.3,
+      "buscas_top3": 5,
+      "buscas_top10": 23,
+      "quinzena_1_15": {
+        "cliques": 6,
+        "impressoes": 352
+      },
+      "quinzena_16_30": {
+        "cliques": 11,
+        "impressoes": 1892
+      },
+      "sitemap": {
+        "enviadas": 57,
+        "erros": 0,
+        "ultima_leitura": "2026-11-29"
+      }
+    },
+    "google_ads": {
+      "rescisao": {
+        "cliques": 295,
+        "custo": 42.31
+      },
+      "lista_empresas": {
+        "cliques": 131,
+        "custo": 84.01
+      },
+      "total_custo": 126.32
+    },
+    "adsense": null,
+    "lista_espera": {
+      "total_sem_teste": 3,
+      "novos_no_mes": 3,
+      "origem": "todas do anúncio google-lista-6x1"
+    },
+    "melhorias": [
+      "Título e descrição: vigilante e porteiro (499 impressões, posição 7,9, CTR 0,2%)",
+      "Título e descrição: enfermagem (194 impressões, posição 7,7, 0 cliques)",
+      "Título e descrição: frentista (101 impressões, posição 6,1, CTR 1%)",
+      "Calendário do PIS: resposta direta a 'o calendário do PIS 2027 já saiu?' (consulta na posição 9,9)"
+    ],
+    "aprovacao_pendente": [
+      "1. Corrigir a medição do GA4 (gclid/UTM preservados, page_view repetido, evento calculo na rescisão)"
+    ],
+    "aprovado": [
+      {
+        "item": "Calendários mensais de janeiro/2027 (INSS e Bolsa Família)",
+        "em": "2026-11-16",
+        "situacao": "aguardando publicação oficial (não encontrada em 01/12/2026)"
+      }
+    ]
   }
 ]
