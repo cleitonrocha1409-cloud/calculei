@@ -1,13 +1,26 @@
 ---
 // Cartão discreto abaixo do resultado das calculadoras trabalhistas, para empregadores.
 // Aparece depois que há um resultado e some quando a pessoa entra na lista.
+// Com `perguntar`, mostra antes um toque "Sou empregado / Sou a empresa" e só abre o convite para empresas
+// (usado na rescisão, onde a maioria das visitas é de trabalhadores).
 import Icone from "../Icone.astro";
+interface Props {
+  perguntar?: boolean;
+}
+const { perguntar = false } = Astro.props;
 ---
 
-<div class="cc" id="convite-calc" hidden>
+<div class="cc" id="convite-calc" data-perguntar={perguntar ? "1" : undefined} hidden>
   <span class="cc__icone"><Icone nome="pessoas" tamanho={22} /></span>
-  <div class="cc__corpo">
-    <p class="cc__titulo">É empregador?</p>
+  <div class="cc__corpo cc__pergunta" id="cc-pergunta" hidden>
+    <p class="cc__titulo">Quem está fazendo este cálculo?</p>
+    <div class="cc__escolha">
+      <button type="button" data-perfil="empresa">Sou a empresa</button>
+      <button type="button" data-perfil="empregado">Sou o empregado</button>
+    </div>
+  </div>
+  <div class="cc__corpo" id="cc-corpo">
+    <p class="cc__titulo" id="cc-titulo">É empregador?</p>
     <p class="cc__texto">Em breve: funcionários salvos e holerite, férias e 13º do mês em um clique. Entre na lista e receba na hora o guia do fim da 6x1.</p>
     <form class="cc__form" id="cc-form" novalidate>
       <label for="cc-email" class="cc__oculto">E-mail</label>
@@ -26,9 +39,34 @@ import Icone from "../Icone.astro";
   const acoes = document.getElementById("acoes");
   const form = document.getElementById("cc-form") as HTMLFormElement;
   let acabouDeInscrever = false;
+  const PERFIL = "calc-perfil";
+  const perguntar = caixa.dataset.perguntar === "1";
+  let perfil = "";
+  try {
+    perfil = localStorage.getItem(PERFIL) ?? "";
+  } catch {}
+  const pergunta = document.getElementById("cc-pergunta")!;
+  const corpo = document.getElementById("cc-corpo")!;
   const atualizar = () => {
-    caixa.hidden = (jaInscrito() && !acabouDeInscrever) || !acoes || acoes.hidden;
+    const empregado = perguntar && perfil === "empregado";
+    caixa.hidden = (jaInscrito() && !acabouDeInscrever) || empregado || !acoes || acoes.hidden;
+    const aguardando = perguntar && !perfil;
+    pergunta.hidden = !aguardando;
+    corpo.hidden = aguardando;
+    caixa.classList.toggle("cc--destaque", perguntar && perfil === "empresa");
+    if (perguntar && perfil === "empresa") document.getElementById("cc-titulo")!.textContent = "Faz a folha dos seus funcionários?";
   };
+  pergunta.querySelectorAll<HTMLButtonElement>("button[data-perfil]").forEach((b) =>
+    b.addEventListener("click", () => {
+      perfil = b.dataset.perfil!;
+      try {
+        localStorage.setItem(PERFIL, perfil);
+      } catch {}
+      (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "perfil_calculadora", { perfil, pagina: location.pathname });
+      atualizar();
+      if (perfil === "empresa") (document.getElementById("cc-email") as HTMLInputElement).focus();
+    }),
+  );
   if (acoes) new MutationObserver(atualizar).observe(acoes, { attributes: true, attributeFilter: ["hidden"] });
   atualizar();
   form.addEventListener("submit", async (e) => {
@@ -78,6 +116,29 @@ import Icone from "../Icone.astro";
     border-radius: 10px;
     background: var(--carteira-claro);
     color: var(--carteira);
+  }
+  .cc--destaque {
+    border-style: solid;
+    border-color: var(--carteira);
+  }
+  .cc__escolha {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+  }
+  .cc__escolha button {
+    font: 600 0.95rem var(--texto);
+    padding: 0.55rem 0.9rem;
+    border-radius: 8px;
+    border: 1.5px solid var(--carteira);
+    background: #fff;
+    color: var(--carteira);
+    cursor: pointer;
+  }
+  .cc__escolha button:first-child {
+    background: var(--carteira);
+    color: #fff;
   }
   .cc__titulo {
     font-weight: 700;
