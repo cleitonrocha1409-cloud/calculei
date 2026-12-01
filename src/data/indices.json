@@ -1,5 +1,5 @@
 {
-"atualizadoEm": "2026-11-13",
+"atualizadoEm": "2026-12-01",
 "fonte": "FGV (IGP-M) e IBGE (IPCA, INPC); variações mensais oficiais",
 "series": {
 "igpm": [
@@ -378,6 +378,10 @@
 {
 "mes": "2026-10",
 "valor": 1.47
+},
+{
+"mes": "2026-11",
+"valor": 1.24
 }
 ],
 "ipca": [
