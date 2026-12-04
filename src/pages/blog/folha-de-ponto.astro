@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("folha-de-ponto");
 const perguntas = [
@@ -46,6 +47,8 @@ const perguntas = [
     <li>Assinatura do funcionário e da empresa.</li>
   </ul>
 
+  <Figura tipo="ponto" legenda="Exemplo de folha de ponto preenchida: horários reais, folga marcada e a hora extra do dia 02/12." />
+
   <h2>Regras de jornada para conferir no ponto</h2>
   <ul>
     <li><strong>Jornada diária</strong>: até 8 horas, mais no máximo 2 horas extras por dia.</li>
@@ -58,7 +61,7 @@ const perguntas = [
   <h2>Do ponto para o holerite</h2>
   <p>
     No fim do mês, some as horas extras e as faltas da folha de ponto e leve para o holerite. As horas extras recebem adicional de pelo menos 50% e reflexo no descanso semanal. Veja a conta no guia de
-    <a href="/guias/hora-extra-do-funcionario/">hora extra do funcionário</a> e monte o recibo com o <a href="/trabalhista/gerador-de-holerite/">gerador de holerite</a>. Se ainda está ajustando os dias de
-    trabalho com o fim da 6x1, comece pelo guia de <a href="/guias/escala-5x2-para-comercio/">escala 5x2 no comércio</a>.
+    <a href="/blog/hora-extra-do-funcionario/">hora extra do funcionário</a> e monte o recibo com o <a href="/trabalhista/gerador-de-holerite/">gerador de holerite</a>. Se ainda está ajustando os dias de
+    trabalho com o fim da 6x1, comece pelo guia de <a href="/blog/escala-5x2-para-comercio/">escala 5x2 no comércio</a>.
   </p>
 </Guia>

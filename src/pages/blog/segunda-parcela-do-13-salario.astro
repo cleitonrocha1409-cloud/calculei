@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("segunda-parcela-do-13-salario");
 const perguntas = [
@@ -21,6 +22,8 @@ const perguntas = [
     A 1ª parcela, de metade do 13º sem descontos, vence em 30 de novembro (ou junto com as férias, se o funcionário pediu). A <strong>2ª parcela vence em 20 de dezembro</strong>. Em 2026 o dia 20 é
     domingo: pague até sexta, 18/12, para não correr risco.
   </p>
+
+  <Figura tipo="decimo" legenda="Os prazos do 13º em 2026: a 1ª parcela até 30/11, a 2ª e o INSS até sexta, 18/12." />
 
   <h2>Como calcular, passo a passo</h2>
   <h3>1. Conte os avos</h3>
@@ -70,13 +73,13 @@ const perguntas = [
     <li><strong>Imposto retido no 13º</strong>: segue o mês do pagamento e vai para o DARF da DCTFWeb com vencimento no dia 20 do mês seguinte. Confirme com o seu contador como ele declara.</li>
     <li><strong>Simples Nacional</strong>: a parte da empresa no INSS já está no DAS para quase todos os anexos. O INSS descontado do funcionário vai para o DARF da DCTFWeb do mesmo jeito.</li>
   </ul>
-  <p>O calendário completo está no guia <a href="/guias/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>.</p>
+  <p>O calendário completo está no guia <a href="/blog/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>.</p>
 
   <h2>Casos especiais</h2>
   <ul>
     <li><strong>Funcionário afastado pelo INSS</strong>: a empresa paga os meses trabalhados e os primeiros 15 dias do afastamento. O resto é pago pelo INSS como abono anual.</li>
     <li><strong>Licença-maternidade</strong>: o 13º é pago integralmente pela empresa, que compensa a parte da licença nas contribuições.</li>
     <li><strong>Faltas sem justificativa</strong>: podem tirar o avo do mês em que o funcionário ficou com menos de 15 dias trabalhados.</li>
-    <li><strong>Demissão antes de dezembro</strong>: o 13º proporcional entra na rescisão. Veja <a href="/guias/quanto-custa-demitir-um-funcionario/">quanto custa demitir</a>.</li>
+    <li><strong>Demissão antes de dezembro</strong>: o 13º proporcional entra na rescisão. Veja <a href="/blog/quanto-custa-demitir-um-funcionario/">quanto custa demitir</a>.</li>
   </ul>
 </Guia>

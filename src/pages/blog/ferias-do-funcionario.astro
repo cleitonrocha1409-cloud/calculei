@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("ferias-do-funcionario");
 const perguntas = [
@@ -22,6 +23,8 @@ const perguntas = [
     A cada <strong>12 meses de trabalho</strong> (período aquisitivo), o funcionário ganha 30 dias de férias. A empresa escolhe quando ele vai tirar, dentro dos <strong>12 meses seguintes</strong> (período
     concessivo). Passou disso, os dias fora do prazo são pagos em dobro.
   </p>
+
+  <Figura tipo="ferias" legenda="O calendário das férias: 12 meses para ganhar, 12 meses para conceder. Depois disso, a empresa paga em dobro." />
 
   <h2>Os prazos da empresa</h2>
   <ul>
@@ -68,7 +71,7 @@ const perguntas = [
   <h2>Férias e 13º juntos</h2>
   <p>
     O funcionário pode pedir, em janeiro, que a 1ª parcela do 13º seja paga junto com as férias. Nesse caso, ela entra no mesmo pagamento, sem descontos. Veja o guia da
-    <a href="/guias/segunda-parcela-do-13-salario/">2ª parcela do 13º</a>.
+    <a href="/blog/segunda-parcela-do-13-salario/">2ª parcela do 13º</a>.
   </p>
 
   <h2>Organize as férias da equipe</h2>

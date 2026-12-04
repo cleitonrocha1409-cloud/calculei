@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("quanto-custa-demitir-um-funcionario");
 const perguntas = [
@@ -47,6 +48,8 @@ const perguntas = [
 
   <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe salário, datas e tipo de aviso: a calculadora mostra cada verba, o FGTS e a multa, com a memória de cálculo." />
 
+  <Figura tipo="demissao" legenda="O que pesa na demissão: aviso prévio e multa do FGTS são as maiores partes do custo." />
+
   <h2>Prazos e documentos</h2>
   <ul>
     <li><strong>Pagamento</strong>: até 10 dias corridos do fim do contrato. Atraso gera multa de um salário.</li>
@@ -66,7 +69,7 @@ const perguntas = [
   <h2>Planeje o custo desde a contratação</h2>
   <p>
     Guardar todo mês a reserva de férias, 13º e da multa do FGTS evita que uma demissão aperte o caixa. Veja como montar essa reserva no guia
-    <a href="/guias/quanto-custa-um-funcionario-no-simples-nacional/">quanto custa um funcionário no Simples Nacional</a> e acompanhe as <a href="/guias/ferias-do-funcionario/">férias da equipe</a>
+    <a href="/blog/quanto-custa-um-funcionario-no-simples-nacional/">quanto custa um funcionário no Simples Nacional</a> e acompanhe as <a href="/blog/ferias-do-funcionario/">férias da equipe</a>
     para não deixar nenhuma vencer.
   </p>
 </Guia>

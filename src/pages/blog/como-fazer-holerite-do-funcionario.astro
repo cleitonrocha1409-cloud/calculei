@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("como-fazer-holerite-do-funcionario");
 const perguntas = [
@@ -29,6 +30,7 @@ const perguntas = [
   </ul>
 
   <h2>Passo a passo do cálculo</h2>
+  <Figura tipo="holerite" legenda="Como fica o holerite de um salário de R$ 2.500 em 2026: só o INSS e o vale-transporte são descontados." />
   <h3>1. Some os proventos</h3>
   <p>
     Comece pelo salário do mês. Se o funcionário entrou ou saiu no meio do mês, pague só os dias trabalhados (salário ÷ 30 × dias). Depois some o que mais ele recebeu: horas extras com o descanso semanal
@@ -95,7 +97,7 @@ const perguntas = [
   <h2>Depois do holerite: as guias do mês</h2>
   <p>
     Com a folha pronta, a empresa paga o FGTS Digital e o DARF da DCTFWeb (com o INSS e o imposto descontados) até o dia 20 do mês seguinte. Veja o calendário no guia
-    <a href="/guias/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>. Se o funcionário fez horas a mais, o guia de
-    <a href="/guias/hora-extra-do-funcionario/">hora extra</a> mostra a conta com a nova jornada.
+    <a href="/blog/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>. Se o funcionário fez horas a mais, o guia de
+    <a href="/blog/hora-extra-do-funcionario/">hora extra</a> mostra a conta com a nova jornada.
   </p>
 </Guia>

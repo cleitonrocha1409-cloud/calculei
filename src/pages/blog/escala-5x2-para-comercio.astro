@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("escala-5x2-para-comercio");
 const perguntas = [
@@ -34,6 +35,8 @@ const perguntas = [
 
   <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe os dias de funcionamento e a equipe: a escala sai com as folgas, o rodízio de domingos e os feriados do mês, pronta para imprimir." />
 
+  <Figura tipo="escala" legenda="Exemplo de semana com 3 funcionários na escala 5x2: cada um trabalha 5 dias e folga 2, e a loja fica aberta todos os dias." />
+
   <h2>Três modelos para equipes pequenas</h2>
   <h3>Loja aberta de segunda a sábado, 2 funcionários</h3>
   <p>
@@ -57,14 +60,14 @@ const perguntas = [
   <p>
     Com a jornada menor, a hora de cada funcionário fica até 10% mais cara (o salário passa a ser dividido por 200 horas na jornada de 40, e não mais por 220). Hora extra custa pelo menos 50% a mais. Quando as
     horas que faltam somam quase uma jornada inteira, contratar costuma sair mais barato. Faça a conta na calculadora de
-    <a href="/fim-da-escala-6x1/custo-para-empresa/">custo do fim da 6x1 para a empresa</a> e veja os detalhes no guia de <a href="/guias/hora-extra-do-funcionario/">hora extra</a>.
+    <a href="/fim-da-escala-6x1/custo-para-empresa/">custo do fim da 6x1 para a empresa</a> e veja os detalhes no guia de <a href="/blog/hora-extra-do-funcionario/">hora extra</a>.
   </p>
 
   <h2>Antes de colocar a escala em prática</h2>
   <ul>
     <li>Leia a convenção coletiva da categoria: ela pode definir domingos, feriados e jornada.</li>
     <li>Combine a escala com a equipe e afixe em local visível.</li>
-    <li>Registre o ponto de acordo com a escala. Veja o guia da <a href="/guias/folha-de-ponto/">folha de ponto</a>.</li>
+    <li>Registre o ponto de acordo com a escala. Veja o guia da <a href="/blog/folha-de-ponto/">folha de ponto</a>.</li>
     <li>Atualize os contratos que tenham jornada de 44 horas escrita.</li>
   </ul>
 </Guia>

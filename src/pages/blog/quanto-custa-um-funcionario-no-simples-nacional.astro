@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("quanto-custa-um-funcionario-no-simples-nacional");
 const perguntas = [
@@ -15,6 +16,8 @@ const perguntas = [
     O salário é só uma parte do que um funcionário custa. Para a pequena empresa do Simples Nacional, o custo real fica em torno de 30% acima do salário, antes de vale-transporte e benefícios. Veja de onde
     vem cada parte e faça a conta da sua equipe.
   </p>
+
+  <Figura tipo="custo" legenda="Para onde vai o dinheiro: um salário de R$ 2.000 custa R$ 2.680 por mês para a empresa do Simples (anexos I a III)." />
 
   <h2>O que entra no custo</h2>
   <ul>
@@ -60,7 +63,7 @@ const perguntas = [
   <p>
     O salário não muda, mas as horas diminuem. Quem trabalhava 44 horas passa a trabalhar até 42 em 16/12/2026 (com acordo ou convenção coletiva; sem acordo, 40) e até 40 em 16/12/2027. A hora de trabalho
     fica cerca de 4,8% mais cara com 42 horas e 10% mais cara com 40. Se a empresa precisar cobrir as horas que faltam, vai pagar hora extra ou contratar. A calculadora acima compara as duas opções, e o guia de
-    <a href="/guias/escala-5x2-para-comercio/">escala 5x2 no comércio</a> mostra como reorganizar a equipe.
+    <a href="/blog/escala-5x2-para-comercio/">escala 5x2 no comércio</a> mostra como reorganizar a equipe.
   </p>
 
   <h2>Como usar esse número</h2>
@@ -68,6 +71,6 @@ const perguntas = [
     <li><strong>Para contratar</strong>: antes de abrir a vaga, confira se o faturamento comporta o custo total, não só o salário.</li>
     <li><strong>Para formar preço</strong>: divida o custo mensal pelas horas trabalhadas para saber quanto custa cada hora da equipe.</li>
     <li><strong>Para guardar dinheiro</strong>: separe todo mês a reserva de férias e 13º. Assim dezembro não pesa no caixa.</li>
-    <li><strong>Para demitir</strong>: a saída tem custos próprios. Veja <a href="/guias/quanto-custa-demitir-um-funcionario/">quanto custa demitir um funcionário</a>.</li>
+    <li><strong>Para demitir</strong>: a saída tem custos próprios. Veja <a href="/blog/quanto-custa-demitir-um-funcionario/">quanto custa demitir um funcionário</a>.</li>
   </ul>
 </Guia>

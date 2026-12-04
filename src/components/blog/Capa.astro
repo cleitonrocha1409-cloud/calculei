@@ -1,0 +1,175 @@
+---
+// Ilustrações de capa do blog (SVG próprio, 1200 × 630, nas cores do site).
+import type { TemaCapa } from "../../data/guias";
+interface Props {
+  tema: TemaCapa;
+  /** Texto alternativo (descrição da imagem). */
+  alt: string;
+  class?: string;
+  /** Capa principal da página: carrega primeiro. */
+  destaque?: boolean;
+}
+const { tema, alt, class: classe } = Astro.props;
+
+const A = "#1f3b7a"; // azul carteira
+const AE = "#172d5e";
+const AC = "#e3e9f6";
+const CEU = "#cfdcf5";
+const AM = "#ffe27a";
+const AMS = "#f2c641";
+const VD = "#17734a";
+const VC = "#d4efe1";
+const CO = "#f08a6c";
+const CC = "#fde2d9";
+const BR = "#ffffff";
+const LI = "#d3dae2";
+const TX = "#16202a";
+const F = `font-family="Bricolage Grotesque Variable, system-ui, sans-serif"`;
+
+const linhas = (x: number, y: number, n: number, larg: number[], passo = 34, cor = LI) =>
+  Array.from({ length: n }, (_, i) => `<rect x="${x}" y="${y + i * passo}" width="${larg[i % larg.length]}" height="12" rx="6" fill="${cor}"/>`).join("");
+
+const moedas = (x: number, y: number, n: number) =>
+  Array.from({ length: n }, (_, i) => `<ellipse cx="${x}" cy="${y - i * 16}" rx="46" ry="15" fill="${AMS}"/><ellipse cx="${x}" cy="${y - i * 16 - 5}" rx="46" ry="15" fill="${AM}"/>`).join("");
+
+const desenhos: Record<TemaCapa, string> = {
+  holerite: `
+    <rect width="1200" height="630" fill="${AC}"/>
+    <circle cx="1040" cy="110" r="150" fill="${CEU}"/><circle cx="120" cy="560" r="120" fill="${CEU}"/>
+    <g transform="rotate(-4 600 330)">
+      <rect x="360" y="70" width="480" height="500" rx="22" fill="${BR}"/>
+      <rect x="360" y="70" width="480" height="78" rx="22" fill="${A}"/><rect x="360" y="120" width="480" height="28" fill="${A}"/>
+      <text x="396" y="122" ${F} font-size="34" font-weight="700" fill="${BR}">HOLERITE</text>
+      <text x="700" y="122" ${F} font-size="24" fill="${CEU}">NOV/2026</text>
+      <text x="396" y="196" ${F} font-size="20" font-weight="700" fill="${VD}">PROVENTOS</text>
+      ${linhas(396, 214, 3, [190, 150, 170])}
+      ${linhas(690, 214, 3, [110, 80, 96])}
+      <text x="396" y="342" ${F} font-size="20" font-weight="700" fill="${CO}">DESCONTOS</text>
+      ${linhas(396, 360, 3, [130, 170, 110])}
+      ${linhas(690, 360, 3, [90, 100, 70])}
+      <rect x="380" y="478" width="440" height="64" rx="14" fill="${AM}"/>
+      <text x="400" y="521" ${F} font-size="28" font-weight="700" fill="${TX}">LÍQUIDO</text>
+      <text x="800" y="521" ${F} font-size="28" font-weight="700" fill="${TX}" text-anchor="end">R$ 2.149,31</text>
+    </g>
+    ${moedas(985, 520, 6)}
+    <rect x="160" y="250" width="26" height="250" rx="13" fill="${AE}" transform="rotate(28 173 375)"/>
+    <path d="M226 476 l20 46 l-40 -18z" fill="${AM}" transform="rotate(28 173 375)"/>`,
+  decimo: `
+    <rect width="1200" height="630" fill="${CC}"/>
+    <circle cx="140" cy="120" r="110" fill="#fbd0c2"/><circle cx="1090" cy="540" r="140" fill="#fbd0c2"/>
+    <rect x="250" y="270" width="420" height="270" rx="18" fill="${A}"/>
+    <rect x="220" y="210" width="480" height="90" rx="18" fill="${AE}"/>
+    <rect x="560" y="210" width="56" height="330" fill="${AM}"/>
+    <path d="M588 210 C508 120 428 150 458 200 C478 232 548 220 588 210z" fill="${AM}"/>
+    <path d="M588 210 C668 120 748 150 718 200 C698 232 628 220 588 210z" fill="${AMS}"/>
+    <text x="290" y="470" ${F} font-size="150" font-weight="800" fill="${BR}">13º</text>
+    <rect x="760" y="140" width="300" height="340" rx="22" fill="${BR}"/>
+    <rect x="760" y="140" width="300" height="86" rx="22" fill="${CO}"/><rect x="760" y="196" width="300" height="30" fill="${CO}"/>
+    <text x="910" y="200" ${F} font-size="40" font-weight="700" fill="${BR}" text-anchor="middle">DEZEMBRO</text>
+    <text x="910" y="395" ${F} font-size="150" font-weight="800" fill="${TX}" text-anchor="middle">20</text>
+    <circle cx="800" cy="140" r="14" fill="${AE}"/><circle cx="1020" cy="140" r="14" fill="${AE}"/>`,
+  escala: `
+    <rect width="1200" height="630" fill="${VC}"/>
+    <circle cx="1100" cy="90" r="120" fill="#bfe6d1"/>
+    <rect x="150" y="95" width="900" height="440" rx="24" fill="${BR}"/>
+    ${["S", "T", "Q", "Q", "S", "S", "D"].map((d, i) => `<text x="${330 + i * 100}" y="160" ${F} font-size="32" font-weight="700" fill="${A}" text-anchor="middle">${d}</text>`).join("")}
+    ${["Ana", "Bia", "Caio"].map((n, r) => `<text x="190" y="${240 + r * 100}" ${F} font-size="30" font-weight="700" fill="${TX}">${n}</text>`).join("")}
+    ${[[1, 1, 1, 1, 1, 0, 0], [0, 1, 1, 1, 1, 1, 0], [1, 1, 0, 0, 1, 1, 1]]
+      .map((linha, r) =>
+        linha
+          .map((t, c) => `<rect x="${290 + c * 100}" y="${200 + r * 100}" width="80" height="62" rx="14" fill="${t ? A : AM}"/>` + (t ? "" : `<text x="${330 + c * 100}" y="${240 + r * 100}" ${F} font-size="20" font-weight="700" fill="${TX}" text-anchor="middle">folga</text>`))
+          .join(""),
+      )
+      .join("")}
+    <text x="600" y="580" ${F} font-size="30" font-weight="700" fill="${VD}" text-anchor="middle">5 dias de trabalho · 2 folgas por semana</text>`,
+  custo: `
+    <rect width="1200" height="630" fill="#fff4cc"/>
+    <circle cx="110" cy="110" r="100" fill="#ffeaa0"/><circle cx="1110" cy="560" r="120" fill="#ffeaa0"/>
+    <circle cx="330" cy="230" r="80" fill="${A}"/><path d="M190 500 C190 380 470 380 470 500z" fill="${A}"/>
+    <rect x="600" y="130" width="160" height="400" rx="16" fill="${A}"/>
+    <rect x="600" y="130" width="160" height="32" rx="12" fill="${CO}"/><rect x="600" y="162" width="160" height="40" fill="${AMS}"/>
+    <rect x="600" y="202" width="160" height="34" fill="${AM}"/><rect x="600" y="236" width="160" height="28" fill="${VD}"/>
+    <text x="790" y="155" ${F} font-size="24" fill="${TX}">vale-transporte</text>
+    <text x="790" y="190" ${F} font-size="24" fill="${TX}">férias + 1/3</text>
+    <text x="790" y="226" ${F} font-size="24" fill="${TX}">13º</text>
+    <text x="790" y="258" ${F} font-size="24" fill="${TX}">FGTS</text>
+    <text x="680" y="420" ${F} font-size="34" font-weight="700" fill="${BR}" text-anchor="middle">salário</text>
+    <text x="790" y="420" ${F} font-size="54" font-weight="800" fill="${A}">+ 34%</text>
+    ${moedas(470, 560, 4)}`,
+  ferias: `
+    <rect width="1200" height="630" fill="${CEU}"/>
+    <circle cx="980" cy="150" r="90" fill="${AM}"/>
+    <rect x="0" y="470" width="1200" height="160" fill="#f7e3b5"/>
+    <path d="M0 470 Q300 430 600 470 T1200 470 V500 H0z" fill="#8fb4e8"/>
+    <rect x="300" y="250" width="14" height="300" rx="7" fill="${AE}"/>
+    <path d="M120 270 Q307 120 494 270z" fill="${CO}"/><path d="M190 270 Q307 160 307 270z" fill="${BR}" opacity=".5"/>
+    <rect x="640" y="200" width="300" height="300" rx="22" fill="${BR}"/>
+    <rect x="640" y="200" width="300" height="70" rx="22" fill="${A}"/><rect x="640" y="240" width="300" height="30" fill="${A}"/>
+    <text x="790" y="250" ${F} font-size="34" font-weight="700" fill="${BR}" text-anchor="middle">30 DIAS</text>
+    ${Array.from({ length: 20 }, (_, i) => `<rect x="${665 + (i % 5) * 52}" y="${290 + Math.floor(i / 5) * 50}" width="40" height="36" rx="8" fill="${i < 12 ? AM : AC}"/>`).join("")}`,
+  ponto: `
+    <rect width="1200" height="630" fill="${AC}"/>
+    <circle cx="1080" cy="520" r="160" fill="${CEU}"/>
+    <circle cx="380" cy="315" r="210" fill="${A}"/><circle cx="380" cy="315" r="180" fill="${BR}"/>
+    ${Array.from({ length: 12 }, (_, i) => `<rect x="376" y="150" width="8" height="${i % 3 ? 18 : 30}" rx="4" fill="${AE}" transform="rotate(${i * 30} 380 315)"/>`).join("")}
+    <rect x="374" y="200" width="12" height="120" rx="6" fill="${AE}"/>
+    <rect x="374" y="309" width="12" height="90" rx="6" fill="${CO}" transform="rotate(-120 380 315)"/>
+    <circle cx="380" cy="315" r="16" fill="${AE}"/>
+    <rect x="680" y="130" width="380" height="370" rx="22" fill="${BR}"/>
+    <text x="710" y="190" ${F} font-size="30" font-weight="700" fill="${A}">FOLHA DE PONTO</text>
+    ${["08:00", "12:00", "13:00", "17:00"].map((h, i) => `<rect x="710" y="${220 + i * 66}" width="320" height="50" rx="12" fill="${i % 2 ? AC : "#f4f6f9"}"/><text x="730" y="${254 + i * 66}" ${F} font-size="26" fill="${TX}">${["Entrada", "Almoço", "Volta", "Saída"][i]}</text><text x="1010" y="${254 + i * 66}" ${F} font-size="26" font-weight="700" fill="${A}" text-anchor="end">${h}</text>`).join("")}`,
+  prolabore: `
+    <rect width="1200" height="630" fill="${VC}"/>
+    <circle cx="120" cy="520" r="140" fill="#bfe6d1"/>
+    <rect x="190" y="230" width="320" height="230" rx="26" fill="${A}"/>
+    <rect x="290" y="190" width="120" height="56" rx="16" fill="none" stroke="${AE}" stroke-width="16"/>
+    <rect x="190" y="320" width="320" height="16" fill="${AE}"/><rect x="330" y="306" width="40" height="44" rx="8" fill="${AM}"/>
+    <path d="M540 330 C620 330 640 200 720 200" fill="none" stroke="${VD}" stroke-width="14" stroke-linecap="round"/>
+    <path d="M540 360 C620 360 640 470 720 470" fill="none" stroke="${CO}" stroke-width="14" stroke-linecap="round"/>
+    <rect x="740" y="140" width="330" height="120" rx="20" fill="${BR}"/>
+    <text x="770" y="192" ${F} font-size="36" font-weight="700" fill="${VD}">Pró-labore</text>
+    <text x="770" y="236" ${F} font-size="26" fill="${TX}">INSS de 11%</text>
+    <rect x="740" y="410" width="330" height="120" rx="20" fill="${BR}"/>
+    <text x="770" y="462" ${F} font-size="36" font-weight="700" fill="${CO}">Lucros</text>
+    <text x="770" y="506" ${F} font-size="26" fill="${TX}">sem INSS</text>`,
+  horaExtra: `
+    <rect width="1200" height="630" fill="${CC}"/>
+    <circle cx="1100" cy="100" r="130" fill="#fbd0c2"/>
+    <circle cx="330" cy="315" r="190" fill="${BR}"/><circle cx="330" cy="315" r="190" fill="none" stroke="${CO}" stroke-width="22"/>
+    <rect x="324" y="170" width="12" height="150" rx="6" fill="${TX}"/><rect x="324" y="304" width="12" height="110" rx="6" fill="${TX}" transform="rotate(60 330 315)"/>
+    <circle cx="330" cy="315" r="16" fill="${TX}"/>
+    <circle cx="470" cy="170" r="56" fill="${A}"/><text x="470" y="190" ${F} font-size="60" font-weight="800" fill="${BR}" text-anchor="middle">+</text>
+    ${[[220, "44h", 250], [210, "42h", 262], [200, "40h", 275]]
+      .map(([d, j, h], i) => `<rect x="${650 + i * 150}" y="${520 - (h as number)}" width="110" height="${h}" rx="14" fill="${[CEU, "#9fb7e6", A][i]}"/><text x="${705 + i * 150}" y="565" ${F} font-size="30" font-weight="700" fill="${TX}" text-anchor="middle">${j}</text><text x="${705 + i * 150}" y="${505 - (h as number)}" ${F} font-size="32" font-weight="700" fill="${TX}" text-anchor="middle">÷${d}</text>`)
+      .join("")}`,
+  demissao: `
+    <rect width="1200" height="630" fill="#eef1f4"/>
+    <circle cx="1080" cy="110" r="130" fill="${AC}"/>
+    <path d="M200 290 L560 290 L560 520 L200 520z" fill="#d9a066"/>
+    <path d="M200 290 L250 230 L610 230 L560 290z" fill="#e8b37b"/>
+    <path d="M560 290 L610 230 L610 460 L560 520z" fill="#c28650"/>
+    <rect x="260" y="180" width="90" height="120" rx="10" fill="${A}"/><circle cx="420" cy="220" r="44" fill="${VD}"/>
+    <rect x="690" y="120" width="340" height="420" rx="22" fill="${BR}"/>
+    <text x="720" y="180" ${F} font-size="30" font-weight="700" fill="${A}">RESCISÃO</text>
+    ${["Saldo", "Aviso", "13º", "Férias + 1/3", "Multa FGTS"].map((t, i) => `<circle cx="736" cy="${228 + i * 58}" r="14" fill="${VD}"/><path d="M729 ${228 + i * 58} l6 6 l10 -12" stroke="${BR}" stroke-width="4" fill="none"/><text x="764" y="${238 + i * 58}" ${F} font-size="28" fill="${TX}">${t}</text>`).join("")}
+    <rect x="710" y="500" width="300" height="12" rx="6" fill="${AM}"/>`,
+  guias: `
+    <rect width="1200" height="630" fill="#fff4cc"/>
+    <circle cx="120" cy="120" r="110" fill="#ffeaa0"/>
+    <rect x="140" y="110" width="440" height="420" rx="24" fill="${BR}"/>
+    <rect x="140" y="110" width="440" height="80" rx="24" fill="${A}"/><rect x="140" y="160" width="440" height="30" fill="${A}"/>
+    <text x="360" y="166" ${F} font-size="36" font-weight="700" fill="${BR}" text-anchor="middle">DEZEMBRO</text>
+    ${Array.from({ length: 31 }, (_, i) => {
+      const dia = i + 1;
+      const col = (dia + 1) % 7; // 01/12/2026 é terça
+      const lin = Math.floor((dia + 1) / 7);
+      const x = 170 + col * 58;
+      const y = 230 + lin * 56;
+      const marca = dia === 18 || dia === 21;
+      return `${marca ? `<circle cx="${x + 18}" cy="${y - 9}" r="24" fill="${dia === 18 ? CO : VD}"/>` : ""}<text x="${x + 18}" y="${y}" ${F} font-size="24" font-weight="${marca ? 800 : 500}" fill="${marca ? BR : TX}" text-anchor="middle">${dia}</text>`;
+    }).join("")}
+    ${["FGTS", "DARF", "DAS"].map((g, i) => `<g transform="rotate(${[-6, 2, 8][i]} ${820 + i * 40} ${200 + i * 120})"><rect x="${660 + i * 40}" y="${150 + i * 120}" width="360" height="110" rx="16" fill="${[A, CO, VD][i]}"/><text x="${690 + i * 40}" y="${220 + i * 120}" ${F} font-size="46" font-weight="800" fill="${BR}">${g}</text>${linhas(870 + i * 40, 185 + i * 120, 2, [110, 80], 30, "rgba(255,255,255,.55)")}</g>`).join("")}`,
+};
+---
+
+<svg class={classe} viewBox="0 0 1200 630" role="img" aria-label={alt} xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" set:html={`<title>${alt}</title>${desenhos[tema]}`} />

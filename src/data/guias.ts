@@ -1,4 +1,4 @@
-// Guias para empresas: artigos para quem emprega, sempre levando a uma ferramenta do site
+// Blog para empresas: artigos para quem emprega, sempre levando a uma ferramenta do site
 // e ao Cálculo em Dia Empresas (lista de espera enquanto o sistema não abre).
 import type { NomeIcone } from "../components/Icone.astro";
 
@@ -10,8 +10,16 @@ export interface Ferramenta {
   icone: NomeIcone;
 }
 
+export type TemaCapa = "holerite" | "decimo" | "escala" | "custo" | "ferias" | "ponto" | "prolabore" | "horaExtra" | "demissao" | "guias";
+
 export interface Guia {
   slug: string;
+  /** Assunto mostrado como etiqueta no blog. */
+  categoria: string;
+  /** Minutos de leitura. */
+  leitura: number;
+  /** Ilustração da capa. */
+  capa: TemaCapa;
   /** Título do artigo (h1). */
   titulo: string;
   /** Título curto para listas e trilha. */
@@ -39,8 +47,11 @@ const F = {
 export const GUIAS: Guia[] = [
   {
     slug: "como-fazer-holerite-do-funcionario",
-    titulo: "Como fazer o holerite do funcionário em 2026: passo a passo",
-    curto: "Como fazer o holerite",
+    titulo: "Holerite do funcionário: como fazer o cálculo em 2026?",
+    curto: "Holerite",
+    categoria: "Folha de pagamento",
+    leitura: 4,
+    capa: "holerite",
     descricao: "Aprenda a montar o holerite (contracheque) do seu funcionário: proventos, INSS e IRRF de 2026, FGTS, vale-transporte e as duas vias. Com exemplo em reais e gerador grátis.",
     publicado: "2026-12-04",
     ferramenta: F.holerite,
@@ -48,8 +59,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "segunda-parcela-do-13-salario",
-    titulo: "2ª parcela do 13º salário: como calcular, pagar e recolher até 20/12",
+    titulo: "13º salário: como calcular e pagar a 2ª parcela até 20/12?",
     curto: "2ª parcela do 13º",
+    categoria: "13º salário",
+    leitura: 4,
+    capa: "decimo",
     descricao: "Como a empresa calcula a segunda parcela do 13º em 2026: avos, médias, desconto da 1ª parcela, INSS e IRRF, prazo de 20/12, guias e recibo. Com exemplo e gerador grátis.",
     publicado: "2026-12-04",
     ferramenta: F.recibo13,
@@ -57,8 +71,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "escala-5x2-para-comercio",
-    titulo: "Escala 5x2 no comércio: como montar com poucos funcionários",
-    curto: "Escala 5x2 no comércio",
+    titulo: "Escala 5x2: como montar na minha loja com poucos funcionários?",
+    curto: "Escala 5x2",
+    categoria: "Jornada e escala",
+    leitura: 4,
+    capa: "escala",
     descricao: "Como montar a escala 5x2 de uma loja, padaria ou restaurante com 2 a 6 funcionários depois do fim da 6x1: folgas, domingos, 42 horas e modelos prontos para imprimir.",
     publicado: "2026-12-04",
     ferramenta: F.escala,
@@ -66,8 +83,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "quanto-custa-um-funcionario-no-simples-nacional",
-    titulo: "Quanto custa um funcionário no Simples Nacional em 2026",
-    curto: "Custo de um funcionário",
+    titulo: "Quanto custa um funcionário para a minha empresa?",
+    curto: "Custo do funcionário",
+    categoria: "Custos",
+    leitura: 3,
+    capa: "custo",
     descricao: "Quanto um funcionário custa por mês para empresa do Simples Nacional em 2026: salário, FGTS, férias, 1/3, 13º, vale-transporte e o efeito do fim da 6x1. Com conta em reais.",
     publicado: "2026-12-04",
     ferramenta: F.custo,
@@ -75,8 +95,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "ferias-do-funcionario",
-    titulo: "Férias do funcionário: como calcular, pagar e fazer o recibo",
-    curto: "Férias do funcionário",
+    titulo: "Férias do funcionário: como devo calcular?",
+    curto: "Férias",
+    categoria: "Férias",
+    leitura: 3,
+    capa: "ferias",
     descricao: "Guia para a empresa: quando o funcionário tem direito a férias, prazo para conceder, como dividir em 3 períodos, 1/3, abono, INSS, IRRF e pagamento 2 dias antes. Com recibo grátis.",
     publicado: "2026-12-04",
     ferramenta: F.ferias,
@@ -84,8 +107,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "folha-de-ponto",
-    titulo: "Folha de ponto: quando é obrigatória e como fazer na sua empresa",
+    titulo: "Folha de ponto: minha empresa é obrigada a ter?",
     curto: "Folha de ponto",
+    categoria: "Jornada e escala",
+    leitura: 3,
+    capa: "ponto",
     descricao: "Quando a empresa é obrigada a controlar o ponto, o que a folha precisa ter, como registrar intervalo, hora extra e folgas da escala 5x2. Com folha de ponto grátis para imprimir.",
     publicado: "2026-12-04",
     ferramenta: F.ponto,
@@ -93,8 +119,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "pro-labore",
-    titulo: "Pró-labore: quanto o sócio deve tirar e como pagar o INSS",
-    curto: "Pró-labore do sócio",
+    titulo: "Pró-labore: quanto o sócio deve tirar e como pagar o INSS?",
+    curto: "Pró-labore",
+    categoria: "Sócios",
+    leitura: 3,
+    capa: "prolabore",
     descricao: "O que é pró-labore, diferença para a distribuição de lucros, INSS de 11% em 2026, imposto de renda, recibo mensal e o que muda no Simples Nacional. Com recibo grátis.",
     publicado: "2026-12-04",
     ferramenta: F.prolabore,
@@ -102,8 +131,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "hora-extra-do-funcionario",
-    titulo: "Hora extra do funcionário: como calcular com a nova jornada de 42 horas",
-    curto: "Hora extra do funcionário",
+    titulo: "Hora extra: como calcular com a nova jornada de 42 horas?",
+    curto: "Hora extra",
+    categoria: "Jornada e escala",
+    leitura: 3,
+    capa: "horaExtra",
     descricao: "Como a empresa calcula hora extra em 2026: divisor da jornada de 44, 42 ou 40 horas, adicional de 50% e 100%, DSR, adicional noturno e limites. Com exemplo e calculadora grátis.",
     publicado: "2026-12-04",
     ferramenta: F.horaExtra,
@@ -111,8 +143,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "quanto-custa-demitir-um-funcionario",
-    titulo: "Quanto custa demitir um funcionário sem justa causa em 2026",
+    titulo: "Quanto custa demitir um funcionário sem justa causa?",
     curto: "Custo de demitir",
+    categoria: "Rescisão",
+    leitura: 3,
+    capa: "demissao",
     descricao: "O que a empresa paga ao demitir sem justa causa: saldo de salário, aviso prévio, férias, 13º, multa de 40% do FGTS, prazo de 10 dias e guias. Com exemplo e calculadora grátis.",
     publicado: "2026-12-04",
     ferramenta: F.rescisao,
@@ -120,8 +155,11 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: "guias-da-folha-fgts-dctfweb-das",
-    titulo: "Guias da folha: FGTS Digital, DCTFWeb e DAS, o que pagar e quando",
-    curto: "Guias da folha do mês",
+    titulo: "Quais guias a empresa paga todo mês sobre a folha?",
+    curto: "Guias da folha",
+    categoria: "Impostos e guias",
+    leitura: 3,
+    capa: "guias",
     descricao: "Quais guias a pequena empresa paga todo mês sobre a folha: FGTS Digital, DARF da DCTFWeb e DAS do Simples. Vencimentos, o que entra em cada uma e as guias do 13º.",
     publicado: "2026-12-04",
     ferramenta: F.holerite,

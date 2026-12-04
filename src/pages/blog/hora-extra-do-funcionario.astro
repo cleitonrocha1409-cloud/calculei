@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("hora-extra-do-funcionario");
 const perguntas = [
@@ -63,6 +64,8 @@ const perguntas = [
 
   <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe o salário, a jornada e as horas: a calculadora faz o adicional e o DSR e compara o valor de hoje com o da nova jornada." />
 
+  <Figura tipo="horaExtra" legenda="O mesmo salário com menos horas: a hora extra de quem ganha R$ 2.200 passa de R$ 15,00 para até R$ 16,50." />
+
   <h2>Trabalho à noite</h2>
   <p>
     Entre 22h e 5h (trabalho urbano), a hora tem adicional noturno de pelo menos 20% e é contada como 52 minutos e 30 segundos. Uma hora extra feita à noite recebe os dois adicionais: o noturno e o de hora
@@ -74,12 +77,12 @@ const perguntas = [
     <li>No máximo <strong>2 horas extras por dia</strong>.</li>
     <li>Hora extra frequente entra na média de férias, 13º e aviso prévio.</li>
     <li>INSS, FGTS e imposto de renda incidem sobre a hora extra e o DSR.</li>
-    <li>Registre tudo na <a href="/guias/folha-de-ponto/">folha de ponto</a>: sem registro, a empresa fica sem prova do que pagou.</li>
+    <li>Registre tudo na <a href="/blog/folha-de-ponto/">folha de ponto</a>: sem registro, a empresa fica sem prova do que pagou.</li>
   </ul>
 
   <h2>Hora extra ou mais um funcionário?</h2>
   <p>
     Com a jornada menor, muitas empresas vão precisar cobrir horas que antes eram normais. Hora extra todo mês sai caro e cansa a equipe. Compare com uma contratação na calculadora de
-    <a href="/fim-da-escala-6x1/custo-para-empresa/">custo do fim da 6x1 para a empresa</a> e reorganize os turnos com o guia de <a href="/guias/escala-5x2-para-comercio/">escala 5x2 no comércio</a>.
+    <a href="/fim-da-escala-6x1/custo-para-empresa/">custo do fim da 6x1 para a empresa</a> e reorganize os turnos com o guia de <a href="/blog/escala-5x2-para-comercio/">escala 5x2 no comércio</a>.
   </p>
 </Guia>

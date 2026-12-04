@@ -1,5 +1,6 @@
 ---
 import Guia from "../../layouts/Guia.astro";
+import Figura from "../../components/blog/Figura.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("guias-da-folha-fgts-dctfweb-das");
 const perguntas = [
@@ -46,28 +47,21 @@ const perguntas = [
     <li><strong>Até o dia 20</strong>: pagar o FGTS Digital, o DARF da DCTFWeb e o DAS, com os ajustes de fim de semana e feriado.</li>
   </ol>
 
-  <div class="exemplo">
-    <p><strong>Dezembro de 2026, na prática:</strong> o dia 20 cai num domingo.</p>
-    <ul>
-      <li>FGTS Digital da folha de novembro (com o FGTS da 1ª parcela do 13º): <strong>sexta, 18/12</strong>.</li>
-      <li>DARF da DCTFWeb da folha de novembro: <strong>sexta, 18/12</strong>.</li>
-      <li>DARF do INSS do 13º (DCTFWeb da competência anual): <strong>sexta, 18/12</strong>.</li>
-      <li>DAS de novembro: <strong>segunda, 21/12</strong>.</li>
-    </ul>
-  </div>
+  <Figura tipo="guias" legenda="Dezembro de 2026: o dia 20 cai num domingo, então o FGTS e o DARF vencem na sexta, 18/12, e o DAS na segunda, 21/12." />
+  <p>O DARF do INSS do 13º (DCTFWeb da competência anual) também vence na sexta, 18/12. O FGTS que vence em 18/12, da folha de novembro, já inclui o da 1ª parcela do 13º.</p>
 
   <h2>Guias do 13º salário</h2>
   <p>
     O INSS do 13º tem uma DCTFWeb própria, a da competência anual, com DARF até 20 de dezembro. O FGTS de cada parcela entra no FGTS Digital do mês em que ela foi paga. Os detalhes estão no guia da
-    <a href="/guias/segunda-parcela-do-13-salario/">2ª parcela do 13º</a>.
+    <a href="/blog/segunda-parcela-do-13-salario/">2ª parcela do 13º</a>.
   </p>
 
   <h2>Casos que mudam as guias</h2>
   <ul>
     <li><strong>Anexo IV do Simples</strong> (como construção, limpeza e vigilância): o INSS da empresa, de 20% mais RAT, sai do DAS e vai para o DARF da DCTFWeb.</li>
-    <li><strong>Pró-labore</strong>: os 11% do sócio vão para o DARF da DCTFWeb. Veja o guia de <a href="/guias/pro-labore/">pró-labore</a>.</li>
+    <li><strong>Pró-labore</strong>: os 11% do sócio vão para o DARF da DCTFWeb. Veja o guia de <a href="/blog/pro-labore/">pró-labore</a>.</li>
     <li><strong>MEI com funcionário</strong>: paga 3% sobre o salário do empregado, além do FGTS de 8% no FGTS Digital.</li>
-    <li><strong>Demissão</strong>: o FGTS da rescisão e a multa de 40% saem numa guia própria no FGTS Digital. Veja <a href="/guias/quanto-custa-demitir-um-funcionario/">quanto custa demitir</a>.</li>
+    <li><strong>Demissão</strong>: o FGTS da rescisão e a multa de 40% saem numa guia própria no FGTS Digital. Veja <a href="/blog/quanto-custa-demitir-um-funcionario/">quanto custa demitir</a>.</li>
   </ul>
 
   <h2>Como não perder nenhum vencimento</h2>

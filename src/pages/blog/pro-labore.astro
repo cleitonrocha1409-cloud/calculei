@@ -1,6 +1,7 @@
 ---
 import Guia from "../../layouts/Guia.astro";
-import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("pro-labore");
 const perguntas = [
@@ -18,17 +19,7 @@ const perguntas = [
   </p>
 
   <h2>Pró-labore ou distribuição de lucros?</h2>
-  <div class="tabela">
-    <table>
-      <thead><tr><th></th><th>Pró-labore</th><th>Distribuição de lucros</th></tr></thead>
-      <tbody>
-        <tr><td>O que é</td><td>Pagamento pelo trabalho do sócio</td><td>Parte do lucro apurado</td></tr>
-        <tr><td>INSS</td><td>11% do sócio (até o teto)</td><td>Não tem</td></tr>
-        <tr><td>Imposto de renda</td><td>Tabela mensal, como um salário</td><td>Isento até R$ 50 mil por mês da mesma empresa; acima disso, retenção de 10% desde 2026</td></tr>
-        <tr><td>Precisa de</td><td>Recibo mensal</td><td>Lucro apurado na contabilidade</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <Figura tipo="prolabore" legenda="Pró-labore ou lucros? * Isenção da mesma empresa; acima de R$ 50 mil por mês, 10% de imposto retido desde 2026 (Lei 15.270/2025)." />
   <p>A combinação mais comum é um pró-labore fixo para o trabalho do sócio e o restante retirado como lucro, quando a contabilidade mostra que houve lucro.</p>
 
   <h2>Como calcular o pró-labore</h2>
@@ -62,12 +53,12 @@ const perguntas = [
     <li><strong>DCTFWeb</strong>: o INSS de 11% (e os 20% da empresa, quando houver) e o imposto retido vão para o DARF, com vencimento no dia 20 do mês seguinte.</li>
     <li><strong>Transferência</strong>: pague da conta da empresa para a conta do sócio, com o valor líquido, para deixar rastro.</li>
   </ul>
-  <p>Os vencimentos de todas as guias estão no guia <a href="/guias/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>.</p>
+  <p>Os vencimentos de todas as guias estão no guia <a href="/blog/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>.</p>
 
   <h2>Quanto o sócio deve tirar?</h2>
   <p>
     Não existe um valor certo. Leve em conta o que a empresa aguenta pagar todo mês, a contribuição ao INSS que o sócio quer para a aposentadoria e, para empresas de serviço no Simples, o Fator R: com a
     folha de pelo menos 28% da receita, a atividade pode cair no anexo III, com imposto menor. Veja também
-    <a href="/guias/quanto-custa-um-funcionario-no-simples-nacional/">quanto custa um funcionário no Simples</a> para comparar com a folha da equipe.
+    <a href="/blog/quanto-custa-um-funcionario-no-simples-nacional/">quanto custa um funcionário no Simples</a> para comparar com a folha da equipe.
   </p>
 </Guia>

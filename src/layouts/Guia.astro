@@ -1,8 +1,9 @@
 ---
-// Layout dos guias para empresas: artigo que ensina e leva à ferramenta grátis e ao Cálculo em Dia Empresas.
+// Layout dos artigos do blog para empresas: artigo que ensina e leva à ferramenta grátis e ao Cálculo em Dia Empresas.
 import Base from "./Base.astro";
-import ChamadaFerramenta from "../components/guias/ChamadaFerramenta.astro";
-import QuadroEmpresas from "../components/guias/QuadroEmpresas.astro";
+import ChamadaFerramenta from "../components/blog/ChamadaFerramenta.astro";
+import QuadroEmpresas from "../components/blog/QuadroEmpresas.astro";
+import Capa from "../components/blog/Capa.astro";
 import { SITE } from "../config";
 import { guiaPorSlug } from "../data/guias";
 
@@ -14,14 +15,14 @@ interface Props {
 const { slug, perguntas = [] } = Astro.props;
 const g = guiaPorSlug(slug);
 const relacionados = g.relacionados.map(guiaPorSlug);
-const url = `${SITE.dominio}/guias/${g.slug}/`;
+const url = `${SITE.dominio}/blog/${g.slug}/`;
 const dataBR = (iso: string) => iso.split("-").reverse().join("/");
 const atualizado = g.atualizado ?? g.publicado;
 
 const jsonld: object[] = [
   {
     "@context": "https://schema.org",
-    "@type": "Article",
+    "@type": "BlogPosting",
     headline: g.titulo,
     description: g.descricao,
     datePublished: g.publicado,
@@ -36,7 +37,7 @@ const jsonld: object[] = [
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Início", item: SITE.dominio + "/" },
-      { "@type": "ListItem", position: 2, name: "Guias para empresas", item: `${SITE.dominio}/guias/` },
+      { "@type": "ListItem", position: 2, name: "Blog para empresas", item: `${SITE.dominio}/blog/` },
       { "@type": "ListItem", position: 3, name: g.curto },
     ],
   },
@@ -51,9 +52,10 @@ if (perguntas.length)
 
 <Base titulo={g.titulo} descricao={g.descricao} jsonld={jsonld}>
   <article class="envelope texto-longo guia">
-    <p class="guia__trilha"><a href="/">Início</a> / <a href="/guias/">Guias para empresas</a></p>
+    <p class="guia__trilha"><a href="/">Início</a> / <a href="/blog/">Blog para empresas</a> / <span class="guia__cat">{g.categoria}</span></p>
     <h1>{g.titulo}</h1>
-    <p class="guia__meta">Equipe {SITE.nome} · atualizado em {dataBR(atualizado)} · regras de 2026</p>
+    <p class="guia__meta">Por Equipe {SITE.nome} · {dataBR(g.publicado)}{g.atualizado && ` · atualizado em ${dataBR(g.atualizado)}`} · {g.leitura} min de leitura</p>
+    <Capa tema={g.capa} alt={`Ilustração: ${g.curto}`} class="guia__capa" destaque />
     <ChamadaFerramenta ferramenta={g.ferramenta} onde="topo" />
     <slot />
     {
@@ -74,7 +76,16 @@ if (perguntas.length)
     <nav class="guia__mais" aria-label="Leia também">
       <h2>Leia também</h2>
       <ul>
-        {relacionados.map((r) => <li><a href={`/guias/${r.slug}/`}>{r.titulo}</a></li>)}
+        {
+          relacionados.map((r) => (
+            <li>
+              <a href={`/blog/${r.slug}/`}>
+                <Capa tema={r.capa} alt={`Ilustração: ${r.curto}`} class="guia__mini" />
+                <span>{r.titulo}</span>
+              </a>
+            </li>
+          ))
+        }
       </ul>
     </nav>
     <p class="guia__aviso">Este guia é informativo e segue as regras vigentes em {dataBR(atualizado)}. Convenções coletivas podem trazer regras próprias. Em caso de dúvida, confirme com o seu contador.</p>
@@ -102,6 +113,18 @@ if (perguntas.length)
   .guia h1 {
     font: 700 clamp(1.7rem, 4.5vw, 2.4rem) / 1.15 var(--titulo);
     margin: 0;
+  }
+  .guia__cat {
+    color: var(--carteira);
+    font-weight: 700;
+  }
+  .guia :global(.guia__capa) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    margin-top: 1.2rem;
+    border-radius: 16px;
   }
   .guia__meta {
     margin: 0.6rem 0 0;
@@ -168,10 +191,29 @@ if (perguntas.length)
     margin: 0.5rem 0 0;
   }
   .guia__mais ul {
-    padding-left: 1.1rem;
+    display: grid;
+    gap: 0.8rem;
+    padding: 0;
+    list-style: none;
   }
-  .guia__mais li {
-    margin: 0.35rem 0;
+  .guia__mais a {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 0.8rem;
+    align-items: center;
+    color: var(--carteira-escuro);
+    font: 700 1rem/1.3 var(--titulo);
+    text-decoration: none;
+  }
+  .guia__mais a:hover span {
+    text-decoration: underline;
+  }
+  .guia :global(.guia__mini) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    border-radius: 10px;
   }
   .guia__aviso {
     margin-top: 1.5rem;
