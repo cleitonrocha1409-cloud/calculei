@@ -26,6 +26,9 @@ const jsonld: object[] = [
     headline: g.titulo,
     description: g.descricao,
     datePublished: g.publicado,
+    image: [`${SITE.dominio}/blog/capas/${g.slug}.png`],
+    keywords: g.tags.join(", "),
+    articleSection: g.categoria,
     dateModified: atualizado,
     inLanguage: "pt-BR",
     mainEntityOfPage: url,
@@ -50,7 +53,14 @@ if (perguntas.length)
   });
 ---
 
-<Base titulo={g.titulo} descricao={g.descricao} jsonld={jsonld}>
+<Base
+  titulo={g.seoTitulo}
+  descricao={g.descricao}
+  jsonld={jsonld}
+  artigo={{ publicado: g.publicado, atualizado: g.atualizado, secao: g.categoria, tags: g.tags }}
+  imagem={`/blog/capas/${g.slug}.png`}
+  imagemAlt={g.titulo}
+>
   <article class="envelope texto-longo guia">
     <p class="guia__trilha"><a href="/">Início</a> / <a href="/blog/">Blog Cálculo em Dia</a> / <span class="guia__cat">{g.categoria}</span></p>
     <h1>{g.titulo}</h1>
