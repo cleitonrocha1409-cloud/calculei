@@ -5,7 +5,7 @@ import QuadroEmpresas from "../../components/blog/QuadroEmpresas.astro";
 import { GUIAS, guiaPorSlug } from "../../data/guias";
 import { SITE } from "../../config";
 
-const titulo = "Blog para empresas: folha, férias, 13º, escala e guias do mês";
+const titulo = "Blog Cálculo em Dia: folha, férias, 13º, escala e guias do mês";
 const descricao = "Respostas práticas para quem tem funcionários: holerite, 13º, férias, escala 5x2, hora extra, pró-labore, custo de funcionário e guias da folha, com as regras de 2026 e ferramentas grátis.";
 
 // Ordem da vitrine: o assunto do momento primeiro.
@@ -29,7 +29,7 @@ const jsonld = [
   {
     "@context": "https://schema.org",
     "@type": "Blog",
-    name: `Blog para empresas | ${SITE.nome}`,
+    name: `Blog ${SITE.nome}`,
     description: descricao,
     url: `${SITE.dominio}/blog/`,
     blogPost: lista.map((g) => ({ "@type": "BlogPosting", headline: g.titulo, url: `${SITE.dominio}/blog/${g.slug}/`, datePublished: g.publicado })),
@@ -40,8 +40,8 @@ const jsonld = [
 <Base titulo={titulo} descricao={descricao} jsonld={jsonld}>
   <div class="envelope blog">
     <header class="blog__topo">
-      <p class="blog__trilha"><a href="/">Início</a> / Blog para empresas</p>
-      <h1>Blog para empresas</h1>
+      <p class="blog__trilha"><a href="/">Início</a> / Blog Cálculo em Dia</p>
+      <h1>Blog Cálculo em Dia</h1>
       <p class="blog__apoio">Respostas práticas para quem tem funcionários, com as regras de 2026, exemplos em reais e uma ferramenta grátis no fim de cada texto.</p>
     </header>
 

@@ -37,7 +37,7 @@ const jsonld: object[] = [
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Início", item: SITE.dominio + "/" },
-      { "@type": "ListItem", position: 2, name: "Blog para empresas", item: `${SITE.dominio}/blog/` },
+      { "@type": "ListItem", position: 2, name: "Blog Cálculo em Dia", item: `${SITE.dominio}/blog/` },
       { "@type": "ListItem", position: 3, name: g.curto },
     ],
   },
@@ -52,7 +52,7 @@ if (perguntas.length)
 
 <Base titulo={g.titulo} descricao={g.descricao} jsonld={jsonld}>
   <article class="envelope texto-longo guia">
-    <p class="guia__trilha"><a href="/">Início</a> / <a href="/blog/">Blog para empresas</a> / <span class="guia__cat">{g.categoria}</span></p>
+    <p class="guia__trilha"><a href="/">Início</a> / <a href="/blog/">Blog Cálculo em Dia</a> / <span class="guia__cat">{g.categoria}</span></p>
     <h1>{g.titulo}</h1>
     <p class="guia__meta">Por Equipe {SITE.nome} · {dataBR(g.publicado)}{g.atualizado && ` · atualizado em ${dataBR(g.atualizado)}`} · {g.leitura} min de leitura</p>
     <Capa tema={g.capa} alt={`Ilustração: ${g.curto}`} class="guia__capa" destaque />

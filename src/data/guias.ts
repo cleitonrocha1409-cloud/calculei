@@ -1,4 +1,4 @@
-// Blog para empresas: artigos para quem emprega, sempre levando a uma ferramenta do site
+// Blog Cálculo em Dia: artigos para quem emprega, sempre levando a uma ferramenta do site
 // e ao Cálculo em Dia Empresas (lista de espera enquanto o sistema não abre).
 import type { NomeIcone } from "../components/Icone.astro";
 
