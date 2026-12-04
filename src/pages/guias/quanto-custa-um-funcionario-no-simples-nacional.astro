@@ -1,0 +1,73 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("quanto-custa-um-funcionario-no-simples-nacional");
+const perguntas = [
+  { p: "Empresa do Simples paga INSS patronal?", r: "Nos anexos I, II, III e V, não: a contribuição da empresa já está dentro do DAS. No anexo IV (por exemplo, construção, limpeza e vigilância), a empresa paga os 20% sobre a folha à parte, pela DCTFWeb." },
+  { p: "Quanto custa um funcionário de salário mínimo em 2026?", r: "No Simples (anexos I a III), cerca de R$ 2.091 por mês: R$ 1.621 de salário mais uns 29% de FGTS e provisões de férias e 13º, sem contar vale-transporte e benefícios." },
+  { p: "Um funcionário custa o dobro do salário?", r: "Não no Simples. Para empresas do lucro presumido ou real, o custo pode passar de 60% acima do salário, por causa do INSS patronal, RAT e terceiros. No Simples (anexos I a III, V), fica perto de 30%." },
+];
+---
+
+<Guia slug="quanto-custa-um-funcionario-no-simples-nacional" perguntas={perguntas}>
+  <p class="lead">
+    O salário é só uma parte do que um funcionário custa. Para a pequena empresa do Simples Nacional, o custo real fica em torno de 30% acima do salário, antes de vale-transporte e benefícios. Veja de onde
+    vem cada parte e faça a conta da sua equipe.
+  </p>
+
+  <h2>O que entra no custo</h2>
+  <ul>
+    <li><strong>Salário</strong> do mês.</li>
+    <li><strong>FGTS</strong>: 8% do salário, todo mês.</li>
+    <li><strong>Férias + 1/3</strong>: a cada ano o funcionário recebe um salário a mais por um terço. Por mês, a reserva é de 11,11% do salário.</li>
+    <li><strong>13º salário</strong>: um salário por ano, ou 8,33% por mês.</li>
+    <li><strong>FGTS sobre férias e 13º</strong>: mais 8% sobre essas reservas.</li>
+    <li><strong>INSS da empresa</strong>: no Simples, já incluído no DAS (anexos I, II, III e V). No anexo IV, 20% sobre a folha mais o RAT.</li>
+    <li><strong>Vale-transporte</strong>: o que passar de 6% do salário fica com a empresa.</li>
+    <li><strong>Benefícios</strong>: vale-refeição, plano de saúde e o que a convenção coletiva exigir.</li>
+  </ul>
+
+  <h2>Exemplo: salário de R$ 2.000 no Simples (anexo I a III)</h2>
+  <div class="exemplo">
+    <div class="tabela">
+      <table>
+        <thead><tr><th>Item</th><th class="n">Por mês</th></tr></thead>
+        <tbody>
+          <tr><td>Salário</td><td class="n">R$ 2.000,00</td></tr>
+          <tr><td>FGTS (8%)</td><td class="n">R$ 160,00</td></tr>
+          <tr><td>Reserva de férias + 1/3 (2.000 × 1,333 ÷ 12)</td><td class="n">R$ 222,22</td></tr>
+          <tr><td>Reserva de 13º (2.000 ÷ 12)</td><td class="n">R$ 166,67</td></tr>
+          <tr><td>FGTS sobre as reservas (8%)</td><td class="n">R$ 31,11</td></tr>
+          <tr class="total"><td>Custo sem benefícios</td><td class="n">R$ 2.580,00</td></tr>
+          <tr><td>Vale-transporte (passagens de R$ 220, menos 6% do funcionário)</td><td class="n">R$ 100,00</td></tr>
+          <tr class="total"><td>Custo com vale-transporte</td><td class="n">R$ 2.680,00</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>O funcionário custa 29% acima do salário, ou 34% com o vale-transporte. Por ano, são cerca de R$ 32.160.</p>
+  </div>
+
+  <h2>E fora do Simples?</h2>
+  <p>
+    No lucro presumido ou real, entram também o INSS patronal de 20%, o RAT de 1% a 3% (ajustado pelo FAP) e as contribuições a terceiros (Sistema S, salário-educação, Incra), de cerca de 5,8%. Esses
+    encargos incidem sobre o salário, as férias e o 13º, e o custo total costuma passar de 60% acima do salário.
+  </p>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe a equipe e os encargos da sua empresa: a calculadora mostra o custo da hora, da hora extra e de contratar." />
+
+  <h2>O fim da 6x1 encarece a hora</h2>
+  <p>
+    O salário não muda, mas as horas diminuem. Quem trabalhava 44 horas passa a trabalhar até 42 em 16/12/2026 (com acordo ou convenção coletiva; sem acordo, 40) e até 40 em 16/12/2027. A hora de trabalho
+    fica cerca de 4,8% mais cara com 42 horas e 10% mais cara com 40. Se a empresa precisar cobrir as horas que faltam, vai pagar hora extra ou contratar. A calculadora acima compara as duas opções, e o guia de
+    <a href="/guias/escala-5x2-para-comercio/">escala 5x2 no comércio</a> mostra como reorganizar a equipe.
+  </p>
+
+  <h2>Como usar esse número</h2>
+  <ul>
+    <li><strong>Para contratar</strong>: antes de abrir a vaga, confira se o faturamento comporta o custo total, não só o salário.</li>
+    <li><strong>Para formar preço</strong>: divida o custo mensal pelas horas trabalhadas para saber quanto custa cada hora da equipe.</li>
+    <li><strong>Para guardar dinheiro</strong>: separe todo mês a reserva de férias e 13º. Assim dezembro não pesa no caixa.</li>
+    <li><strong>Para demitir</strong>: a saída tem custos próprios. Veja <a href="/guias/quanto-custa-demitir-um-funcionario/">quanto custa demitir um funcionário</a>.</li>
+  </ul>
+</Guia>

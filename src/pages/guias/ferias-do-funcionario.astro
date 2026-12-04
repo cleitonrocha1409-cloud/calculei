@@ -1,0 +1,79 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("ferias-do-funcionario");
+const perguntas = [
+  { p: "O que acontece se a empresa não der as férias no prazo?", r: "Se as férias não começarem dentro dos 12 meses seguintes ao período aquisitivo, a empresa paga em dobro os dias que passaram do prazo (CLT, art. 137)." },
+  { p: "Posso dividir as férias em três períodos?", r: "Sim, se o funcionário concordar: um período precisa ter pelo menos 14 dias e os outros dois, pelo menos 5 dias cada (CLT, art. 134, § 1º)." },
+  { p: "O funcionário pode vender 10 dias de férias?", r: "Sim. O abono pecuniário é um direito do funcionário, de até 1/3 das férias, pedido até 15 dias antes do fim do período aquisitivo. O valor do abono não tem INSS nem imposto de renda." },
+  { p: "Faltas diminuem as férias?", r: "Faltas sem justificativa no período aquisitivo reduzem os dias: até 5 faltas, 30 dias; de 6 a 14, 24 dias; de 15 a 23, 18 dias; de 24 a 32, 12 dias; acima de 32, o funcionário perde as férias daquele período (CLT, art. 130)." },
+];
+---
+
+<Guia slug="ferias-do-funcionario" perguntas={perguntas}>
+  <p class="lead">
+    Férias têm prazo para começar, prazo para pagar e um cálculo próprio de impostos. Errar em qualquer um deles pode custar o pagamento em dobro. Este guia mostra o que a empresa precisa fazer, do aviso ao
+    recibo.
+  </p>
+
+  <h2>Quando o funcionário tem direito</h2>
+  <p>
+    A cada <strong>12 meses de trabalho</strong> (período aquisitivo), o funcionário ganha 30 dias de férias. A empresa escolhe quando ele vai tirar, dentro dos <strong>12 meses seguintes</strong> (período
+    concessivo). Passou disso, os dias fora do prazo são pagos em dobro.
+  </p>
+
+  <h2>Os prazos da empresa</h2>
+  <ul>
+    <li><strong>Aviso de férias</strong>: por escrito, com pelo menos 30 dias de antecedência (CLT, art. 135).</li>
+    <li><strong>Pagamento</strong>: até 2 dias antes do início das férias (CLT, art. 145), com recibo assinado.</li>
+    <li><strong>Início</strong>: não pode começar nos 2 dias antes de um feriado ou do descanso semanal (CLT, art. 134, § 3º).</li>
+  </ul>
+
+  <h2>Como calcular o valor</h2>
+  <ol>
+    <li><strong>Salário das férias</strong>: salário ÷ 30 × dias de férias. Se houver parte variável, some a média dos últimos 12 meses.</li>
+    <li><strong>1/3 constitucional</strong>: um terço do valor das férias.</li>
+    <li><strong>Abono</strong>, se o funcionário vendeu dias: salário ÷ 30 × dias vendidos, mais 1/3. Não tem INSS nem imposto.</li>
+    <li><strong>INSS</strong>: tabela progressiva de 2026 sobre férias + 1/3, separado do salário do mês.</li>
+    <li><strong>Imposto de renda</strong>: sobre férias + 1/3 menos o INSS e os dependentes. Em 2026, até R$ 5.000 o imposto fica zerado.</li>
+  </ol>
+
+  <div class="exemplo">
+    <p><strong>Exemplo:</strong> salário de R$ 3.000,00.</p>
+    <div class="tabela">
+      <table>
+        <thead><tr><th></th><th class="n">30 dias</th><th class="n">20 dias + 10 vendidos</th></tr></thead>
+        <tbody>
+          <tr><td>Férias</td><td class="n">R$ 3.000,00</td><td class="n">R$ 2.000,00</td></tr>
+          <tr><td>1/3 das férias</td><td class="n">R$ 1.000,00</td><td class="n">R$ 666,67</td></tr>
+          <tr><td>Abono + 1/3</td><td class="n">—</td><td class="n">R$ 1.333,33</td></tr>
+          <tr><td>INSS</td><td class="n">− R$ 368,60</td><td class="n">− R$ 215,69</td></tr>
+          <tr><td>Imposto de renda</td><td class="n">R$ 0,00</td><td class="n">R$ 0,00</td></tr>
+          <tr class="total"><td>Líquido a pagar</td><td class="n">R$ 3.631,40</td><td class="n">R$ 3.784,31</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>O FGTS de 8% também incide sobre férias e 1/3 (mas não sobre o abono) e vai para o FGTS Digital do mês.</p>
+  </div>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe o salário, os dias e se houve venda: o recibo sai com 1/3, abono, INSS e IRRF, pronto para assinar." />
+
+  <h2>Dividir as férias</h2>
+  <p>
+    Com a concordância do funcionário, as férias podem ser divididas em até três períodos: um de pelo menos 14 dias e os outros de pelo menos 5. Cada período tem seu próprio pagamento, 2 dias antes de
+    começar.
+  </p>
+
+  <h2>Férias e 13º juntos</h2>
+  <p>
+    O funcionário pode pedir, em janeiro, que a 1ª parcela do 13º seja paga junto com as férias. Nesse caso, ela entra no mesmo pagamento, sem descontos. Veja o guia da
+    <a href="/guias/segunda-parcela-do-13-salario/">2ª parcela do 13º</a>.
+  </p>
+
+  <h2>Organize as férias da equipe</h2>
+  <p>
+    O erro mais caro é deixar o período concessivo vencer. Anote, para cada funcionário, a data em que ele completa o período aquisitivo e a data limite para começar as férias. Se preferir calcular antes de
+    fazer o recibo, use a <a href="/trabalhista/calculo-de-ferias/">calculadora de férias</a>.
+  </p>
+</Guia>

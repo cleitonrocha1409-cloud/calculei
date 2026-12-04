@@ -1,0 +1,82 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("segunda-parcela-do-13-salario");
+const perguntas = [
+  { p: "Qual o prazo da 2ª parcela do 13º em 2026?", r: "Até 20 de dezembro (Lei 4.749/1965, art. 1º). Em 2026, 20/12 cai num domingo, então o mais seguro é pagar até sexta-feira, 18/12." },
+  { p: "A 2ª parcela é metade do 13º?", r: "Não exatamente. A 2ª parcela é o 13º inteiro menos a 1ª parcela já paga e menos o INSS e o imposto de renda, que são descontados todos de uma vez agora. Por isso ela costuma ser menor que a primeira." },
+  { p: "Funcionário que entrou no meio do ano recebe 13º?", r: "Sim, proporcional: 1/12 do salário por mês em que trabalhou 15 dias ou mais." },
+  { p: "O que acontece se a empresa atrasar o 13º?", r: "A fiscalização do trabalho pode multar a empresa por funcionário prejudicado, e a convenção coletiva costuma prever multa a favor do empregado." },
+];
+---
+
+<Guia slug="segunda-parcela-do-13-salario" perguntas={perguntas}>
+  <p class="lead">
+    A segunda parcela do 13º é a mais trabalhosa: é nela que entram as médias, o desconto do adiantamento, o INSS e o imposto de renda. Veja como calcular, até quando pagar e quais guias recolher.
+  </p>
+
+  <h2>Prazo: até 20 de dezembro</h2>
+  <p>
+    A 1ª parcela, de metade do 13º sem descontos, vence em 30 de novembro (ou junto com as férias, se o funcionário pediu). A <strong>2ª parcela vence em 20 de dezembro</strong>. Em 2026 o dia 20 é
+    domingo: pague até sexta, 18/12, para não correr risco.
+  </p>
+
+  <h2>Como calcular, passo a passo</h2>
+  <h3>1. Conte os avos</h3>
+  <p>
+    Cada mês do ano em que o funcionário trabalhou <strong>15 dias ou mais</strong> vale 1/12. Quem está o ano todo tem 12/12. Quem entrou em 10 de abril, por exemplo, tem 9/12 (abril a dezembro).
+  </p>
+
+  <h3>2. Ache o valor do 13º</h3>
+  <p>
+    Multiplique o salário de dezembro pelos avos e divida por 12. Se o funcionário recebe parte variável (horas extras, comissões, adicional noturno), some a média do ano ao salário antes de multiplicar.
+  </p>
+
+  <h3>3. Calcule o INSS sobre o 13º inteiro</h3>
+  <p>O INSS do 13º é calculado sobre o valor total, separado do salário de dezembro, com a tabela progressiva de 2026, e descontado todo na 2ª parcela.</p>
+
+  <h3>4. Calcule o imposto de renda</h3>
+  <p>
+    O 13º tem tributação exclusiva: o imposto é calculado separado do salário, sobre o 13º menos o INSS e os dependentes, sem o desconto simplificado. A redução de 2026 também vale: até R$ 5.000 de 13º, o
+    imposto fica zerado.
+  </p>
+
+  <h3>5. Tire a 1ª parcela e os descontos</h3>
+  <p>2ª parcela = 13º total − 1ª parcela já paga − INSS − imposto de renda.</p>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Escolha a 2ª parcela, informe o salário e a 1ª parcela paga: o recibo sai com avos, INSS e IRRF, em duas vias." />
+
+  <div class="exemplo">
+    <p><strong>Exemplo 1:</strong> salário de R$ 2.500,00, ano inteiro, 1ª parcela de R$ 1.250,00 paga em novembro.</p>
+    <div class="tabela">
+      <table>
+        <tbody>
+          <tr><td>13º total (12/12)</td><td class="n">R$ 2.500,00</td></tr>
+          <tr><td>1ª parcela já paga</td><td class="n">− R$ 1.250,00</td></tr>
+          <tr><td>INSS sobre R$ 2.500,00</td><td class="n">− R$ 200,69</td></tr>
+          <tr><td>Imposto de renda</td><td class="n">R$ 0,00</td></tr>
+          <tr class="total"><td>2ª parcela líquida</td><td class="n">R$ 1.049,31</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Exemplo 2:</strong> salário de R$ 6.000,00. O INSS é R$ 641,51 e o imposto, já com a redução de 2026, R$ 385,10. A 2ª parcela fica em R$ 1.973,39.</p>
+  </div>
+
+  <h2>Guias do 13º</h2>
+  <ul>
+    <li><strong>INSS do 13º</strong>: declarado na DCTFWeb da competência anual (a "13ª folha"), com DARF até <strong>20 de dezembro</strong>, antecipado se não for dia útil.</li>
+    <li><strong>FGTS do 13º</strong>: 8% de cada parcela, no FGTS Digital do mês em que ela foi paga, até o dia 20 do mês seguinte. A 1ª parcela paga em novembro vence em 20/12; a 2ª, paga em dezembro, em 20/01.</li>
+    <li><strong>Imposto retido no 13º</strong>: segue o mês do pagamento e vai para o DARF da DCTFWeb com vencimento no dia 20 do mês seguinte. Confirme com o seu contador como ele declara.</li>
+    <li><strong>Simples Nacional</strong>: a parte da empresa no INSS já está no DAS para quase todos os anexos. O INSS descontado do funcionário vai para o DARF da DCTFWeb do mesmo jeito.</li>
+  </ul>
+  <p>O calendário completo está no guia <a href="/guias/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>.</p>
+
+  <h2>Casos especiais</h2>
+  <ul>
+    <li><strong>Funcionário afastado pelo INSS</strong>: a empresa paga os meses trabalhados e os primeiros 15 dias do afastamento. O resto é pago pelo INSS como abono anual.</li>
+    <li><strong>Licença-maternidade</strong>: o 13º é pago integralmente pela empresa, que compensa a parte da licença nas contribuições.</li>
+    <li><strong>Faltas sem justificativa</strong>: podem tirar o avo do mês em que o funcionário ficou com menos de 15 dias trabalhados.</li>
+    <li><strong>Demissão antes de dezembro</strong>: o 13º proporcional entra na rescisão. Veja <a href="/guias/quanto-custa-demitir-um-funcionario/">quanto custa demitir</a>.</li>
+  </ul>
+</Guia>

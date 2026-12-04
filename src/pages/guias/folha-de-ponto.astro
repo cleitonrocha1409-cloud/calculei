@@ -1,0 +1,64 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("folha-de-ponto");
+const perguntas = [
+  { p: "Empresa com menos de 20 funcionários precisa de folha de ponto?", r: "Não é obrigada por lei (CLT, art. 74, § 2º). Mas sem registro de horário a empresa fica sem prova se um funcionário cobrar horas extras na Justiça. Por isso vale manter um controle simples, como a folha de ponto manual." },
+  { p: "Folha de ponto em papel ainda vale?", r: "Sim. A CLT aceita registro manual, mecânico ou eletrônico. O importante é que o próprio funcionário anote os horários reais e assine no fim do mês." },
+  { p: "Precisa anotar o horário de almoço?", r: "O intervalo pode vir pré-anotado na folha (CLT, art. 74, § 2º). Se o funcionário não tirar o intervalo inteiro, anote o horário real, porque o tempo não usufruído é pago com adicional de 50%." },
+  { p: "Horário britânico, sempre igual todo dia, vale?", r: "Não. Folha com horários idênticos todos os dias não é aceita como prova pela Justiça do Trabalho (TST, Súmula 338). Os horários devem ser os reais, com as pequenas variações do dia a dia." },
+];
+---
+
+<Guia slug="folha-de-ponto" perguntas={perguntas}>
+  <p class="lead">
+    A folha de ponto registra a hora em que o funcionário chega, sai para o almoço, volta e vai embora. Ela é obrigatória a partir de certo tamanho de empresa, mas protege qualquer empregador em uma
+    reclamação de hora extra. Veja quando é obrigatória e como fazer.
+  </p>
+
+  <h2>Quando é obrigatória</h2>
+  <p>
+    Desde a Lei 13.874/2019, o controle de ponto é obrigatório para estabelecimentos com <strong>mais de 20 funcionários</strong> (CLT, art. 74, § 2º). A conta é por estabelecimento: uma empresa com duas lojas
+    de 12 funcionários não é obrigada em nenhuma delas.
+  </p>
+  <p>
+    Mesmo abaixo desse número, o registro é a principal defesa da empresa. Em uma ação de horas extras, sem controle de horário, fica a palavra do funcionário contra a da empresa.
+  </p>
+
+  <h2>Formas de registro aceitas</h2>
+  <ul>
+    <li><strong>Manual</strong>: a folha de papel, preenchida e assinada pelo funcionário. É a mais simples para equipes pequenas.</li>
+    <li><strong>Mecânica</strong>: o relógio de cartão.</li>
+    <li><strong>Eletrônica</strong>: relógio ou aplicativo que siga a Portaria 671/2021 do Ministério do Trabalho.</li>
+    <li><strong>Ponto por exceção</strong>: só se anotam horas extras, faltas e atrasos. Precisa estar previsto em acordo individual ou coletivo.</li>
+  </ul>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Gere a folha de ponto do mês com o nome do funcionário, a escala, as folgas e os feriados já marcados." />
+
+  <h2>O que a folha precisa ter</h2>
+  <ul>
+    <li>Nome da empresa, CNPJ, nome do funcionário, cargo e mês.</li>
+    <li>Horário contratual e escala de trabalho.</li>
+    <li>Uma linha por dia, com entrada, saída e retorno do intervalo e saída final.</li>
+    <li>Folgas, domingos e feriados marcados.</li>
+    <li>Total de horas extras e faltas do mês.</li>
+    <li>Assinatura do funcionário e da empresa.</li>
+  </ul>
+
+  <h2>Regras de jornada para conferir no ponto</h2>
+  <ul>
+    <li><strong>Jornada diária</strong>: até 8 horas, mais no máximo 2 horas extras por dia.</li>
+    <li><strong>Jornada semanal</strong>: até 42 horas a partir de 16/12/2026 e até 40 a partir de 16/12/2027.</li>
+    <li><strong>Intervalo</strong>: pelo menos 1 hora para quem trabalha mais de 6 horas por dia (pode cair para 30 minutos por convenção coletiva) e 15 minutos entre 4 e 6 horas.</li>
+    <li><strong>Entre jornadas</strong>: 11 horas de descanso entre a saída de um dia e a entrada do outro.</li>
+    <li><strong>Tolerância</strong>: variações de até 5 minutos na entrada ou na saída, somando até 10 minutos por dia, não contam como hora extra nem como atraso (CLT, art. 58, § 1º).</li>
+  </ul>
+
+  <h2>Do ponto para o holerite</h2>
+  <p>
+    No fim do mês, some as horas extras e as faltas da folha de ponto e leve para o holerite. As horas extras recebem adicional de pelo menos 50% e reflexo no descanso semanal. Veja a conta no guia de
+    <a href="/guias/hora-extra-do-funcionario/">hora extra do funcionário</a> e monte o recibo com o <a href="/trabalhista/gerador-de-holerite/">gerador de holerite</a>. Se ainda está ajustando os dias de
+    trabalho com o fim da 6x1, comece pelo guia de <a href="/guias/escala-5x2-para-comercio/">escala 5x2 no comércio</a>.
+  </p>
+</Guia>

@@ -1,0 +1,72 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("quanto-custa-demitir-um-funcionario");
+const perguntas = [
+  { p: "Qual o prazo para pagar a rescisão?", r: "Até 10 dias corridos depois do fim do contrato, com aviso trabalhado ou indenizado (CLT, art. 477, § 6º). Atrasar gera multa de um salário a favor do funcionário." },
+  { p: "Quantos dias de aviso prévio?", r: "30 dias, mais 3 dias por ano completo de trabalho, até o máximo de 90 dias (Lei 12.506/2011). Quem tem 2 anos de casa tem 36 dias de aviso." },
+  { p: "É mais barato dar aviso trabalhado ou indenizado?", r: "No trabalhado, o funcionário continua trabalhando e recebendo salário, com redução de 2 horas por dia ou 7 dias de folga no fim. No indenizado, a empresa paga sem o trabalho. O custo em dinheiro é parecido; a diferença é ter ou não o funcionário trabalhando nesse período." },
+  { p: "E se for um acordo entre empresa e funcionário?", r: "Na demissão por acordo (CLT, art. 484-A), a multa do FGTS cai para 20% e o aviso indenizado é pago pela metade. O funcionário saca 80% do FGTS e não recebe seguro-desemprego." },
+];
+---
+
+<Guia slug="quanto-custa-demitir-um-funcionario" perguntas={perguntas}>
+  <p class="lead">
+    Demitir sem justa causa tem um custo que vai além do último salário: aviso prévio, férias, 13º e a multa de 40% do FGTS. Saber o valor antes ajuda a planejar o caixa e a cumprir o prazo de 10 dias.
+  </p>
+
+  <h2>O que a empresa paga</h2>
+  <ul>
+    <li><strong>Saldo de salário</strong>: os dias trabalhados no último mês.</li>
+    <li><strong>Aviso prévio</strong>: 30 dias mais 3 por ano completo, até 90. Se for indenizado, conta como tempo de serviço para férias e 13º.</li>
+    <li><strong>13º proporcional</strong>: 1/12 por mês trabalhado no ano (15 dias ou mais), contando o aviso indenizado.</li>
+    <li><strong>Férias vencidas e proporcionais + 1/3</strong>.</li>
+    <li><strong>FGTS do mês e da rescisão</strong>: 8% sobre o saldo, o aviso indenizado e o 13º.</li>
+    <li><strong>Multa de 40% do FGTS</strong>: sobre tudo o que foi depositado durante o contrato, paga no FGTS Digital.</li>
+  </ul>
+
+  <div class="exemplo">
+    <p><strong>Exemplo:</strong> salário de R$ 2.500, admitido em 01/03/2024, demitido sem justa causa com último dia em 10/07/2026 e aviso indenizado (2 anos completos = 36 dias).</p>
+    <div class="tabela">
+      <table>
+        <tbody>
+          <tr><td>Saldo de salário (10 dias)</td><td class="n">R$ 833,33</td></tr>
+          <tr><td>Aviso prévio indenizado (36 dias)</td><td class="n">R$ 3.000,00</td></tr>
+          <tr><td>13º proporcional (8/12)</td><td class="n">R$ 1.666,67</td></tr>
+          <tr><td>Férias proporcionais (6/12) + 1/3</td><td class="n">R$ 1.666,67</td></tr>
+          <tr class="total"><td>Total pago ao funcionário (bruto)</td><td class="n">R$ 7.166,67</td></tr>
+          <tr><td>FGTS da rescisão (8%)</td><td class="n">R$ 440,00</td></tr>
+          <tr><td>Multa de 40% do FGTS (estimada)</td><td class="n">R$ 2.690,44</td></tr>
+          <tr class="total"><td>Custo total para a empresa</td><td class="n">≈ R$ 10.297</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>O funcionário recebe R$ 6.978,48 líquidos, depois de R$ 188,19 de INSS sobre o saldo e o 13º. A multa usa o saldo estimado do FGTS; o valor exato está no extrato do FGTS Digital.</p>
+  </div>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe salário, datas e tipo de aviso: a calculadora mostra cada verba, o FGTS e a multa, com a memória de cálculo." />
+
+  <h2>Prazos e documentos</h2>
+  <ul>
+    <li><strong>Pagamento</strong>: até 10 dias corridos do fim do contrato. Atraso gera multa de um salário.</li>
+    <li><strong>eSocial</strong>: o desligamento é informado no mesmo prazo e dá baixa na carteira digital.</li>
+    <li><strong>FGTS Digital</strong>: a guia rescisória junta o FGTS do mês e a multa de 40%.</li>
+    <li><strong>Termo de rescisão (TRCT)</strong> assinado e o requerimento do seguro-desemprego, que hoje sai pelo eSocial.</li>
+    <li><strong>Exame demissional</strong>, quando o último exame foi há mais tempo que o previsto no programa de saúde da empresa.</li>
+  </ul>
+
+  <h2>Cuidados antes de demitir</h2>
+  <ul>
+    <li><strong>Estabilidade</strong>: gestante, membro da CIPA, funcionário que voltou de acidente de trabalho há menos de 12 meses e dirigente sindical não podem ser demitidos sem justa causa.</li>
+    <li><strong>Férias vencidas</strong>: se o período concessivo já passou, as férias vencidas entram em dobro.</li>
+    <li><strong>Convenção coletiva</strong>: algumas preveem indenização extra para quem está perto da aposentadoria.</li>
+  </ul>
+
+  <h2>Planeje o custo desde a contratação</h2>
+  <p>
+    Guardar todo mês a reserva de férias, 13º e da multa do FGTS evita que uma demissão aperte o caixa. Veja como montar essa reserva no guia
+    <a href="/guias/quanto-custa-um-funcionario-no-simples-nacional/">quanto custa um funcionário no Simples Nacional</a> e acompanhe as <a href="/guias/ferias-do-funcionario/">férias da equipe</a>
+    para não deixar nenhuma vencer.
+  </p>
+</Guia>

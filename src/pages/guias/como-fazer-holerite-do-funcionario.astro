@@ -1,0 +1,101 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("como-fazer-holerite-do-funcionario");
+const perguntas = [
+  { p: "A empresa é obrigada a dar o holerite ao funcionário?", r: "Sim. O pagamento do salário precisa de recibo assinado pelo empregado (CLT, art. 464), e o holerite é esse recibo. Ele pode ser entregue em papel ou por meio eletrônico, desde que o funcionário tenha acesso." },
+  { p: "Até quando o salário deve ser pago?", r: "Até o 5º dia útil do mês seguinte ao trabalhado (CLT, art. 459). Para essa conta, o sábado conta como dia útil e o domingo e os feriados não." },
+  { p: "O FGTS aparece como desconto no holerite?", r: "Não. O FGTS de 8% é pago pela empresa, à parte, no FGTS Digital. Ele aparece no holerite só como informação, sem diminuir o líquido." },
+  { p: "Quem ganha até R$ 5.000 paga imposto de renda no salário?", r: "Não. Desde janeiro de 2026, a Lei 15.270/2025 zera o imposto retido de quem recebe até R$ 5.000 por mês. Entre R$ 5.000 e R$ 7.350 o desconto é reduzido aos poucos." },
+];
+---
+
+<Guia slug="como-fazer-holerite-do-funcionario" perguntas={perguntas}>
+  <p class="lead">
+    O holerite (ou contracheque) é o recibo do salário: mostra quanto o funcionário ganhou, o que foi descontado e quanto caiu na conta. Fazer certo evita erro de imposto e serve de prova em caso de
+    reclamação trabalhista. Veja o que ele precisa ter e como calcular cada linha com as regras de 2026.
+  </p>
+
+  <h2>O que o holerite precisa ter</h2>
+  <ul>
+    <li><strong>Dados da empresa</strong>: razão social e CNPJ.</li>
+    <li><strong>Dados do funcionário</strong>: nome, cargo, data de admissão e, se tiver, matrícula e CBO.</li>
+    <li><strong>Mês de referência</strong> (competência).</li>
+    <li><strong>Proventos</strong>: salário, horas extras, adicional noturno, comissões e outros ganhos.</li>
+    <li><strong>Descontos</strong>: INSS, imposto de renda, vale-transporte, adiantamento, faltas e outros autorizados.</li>
+    <li><strong>Bases e FGTS</strong>: base do INSS, do FGTS e do imposto de renda, e o FGTS do mês.</li>
+    <li><strong>Líquido a receber</strong> e o espaço para a assinatura do funcionário.</li>
+  </ul>
+
+  <h2>Passo a passo do cálculo</h2>
+  <h3>1. Some os proventos</h3>
+  <p>
+    Comece pelo salário do mês. Se o funcionário entrou ou saiu no meio do mês, pague só os dias trabalhados (salário ÷ 30 × dias). Depois some o que mais ele recebeu: horas extras com o descanso semanal
+    remunerado sobre elas (DSR), adicional noturno, comissões. O total é o salário bruto.
+  </p>
+
+  <h3>2. Desconte o INSS</h3>
+  <p>O INSS é progressivo: cada faixa do salário tem a sua alíquota, e o desconto para no teto. A tabela de 2026:</p>
+  <div class="tabela">
+    <table>
+      <thead><tr><th>Parte do salário</th><th class="n">Alíquota</th></tr></thead>
+      <tbody>
+        <tr><td>Até R$ 1.621,00</td><td class="n">7,5%</td></tr>
+        <tr><td>De R$ 1.621,01 a R$ 2.902,84</td><td class="n">9%</td></tr>
+        <tr><td>De R$ 2.902,85 a R$ 4.354,27</td><td class="n">12%</td></tr>
+        <tr><td>De R$ 4.354,28 a R$ 8.475,55</td><td class="n">14%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Quem ganha acima de R$ 8.475,55 tem o desconto máximo, de R$ 988,09.</p>
+
+  <h3>3. Desconte o imposto de renda, se houver</h3>
+  <p>
+    Tire do bruto o INSS e R$ 189,59 por dependente (ou use o desconto simplificado de R$ 607,20, se for maior) e aplique a tabela progressiva. Em 2026, quem recebe até R$ 5.000 no mês não tem
+    imposto retido, por causa da redução da Lei 15.270/2025. Entre R$ 5.000 e R$ 7.350 o imposto é menor que o da tabela.
+  </p>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="O gerador faz o INSS, o imposto de renda, o FGTS e o vale-transporte sozinho e monta as duas vias para assinar." />
+
+  <h3>4. Desconte o vale-transporte e os outros descontos</h3>
+  <p>
+    A empresa pode descontar até 6% do salário-base para o vale-transporte, limitado ao custo das passagens. Entram também o adiantamento pago no mês (o "vale"), faltas sem justificativa e descontos que o
+    funcionário autorizou por escrito, como plano de saúde.
+  </p>
+
+  <h3>5. Calcule o FGTS e o líquido</h3>
+  <p>O FGTS é 8% do bruto, pago pela empresa à parte. O líquido é o bruto menos todos os descontos.</p>
+
+  <div class="exemplo">
+    <p><strong>Exemplo:</strong> salário de R$ 2.500,00, jornada de 44 horas, sem dependentes, com vale-transporte.</p>
+    <div class="tabela">
+      <table>
+        <tbody>
+          <tr><td>Salário</td><td class="n">R$ 2.500,00</td></tr>
+          <tr><td>INSS (tabela de 2026)</td><td class="n">− R$ 200,69</td></tr>
+          <tr><td>Imposto de renda (até R$ 5.000 é zero)</td><td class="n">R$ 0,00</td></tr>
+          <tr><td>Vale-transporte (6%)</td><td class="n">− R$ 150,00</td></tr>
+          <tr class="total"><td>Líquido</td><td class="n">R$ 2.149,31</td></tr>
+          <tr><td>FGTS pago pela empresa (8%)</td><td class="n">R$ 200,00</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>Erros comuns no holerite</h2>
+  <ul>
+    <li><strong>Usar a tabela do ano passado</strong>: em 2026 mudaram as faixas do INSS e a isenção do imposto de renda até R$ 5.000.</li>
+    <li><strong>Calcular o INSS com uma alíquota só</strong> sobre o salário todo, em vez de faixa por faixa.</li>
+    <li><strong>Esquecer o DSR das horas extras</strong>: quem faz hora extra recebe também o reflexo no descanso semanal.</li>
+    <li><strong>Descontar o FGTS do funcionário</strong>: o FGTS é custo da empresa, não desconto.</li>
+    <li><strong>Usar o divisor errado</strong>: com o fim da escala 6x1, a hora vale salário ÷ 210 na jornada de 42 horas (com acordo) e ÷ 200 na de 40, em vez de ÷ 220.</li>
+  </ul>
+
+  <h2>Depois do holerite: as guias do mês</h2>
+  <p>
+    Com a folha pronta, a empresa paga o FGTS Digital e o DARF da DCTFWeb (com o INSS e o imposto descontados) até o dia 20 do mês seguinte. Veja o calendário no guia
+    <a href="/guias/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>. Se o funcionário fez horas a mais, o guia de
+    <a href="/guias/hora-extra-do-funcionario/">hora extra</a> mostra a conta com a nova jornada.
+  </p>
+</Guia>

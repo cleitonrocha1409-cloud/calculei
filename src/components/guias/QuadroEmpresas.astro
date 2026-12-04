@@ -1,0 +1,168 @@
+---
+// Quadro do Cálculo em Dia Empresas no fim dos guias: teste grátis, preço inicial e inscrição na lista.
+import Icone from "../Icone.astro";
+---
+
+<section class="qe" id="calculo-em-dia-empresas" aria-labelledby="qe-titulo">
+  <div class="qe__topo">
+    <span class="qe__icone"><Icone nome="pasta" tamanho={28} /></span>
+    <h2 id="qe-titulo">Faça isso todo mês em poucos cliques</h2>
+  </div>
+  <p class="qe__texto">
+    O <strong>Cálculo em Dia Empresas</strong> guarda seus funcionários e calcula a folha do mês: holerites, férias, 13º, pró-labore, escalas e as guias com aviso de vencimento.
+  </p>
+  <ul class="qe__selos">
+    <li><strong>14 dias grátis</strong> para testar</li>
+    <li>A partir de <strong>R$ 29 por mês</strong></li>
+    <li>Sem instalar nada</li>
+  </ul>
+  <p class="qe__abrindo">Estamos abrindo aos poucos. Entre na lista e receba o convite, mais o guia do fim da 6x1 em PDF na hora.</p>
+  <form class="qe__form" id="qe-form" novalidate>
+    <label for="qe-email" class="sr-only">E-mail</label>
+    <input id="qe-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" />
+    <button type="submit" id="qe-enviar">Entrar na lista</button>
+    <label class="qe__consent"><input type="checkbox" id="qe-consent" /><span>Autorizo o aviso por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span></label>
+    <p class="qe__erro" id="qe-erro" role="alert" hidden></p>
+  </form>
+  <div class="qe__ok" id="qe-ok" role="status" hidden>
+    <p><strong>Pronto, você está na lista.</strong> <a href="/guias/fim-da-6x1-para-empresas.pdf" download>Baixar o guia (PDF)</a></p>
+    <div class="porte" id="qe-porte" hidden></div>
+  </div>
+  <p class="qe__ja" id="qe-ja" hidden>Você já está na lista. Avisamos por e-mail assim que abrirmos para você.</p>
+</section>
+
+<script>
+  import { inscrever, jaInscrito, perguntarPorte } from "../../lib/ui/lista-espera";
+  const form = document.getElementById("qe-form") as HTMLFormElement;
+  if (jaInscrito()) {
+    form.hidden = true;
+    document.getElementById("qe-ja")!.hidden = false;
+  }
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const erro = document.getElementById("qe-erro")!;
+    const botao = document.getElementById("qe-enviar") as HTMLButtonElement;
+    erro.hidden = true;
+    botao.disabled = true;
+    try {
+      await inscrever(
+        { email: (document.getElementById("qe-email") as HTMLInputElement).value, consentimento: (document.getElementById("qe-consent") as HTMLInputElement).checked },
+        "guia",
+      );
+      form.hidden = true;
+      document.getElementById("qe-ok")!.hidden = false;
+      perguntarPorte(document.getElementById("qe-porte")!);
+    } catch (err) {
+      erro.textContent = (err as Error).message;
+      erro.hidden = false;
+    } finally {
+      botao.disabled = false;
+    }
+  });
+</script>
+
+<style>
+  .qe {
+    margin: 2.5rem 0 1.5rem;
+    padding: 1.3rem;
+    border-radius: 14px;
+    border: 2px solid var(--carteira);
+    background: #fff;
+  }
+  .qe [hidden] {
+    display: none !important;
+  }
+  .qe__topo {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+  }
+  .qe__icone {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--marca-texto);
+    color: var(--carteira);
+  }
+  .qe h2 {
+    margin: 0 !important;
+    font: 700 1.3rem/1.2 var(--titulo);
+  }
+  .qe__texto {
+    margin: 0.8rem 0 0.6rem;
+  }
+  .qe__selos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0;
+    margin: 0 0 0.8rem;
+    list-style: none;
+  }
+  .qe__selos li {
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    background: var(--carteira-claro);
+    color: var(--carteira-escuro);
+    font-size: 0.9rem;
+  }
+  .qe__abrindo {
+    margin: 0 0 0.6rem;
+    font-size: 0.92rem;
+    color: var(--tinta-2);
+  }
+  .qe__form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+  }
+  .qe__form input[type="email"] {
+    min-width: 0;
+    font: inherit;
+    padding: 0.65rem 0.7rem;
+    border: 1.5px solid var(--linha);
+    border-radius: 8px;
+  }
+  .qe__form button {
+    border: 0;
+    border-radius: 8px;
+    padding: 0.65rem 1rem;
+    background: var(--carteira);
+    color: #fff;
+    font: 700 0.95rem var(--texto);
+    cursor: pointer;
+  }
+  .qe__consent {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 0.4rem;
+    align-items: flex-start;
+    font-size: 0.82rem;
+    color: var(--tinta-2);
+  }
+  .qe__consent input {
+    width: 1rem;
+    height: 1rem;
+    min-height: 0;
+    margin-top: 0.1rem;
+  }
+  .qe__erro {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--negativo);
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+  .qe__ok p,
+  .qe__ja {
+    margin: 0;
+  }
+  @media print {
+    .qe {
+      display: none;
+    }
+  }
+</style>

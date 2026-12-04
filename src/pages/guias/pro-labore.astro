@@ -1,0 +1,73 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/guias/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("pro-labore");
+const perguntas = [
+  { p: "Qual o valor mínimo do pró-labore?", r: "Não há um valor mínimo fixado em lei para o pró-labore, mas a contribuição ao INSS tem como base mínima o salário mínimo (R$ 1.621,00 em 2026). Por isso, na prática, o pró-labore costuma ser de pelo menos um salário mínimo." },
+  { p: "O sócio é obrigado a ter pró-labore?", r: "Quando o sócio trabalha na empresa, o entendimento da Receita e do INSS é que ele deve receber pró-labore e contribuir. Retirar tudo como lucro, sem pró-labore, pode gerar cobrança de INSS em fiscalização." },
+  { p: "Pró-labore tem FGTS?", r: "Não. O sócio não é empregado: não tem FGTS, férias nem 13º sobre o pró-labore." },
+  { p: "O que é o Fator R?", r: "No Simples Nacional, algumas atividades de serviço ficam no anexo III (alíquota menor) em vez do anexo V quando a folha dos últimos 12 meses, incluindo o pró-labore, é de pelo menos 28% da receita do mesmo período. Ajustar o pró-labore pode baixar o imposto. Faça essa conta com o seu contador." },
+];
+---
+
+<Guia slug="pro-labore" perguntas={perguntas}>
+  <p class="lead">
+    Pró-labore é a remuneração do sócio que trabalha na empresa, como um salário. Ele é diferente da distribuição de lucros e tem INSS e, conforme o valor, imposto de renda. Veja como calcular, pagar e
+    registrar.
+  </p>
+
+  <h2>Pró-labore ou distribuição de lucros?</h2>
+  <div class="tabela">
+    <table>
+      <thead><tr><th></th><th>Pró-labore</th><th>Distribuição de lucros</th></tr></thead>
+      <tbody>
+        <tr><td>O que é</td><td>Pagamento pelo trabalho do sócio</td><td>Parte do lucro apurado</td></tr>
+        <tr><td>INSS</td><td>11% do sócio (até o teto)</td><td>Não tem</td></tr>
+        <tr><td>Imposto de renda</td><td>Tabela mensal, como um salário</td><td>Isento até R$ 50 mil por mês da mesma empresa; acima disso, retenção de 10% desde 2026</td></tr>
+        <tr><td>Precisa de</td><td>Recibo mensal</td><td>Lucro apurado na contabilidade</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A combinação mais comum é um pró-labore fixo para o trabalho do sócio e o restante retirado como lucro, quando a contabilidade mostra que houve lucro.</p>
+
+  <h2>Como calcular o pró-labore</h2>
+  <ol>
+    <li><strong>INSS do sócio</strong>: 11% do valor, até o teto de R$ 8.475,55 (desconto máximo de R$ 932,31). A empresa desconta e recolhe.</li>
+    <li><strong>Imposto de renda</strong>: sobre o valor menos o INSS e os dependentes (ou o desconto simplificado de R$ 607,20, se for melhor). Em 2026, até R$ 5.000 o imposto fica zerado.</li>
+    <li><strong>Parte da empresa</strong>: no Simples Nacional (anexos I, II, III e V), já está no DAS. No anexo IV, no lucro presumido e no lucro real, a empresa paga mais 20% sobre o pró-labore.</li>
+  </ol>
+
+  <div class="exemplo">
+    <p><strong>Exemplo:</strong> pró-labore de R$ 3.000,00, sócio sem dependentes, empresa do Simples (anexo III).</p>
+    <div class="tabela">
+      <table>
+        <tbody>
+          <tr><td>Pró-labore</td><td class="n">R$ 3.000,00</td></tr>
+          <tr><td>INSS (11%)</td><td class="n">− R$ 330,00</td></tr>
+          <tr><td>Imposto de renda</td><td class="n">R$ 0,00</td></tr>
+          <tr class="total"><td>Líquido</td><td class="n">R$ 2.670,00</td></tr>
+          <tr><td>INSS da empresa</td><td class="n">já no DAS</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe o valor e os dependentes: o recibo sai com INSS de 11%, imposto de renda e líquido, pronto para assinar." />
+
+  <h2>Como pagar e registrar</h2>
+  <ul>
+    <li><strong>Recibo mensal</strong> assinado pelo sócio, com o valor bruto, os descontos e o líquido.</li>
+    <li><strong>eSocial</strong>: o pró-labore é informado na folha do mês, como contribuinte individual.</li>
+    <li><strong>DCTFWeb</strong>: o INSS de 11% (e os 20% da empresa, quando houver) e o imposto retido vão para o DARF, com vencimento no dia 20 do mês seguinte.</li>
+    <li><strong>Transferência</strong>: pague da conta da empresa para a conta do sócio, com o valor líquido, para deixar rastro.</li>
+  </ul>
+  <p>Os vencimentos de todas as guias estão no guia <a href="/guias/guias-da-folha-fgts-dctfweb-das/">Guias da folha: FGTS Digital, DCTFWeb e DAS</a>.</p>
+
+  <h2>Quanto o sócio deve tirar?</h2>
+  <p>
+    Não existe um valor certo. Leve em conta o que a empresa aguenta pagar todo mês, a contribuição ao INSS que o sócio quer para a aposentadoria e, para empresas de serviço no Simples, o Fator R: com a
+    folha de pelo menos 28% da receita, a atividade pode cair no anexo III, com imposto menor. Veja também
+    <a href="/guias/quanto-custa-um-funcionario-no-simples-nacional/">quanto custa um funcionário no Simples</a> para comparar com a folha da equipe.
+  </p>
+</Guia>

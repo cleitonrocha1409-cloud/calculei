@@ -1,0 +1,78 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("guias-da-folha-fgts-dctfweb-das");
+const perguntas = [
+  { p: "O que acontece se a guia vencer num fim de semana?", r: "O FGTS Digital e o DARF da DCTFWeb vencem antes: no último dia útil anterior. O DAS do Simples vai para o primeiro dia útil seguinte. Por isso as datas podem ser diferentes no mesmo mês." },
+  { p: "A GFIP e a GPS ainda existem?", r: "Para a folha de pagamento, não. O INSS da folha é declarado pelo eSocial e pago pelo DARF da DCTFWeb, e o FGTS é pago pelo FGTS Digital desde março de 2024." },
+  { p: "Empresa do Simples sem funcionários paga DCTFWeb?", r: "Se paga pró-labore, sim: o INSS de 11% do sócio vai para a DCTFWeb. Sem nenhum pagamento a pessoas físicas no mês, a empresa informa a ausência de movimento conforme as regras do eSocial." },
+];
+---
+
+<Guia slug="guias-da-folha-fgts-dctfweb-das" perguntas={perguntas}>
+  <p class="lead">
+    Depois de pagar os salários, a empresa ainda tem as guias da folha. Para a pequena empresa do Simples Nacional são três por mês, todas perto do dia 20, mas com regras diferentes quando o dia 20 cai no fim
+    de semana.
+  </p>
+
+  <h2>As três guias do mês</h2>
+  <div class="tabela">
+    <table>
+      <thead><tr><th>Guia</th><th>O que paga</th><th>Vencimento</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>FGTS Digital</strong></td>
+          <td>8% sobre salários, horas extras, férias e 13º de cada funcionário</td>
+          <td>Dia 20 do mês seguinte; se não for dia útil, antecipa</td>
+        </tr>
+        <tr>
+          <td><strong>DARF da DCTFWeb</strong></td>
+          <td>INSS descontado dos funcionários e dos sócios, imposto de renda retido e, fora do Simples (ou no anexo IV), o INSS da empresa</td>
+          <td>Dia 20 do mês seguinte; se não for dia útil, antecipa</td>
+        </tr>
+        <tr>
+          <td><strong>DAS do Simples</strong></td>
+          <td>Impostos sobre o faturamento e, nos anexos I, II, III e V, o INSS da empresa</td>
+          <td>Dia 20 do mês seguinte; se não for dia útil, prorroga</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>A ordem das tarefas no mês</h2>
+  <ol>
+    <li><strong>Até o 5º dia útil</strong>: pagar os salários, com o <a href="/trabalhista/gerador-de-holerite/">holerite</a> assinado.</li>
+    <li><strong>Até o dia 15</strong>: fechar a folha no eSocial e transmitir a DCTFWeb. É daí que saem o DARF e a guia do FGTS Digital.</li>
+    <li><strong>Até o dia 20</strong>: pagar o FGTS Digital, o DARF da DCTFWeb e o DAS, com os ajustes de fim de semana e feriado.</li>
+  </ol>
+
+  <div class="exemplo">
+    <p><strong>Dezembro de 2026, na prática:</strong> o dia 20 cai num domingo.</p>
+    <ul>
+      <li>FGTS Digital da folha de novembro (com o FGTS da 1ª parcela do 13º): <strong>sexta, 18/12</strong>.</li>
+      <li>DARF da DCTFWeb da folha de novembro: <strong>sexta, 18/12</strong>.</li>
+      <li>DARF do INSS do 13º (DCTFWeb da competência anual): <strong>sexta, 18/12</strong>.</li>
+      <li>DAS de novembro: <strong>segunda, 21/12</strong>.</li>
+    </ul>
+  </div>
+
+  <h2>Guias do 13º salário</h2>
+  <p>
+    O INSS do 13º tem uma DCTFWeb própria, a da competência anual, com DARF até 20 de dezembro. O FGTS de cada parcela entra no FGTS Digital do mês em que ela foi paga. Os detalhes estão no guia da
+    <a href="/guias/segunda-parcela-do-13-salario/">2ª parcela do 13º</a>.
+  </p>
+
+  <h2>Casos que mudam as guias</h2>
+  <ul>
+    <li><strong>Anexo IV do Simples</strong> (como construção, limpeza e vigilância): o INSS da empresa, de 20% mais RAT, sai do DAS e vai para o DARF da DCTFWeb.</li>
+    <li><strong>Pró-labore</strong>: os 11% do sócio vão para o DARF da DCTFWeb. Veja o guia de <a href="/guias/pro-labore/">pró-labore</a>.</li>
+    <li><strong>MEI com funcionário</strong>: paga 3% sobre o salário do empregado, além do FGTS de 8% no FGTS Digital.</li>
+    <li><strong>Demissão</strong>: o FGTS da rescisão e a multa de 40% saem numa guia própria no FGTS Digital. Veja <a href="/guias/quanto-custa-demitir-um-funcionario/">quanto custa demitir</a>.</li>
+  </ul>
+
+  <h2>Como não perder nenhum vencimento</h2>
+  <p>
+    Anote, todo mês, as três datas já ajustadas para dias úteis e confira os valores com a folha antes de pagar. Atrasar gera multa de 0,33% ao dia (até 20%) e juros no DARF e no DAS, e encargos próprios no
+    FGTS.
+  </p>
+</Guia>
