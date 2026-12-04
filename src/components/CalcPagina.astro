@@ -48,6 +48,7 @@ const jsonld = [
   },
 ];
 import ConviteCalculadora from "./folha/ConviteCalculadora.astro";
+import DoBlog from "./blog/DoBlog.astro";
 ---
 
 <Base titulo={titulo} descricao={descricao} jsonld={jsonld}>
@@ -91,6 +92,7 @@ import ConviteCalculadora from "./folha/ConviteCalculadora.astro";
         </details>
       ))
     }
+    <DoBlog url={caminho} />
     {
       relacionadas.length > 0 && (
         <>

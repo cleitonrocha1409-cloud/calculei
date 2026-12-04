@@ -1,0 +1,88 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("hora-extra-do-funcionario");
+const perguntas = [
+  { p: "Qual o divisor de horas com a jornada de 42 horas?", r: "210 horas por mês (42 × 5), quando há acordo ou convenção coletiva para trabalhar 8h24 por dia. Sem acordo, a jornada fica em 40 horas e o divisor é 200. Com 44 horas, o divisor era 220." },
+  { p: "Quantas horas extras o funcionário pode fazer por dia?", r: "No máximo 2 horas extras por dia (CLT, art. 59). Acima disso, só em casos de força maior ou serviços inadiáveis, que precisam ser justificados." },
+  { p: "Hora extra no domingo ou feriado é 100%?", r: "Quando o funcionário trabalha no dia de descanso ou no feriado e não recebe outra folga em troca, a hora é paga em dobro (adicional de 100%). Muitas convenções coletivas trazem percentuais maiores." },
+  { p: "Posso compensar em vez de pagar a hora extra?", r: "Sim, com banco de horas: por acordo individual escrito, a compensação deve ocorrer em até 6 meses; por acordo ou convenção coletiva, em até 1 ano. Compensação dentro do mesmo mês pode ser combinada por acordo individual." },
+];
+---
+
+<Guia slug="hora-extra-do-funcionario" perguntas={perguntas}>
+  <p class="lead">
+    Com o fim da escala 6x1, a jornada cai de 44 para 42 horas em 16/12/2026 e para 40 em 16/12/2027, sem redução de salário. Isso muda o valor da hora e, com ele, o da hora extra. Veja como calcular
+    certo antes de fechar a folha.
+  </p>
+
+  <h2>1. Ache o valor da hora normal</h2>
+  <p>Divida o salário pelo divisor da jornada:</p>
+  <div class="tabela">
+    <table>
+      <thead><tr><th>Jornada semanal</th><th class="n">Divisor</th><th class="n">Hora de um salário de R$ 2.200</th></tr></thead>
+      <tbody>
+        <tr><td>44 horas (até 15/12/2026)</td><td class="n">220</td><td class="n">R$ 10,00</td></tr>
+        <tr><td>42 horas, com acordo ou convenção (16/12/2026 a 15/12/2027)</td><td class="n">210</td><td class="n">R$ 10,48</td></tr>
+        <tr><td>40 horas (sem acordo já em 16/12/2026; para todos em 16/12/2027)</td><td class="n">200</td><td class="n">R$ 11,00</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    Sem acordo ou convenção coletiva, o limite de 8 horas por dia em 5 dias leva a jornada a 40 horas já em 16/12/2026, e o divisor passa a ser 200. Some ao salário os adicionais fixos, como periculosidade
+    e insalubridade, antes de dividir.
+  </p>
+
+  <h2>2. Aplique o adicional</h2>
+  <ul>
+    <li><strong>50%</strong> nos dias normais (mínimo da Constituição).</li>
+    <li><strong>100%</strong> em domingos e feriados trabalhados sem folga compensatória.</li>
+    <li>A convenção coletiva pode trazer percentuais maiores. Vale o que for melhor para o funcionário.</li>
+  </ul>
+
+  <h2>3. Some o reflexo no descanso semanal (DSR)</h2>
+  <p>Quem faz hora extra com frequência também recebe o reflexo dela nos domingos e feriados do mês:</p>
+  <p><strong>DSR = valor das horas extras ÷ dias úteis do mês × domingos e feriados do mês.</strong></p>
+
+  <div class="exemplo">
+    <p><strong>Exemplo:</strong> salário de R$ 2.200, jornada de 44 horas, 10 horas extras a 50% num mês com 25 dias úteis e 5 domingos e feriados.</p>
+    <div class="tabela">
+      <table>
+        <tbody>
+          <tr><td>Hora normal (2.200 ÷ 220)</td><td class="n">R$ 10,00</td></tr>
+          <tr><td>Hora extra (10 × 1,5)</td><td class="n">R$ 15,00</td></tr>
+          <tr><td>10 horas extras</td><td class="n">R$ 150,00</td></tr>
+          <tr><td>DSR (150 ÷ 25 × 5)</td><td class="n">R$ 30,00</td></tr>
+          <tr class="total"><td>Total a pagar</td><td class="n">R$ 180,00</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Na jornada de 42 horas, a mesma hora extra passa a valer R$ 15,71 (2.200 ÷ 210 × 1,5), e as 10 horas, R$ 157,14 antes do DSR. Na de 40 horas, R$ 16,50 por hora e R$ 165,00 pelas 10.</p>
+  </div>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe o salário, a jornada e as horas: a calculadora faz o adicional e o DSR e compara o valor de hoje com o da nova jornada." />
+
+  <Figura tipo="horaExtra" legenda="O mesmo salário com menos horas: a hora extra de quem ganha R$ 2.200 passa de R$ 15,00 para até R$ 16,50." />
+
+  <h2>Trabalho à noite</h2>
+  <p>
+    Entre 22h e 5h (trabalho urbano), a hora tem adicional noturno de pelo menos 20% e é contada como 52 minutos e 30 segundos. Uma hora extra feita à noite recebe os dois adicionais: o noturno e o de hora
+    extra.
+  </p>
+
+  <h2>Limites e cuidados</h2>
+  <ul>
+    <li>No máximo <strong>2 horas extras por dia</strong>.</li>
+    <li>Hora extra frequente entra na média de férias, 13º e aviso prévio.</li>
+    <li>INSS, FGTS e imposto de renda incidem sobre a hora extra e o DSR.</li>
+    <li>Registre tudo na <a href="/blog/folha-de-ponto/">folha de ponto</a>: sem registro, a empresa fica sem prova do que pagou.</li>
+  </ul>
+
+  <h2>Hora extra ou mais um funcionário?</h2>
+  <p>
+    Com a jornada menor, muitas empresas vão precisar cobrir horas que antes eram normais. Hora extra todo mês sai caro e cansa a equipe. Compare com uma contratação na calculadora de
+    <a href="/fim-da-escala-6x1/custo-para-empresa/">custo do fim da 6x1 para a empresa</a> e reorganize os turnos com o guia de <a href="/blog/escala-5x2-para-comercio/">escala 5x2 no comércio</a>.
+  </p>
+</Guia>

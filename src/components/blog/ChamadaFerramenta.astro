@@ -1,0 +1,80 @@
+---
+// Chamada para a ferramenta grátis do site, usada no topo, no meio e no fim dos guias.
+import Icone from "../Icone.astro";
+import type { Ferramenta } from "../../data/guias";
+interface Props {
+  ferramenta: Ferramenta;
+  /** Frase curta acima do botão. */
+  texto?: string;
+  onde?: "topo" | "meio" | "fim";
+}
+const { ferramenta, texto = "Faça agora, grátis e sem cadastro, com as regras de 2026.", onde = "meio" } = Astro.props;
+---
+
+<aside class="cf" aria-label={ferramenta.nome}>
+  <span class="cf__icone"><Icone nome={ferramenta.icone} tamanho={26} /></span>
+  <div class="cf__corpo">
+    <p class="cf__nome">{ferramenta.nome}</p>
+    <p class="cf__texto">{texto}</p>
+  </div>
+  <a class="cf__botao" href={ferramenta.url} data-guia-ferramenta={onde}>{ferramenta.acao}</a>
+</aside>
+
+<style>
+  .cf {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.4rem 0.8rem;
+    align-items: center;
+    margin: 1.5rem 0;
+    padding: 1rem;
+    border-radius: var(--raio);
+    background: var(--carteira-claro);
+  }
+  .cf__icone {
+    display: inline-grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--carteira);
+  }
+  .cf__nome {
+    margin: 0;
+    font: 700 1.05rem/1.25 var(--titulo);
+  }
+  .cf__texto {
+    margin: 0.1rem 0 0;
+    font-size: 0.92rem;
+    color: var(--tinta-2);
+  }
+  .cf__botao {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 0.4rem;
+    padding: 0.65rem 1.1rem;
+    border-radius: 8px;
+    background: var(--carteira);
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .cf__botao:hover {
+    background: var(--carteira-escuro);
+  }
+  @media (min-width: 640px) {
+    .cf {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .cf__botao {
+      grid-column: auto;
+      margin-top: 0;
+    }
+  }
+  @media print {
+    .cf {
+      display: none;
+    }
+  }
+</style>

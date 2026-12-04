@@ -1,0 +1,192 @@
+---
+import Base from "../../layouts/Base.astro";
+import Capa from "../../components/blog/Capa.astro";
+import QuadroEmpresas from "../../components/blog/QuadroEmpresas.astro";
+import { GUIAS, guiaPorSlug } from "../../data/guias";
+import { SITE } from "../../config";
+
+const titulo = "Blog Cálculo em Dia: folha, férias, 13º, escala e guias do mês";
+const descricao = "Respostas práticas para quem tem funcionários: holerite, 13º, férias, escala 5x2, hora extra, pró-labore, custo de funcionário e guias da folha, com as regras de 2026 e ferramentas grátis.";
+
+// Ordem da vitrine: o assunto do momento primeiro.
+const ORDEM = [
+  "segunda-parcela-do-13-salario",
+  "escala-5x2-para-comercio",
+  "como-fazer-holerite-do-funcionario",
+  "quanto-custa-um-funcionario-no-simples-nacional",
+  "ferias-do-funcionario",
+  "hora-extra-do-funcionario",
+  "guias-da-folha-fgts-dctfweb-das",
+  "quanto-custa-demitir-um-funcionario",
+  "folha-de-ponto",
+  "pro-labore",
+];
+const lista = [...ORDEM.map(guiaPorSlug), ...GUIAS.filter((g) => !ORDEM.includes(g.slug))];
+const [destaque, ...demais] = lista;
+const dataBR = (iso: string) => iso.split("-").reverse().join("/");
+
+const jsonld = [
+  {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    name: `Blog ${SITE.nome}`,
+    description: descricao,
+    url: `${SITE.dominio}/blog/`,
+    blogPost: lista.map((g) => ({ "@type": "BlogPosting", headline: g.titulo, url: `${SITE.dominio}/blog/${g.slug}/`, datePublished: g.publicado })),
+  },
+];
+---
+
+<Base titulo={titulo} descricao={descricao} jsonld={jsonld}>
+  <div class="envelope blog">
+    <header class="blog__topo">
+      <p class="blog__trilha"><a href="/">Início</a> / Blog Cálculo em Dia</p>
+      <h1>Blog Cálculo em Dia</h1>
+      <p class="blog__apoio">Respostas práticas para quem tem funcionários, com as regras de 2026, exemplos em reais e uma ferramenta grátis no fim de cada texto.</p>
+    </header>
+
+    <a class="destaque" href={`/blog/${destaque.slug}/`}>
+      <Capa tema={destaque.capa} alt={`Ilustração: ${destaque.curto}`} class="destaque__capa" destaque />
+      <div class="destaque__texto">
+        <span class="etiqueta">{destaque.categoria}</span>
+        <h2>{destaque.titulo}</h2>
+        <p>{destaque.descricao}</p>
+        <span class="meta">{dataBR(destaque.publicado)} · {destaque.leitura} min de leitura</span>
+      </div>
+    </a>
+
+    <ul class="cartoes">
+      {
+        demais.map((g) => (
+          <li>
+            <a href={`/blog/${g.slug}/`}>
+              <Capa tema={g.capa} alt={`Ilustração: ${g.curto}`} class="cartao__capa" />
+              <span class="etiqueta">{g.categoria}</span>
+              <h3>{g.titulo}</h3>
+              <span class="meta">{dataBR(g.publicado)} · {g.leitura} min de leitura</span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="blog__quadro"><QuadroEmpresas /></div>
+  </div>
+</Base>
+
+<style>
+  .blog {
+    padding: 1.5rem 0 2.5rem;
+  }
+  .blog__trilha {
+    margin: 0 0 0.6rem;
+    font-size: 0.88rem;
+    color: var(--tinta-2);
+  }
+  .blog h1 {
+    margin: 0;
+    font: 700 clamp(1.9rem, 5vw, 2.8rem) / 1.1 var(--titulo);
+  }
+  .blog__apoio {
+    max-width: 62ch;
+    color: var(--tinta-2);
+  }
+  .etiqueta {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: var(--carteira-claro);
+    color: var(--carteira-escuro);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .meta {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--tinta-2);
+  }
+  .destaque {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    padding: 0.8rem;
+    border-radius: 18px;
+    background: #fff;
+    border: 1px solid var(--linha);
+    color: inherit;
+    text-decoration: none;
+  }
+  .destaque :global(.destaque__capa),
+  .cartoes :global(.cartao__capa) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    border-radius: 12px;
+  }
+  .destaque__texto {
+    padding: 0 0.4rem 0.4rem;
+  }
+  .destaque h2 {
+    margin: 0.6rem 0 0.4rem;
+    font: 700 clamp(1.4rem, 3.6vw, 2rem) / 1.15 var(--titulo);
+    color: var(--carteira-escuro);
+  }
+  .destaque p {
+    margin: 0 0 0.6rem;
+    color: var(--tinta-2);
+  }
+  @media (min-width: 860px) {
+    .destaque {
+      grid-template-columns: 1.3fr 1fr;
+      align-items: center;
+    }
+  }
+  .cartoes {
+    display: grid;
+    gap: 1rem;
+    padding: 0;
+    margin: 1.5rem 0 0;
+    list-style: none;
+  }
+  @media (min-width: 640px) {
+    .cartoes {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 980px) {
+    .cartoes {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+  }
+  .cartoes a {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    height: 100%;
+    padding: 0.7rem 0.7rem 0.9rem;
+    border-radius: 16px;
+    background: #fff;
+    border: 1px solid var(--linha);
+    color: inherit;
+    text-decoration: none;
+  }
+  .cartoes .etiqueta {
+    justify-self: start;
+    margin-top: 0.2rem;
+  }
+  .cartoes h3 {
+    margin: 0;
+    font: 700 1.12rem/1.25 var(--titulo);
+    color: var(--carteira-escuro);
+  }
+  .destaque:hover,
+  .destaque:focus-visible,
+  .cartoes a:hover,
+  .cartoes a:focus-visible {
+    border-color: var(--carteira);
+  }
+  .blog__quadro {
+    max-width: 68ch;
+  }
+</style>

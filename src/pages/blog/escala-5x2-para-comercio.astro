@@ -1,0 +1,73 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import Figura from "../../components/blog/Figura.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+const g = guiaPorSlug("escala-5x2-para-comercio");
+const perguntas = [
+  { p: "As duas folgas da escala 5x2 precisam ser seguidas?", r: "A emenda garante dois dias de descanso por semana. Folgas seguidas são o mais comum e o mais fácil de explicar à equipe, mas a convenção coletiva da sua categoria pode trazer regras próprias. Confira antes de montar a escala." },
+  { p: "Quantas horas por dia na escala 5x2?", r: "Até 8 horas por dia, sem contar o almoço. Entre 16/12/2026 e 15/12/2027, com acordo ou convenção coletiva, dá para fazer 8h24 por dia e completar 42 horas na semana." },
+  { p: "Quantos funcionários preciso para abrir 7 dias por semana?", r: "Cada pessoa cobre 5 dias. Para ter uma pessoa no balcão todos os dias, você precisa de 7 ÷ 5 = 1,4 pessoa, ou seja, 2 funcionários com folgas alternadas. Para ter duas pessoas todos os dias, 3 funcionários." },
+  { p: "Posso continuar com 6x1 até quando?", r: "As duas folgas por semana passam a valer em 16/12/2026. A partir dessa data, escalas com uma folga só por semana deixam de ser permitidas." },
+];
+---
+
+<Guia slug="escala-5x2-para-comercio" perguntas={perguntas}>
+  <p class="lead">
+    A partir de 16/12/2026, todo funcionário tem direito a duas folgas por semana. Para loja, padaria, restaurante ou mercado que abre seis ou sete dias, a pergunta é prática: como cobrir todos os dias
+    com a mesma equipe? Veja as regras e três modelos de escala 5x2 para equipes pequenas.
+  </p>
+
+  <h2>As regras que valem para a escala</h2>
+  <ul>
+    <li><strong>Duas folgas por semana</strong> a partir de 16/12/2026 (Emenda Constitucional 141/2026).</li>
+    <li><strong>Até 42 horas por semana</strong> de 16/12/2026 a 15/12/2027 e <strong>até 40 horas</strong> a partir de 16/12/2027. O salário não pode ser reduzido.</li>
+    <li><strong>Até 8 horas por dia.</strong> Para fazer 8h24 e fechar 42 horas em 5 dias, é preciso acordo ou convenção coletiva.</li>
+    <li><strong>Domingo:</strong> no comércio, a folga precisa cair no domingo pelo menos uma vez a cada três semanas (Lei 10.101/2000, art. 6º). A convenção da sua cidade pode exigir mais.</li>
+    <li><strong>Intervalos:</strong> 1 hora de almoço para jornada acima de 6 horas e 11 horas de descanso entre um dia e outro.</li>
+  </ul>
+
+  <h2>Quantas pessoas você precisa</h2>
+  <p>
+    Cada funcionário cobre 5 dias por semana. Divida os "postos-dia" da semana por 5. Uma loja aberta 6 dias com 2 pessoas no balcão precisa de 12 postos-dia ÷ 5 = 2,4, ou seja, 3 funcionários. A mesma loja
+    aberta 7 dias precisa de 14 ÷ 5 = 2,8: ainda 3 funcionários, com as folgas bem distribuídas.
+  </p>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Informe os dias de funcionamento e a equipe: a escala sai com as folgas, o rodízio de domingos e os feriados do mês, pronta para imprimir." />
+
+  <Figura tipo="escala" legenda="Exemplo de semana com 3 funcionários na escala 5x2: cada um trabalha 5 dias e folga 2, e a loja fica aberta todos os dias." />
+
+  <h2>Três modelos para equipes pequenas</h2>
+  <h3>Loja aberta de segunda a sábado, 2 funcionários</h3>
+  <p>
+    Com 6 dias abertos e 5 de trabalho cada, sobra 1 dia de folga "extra" por pessoa além do domingo. A Ana folga domingo e segunda; o Bruno, domingo e sábado. No sábado e na segunda, um cobre o outro.
+    O domingo de folga fica garantido para os dois toda semana.
+  </p>
+
+  <h3>Padaria aberta todos os dias, 3 funcionários</h3>
+  <p>
+    Com 7 dias abertos e 15 dias de trabalho disponíveis na semana (3 × 5), dá para ter 2 pessoas em quase todos os dias e 3 no dia de maior movimento. Gire a folga de domingo: em cada semana, uma pessoa
+    diferente folga no domingo e na segunda, e as outras duas folgam em dias de semana. Em três semanas, cada um teve o seu domingo.
+  </p>
+
+  <h3>Restaurante fechado na segunda, 4 funcionários</h3>
+  <p>
+    Com a segunda fechada, todos folgam nela. A segunda folga gira entre terça e quinta, os dias mais calmos. No domingo, folgam uma ou duas pessoas por semana, em rodízio, para que cada um tenha pelo
+    menos um domingo livre a cada três semanas. No sábado, a casa fica com 3 ou 4 pessoas; no domingo, com 2 ou 3.
+  </p>
+
+  <h2>Se faltar gente: hora extra ou contratar?</h2>
+  <p>
+    Com a jornada menor, a hora de cada funcionário fica até 10% mais cara (o salário passa a ser dividido por 200 horas na jornada de 40, e não mais por 220). Hora extra custa pelo menos 50% a mais. Quando as
+    horas que faltam somam quase uma jornada inteira, contratar costuma sair mais barato. Faça a conta na calculadora de
+    <a href="/fim-da-escala-6x1/custo-para-empresa/">custo do fim da 6x1 para a empresa</a> e veja os detalhes no guia de <a href="/blog/hora-extra-do-funcionario/">hora extra</a>.
+  </p>
+
+  <h2>Antes de colocar a escala em prática</h2>
+  <ul>
+    <li>Leia a convenção coletiva da categoria: ela pode definir domingos, feriados e jornada.</li>
+    <li>Combine a escala com a equipe e afixe em local visível.</li>
+    <li>Registre o ponto de acordo com a escala. Veja o guia da <a href="/blog/folha-de-ponto/">folha de ponto</a>.</li>
+    <li>Atualize os contratos que tenham jornada de 44 horas escrita.</li>
+  </ul>
+</Guia>
