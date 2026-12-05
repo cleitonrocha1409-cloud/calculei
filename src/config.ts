@@ -8,6 +8,6 @@ export const SITE = {
   // ID do Google Analytics 4 (G-XXXX). Vazio = não carrega. Só mede depois do consentimento.
   ga4: "G-19YRLT0NJZ",
   /** Pixel do Meta (anúncios no Facebook/Instagram). Só carrega depois que a pessoa aceita os cookies. */
-  metaPixel: "",
+  metaPixel: "1145380478402343",
   descricao: "Calculadoras trabalhistas, financeiras e de aluguel, com o fim da escala 6x1 e a reforma tributária.",
 };
