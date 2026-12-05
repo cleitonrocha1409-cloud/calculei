@@ -114,6 +114,13 @@ const equipe = pessoa === "equipe";
         <h2>Prévia</h2>
         <button type="button" id="imprimir" class="botao-agenda" disabled>Baixar PDF / imprimir</button>
       </div>
+      <div class="pos-impressao" id="pos-impressao" hidden role="status">
+        <p><strong>Documento pronto.</strong> Quer também o guia do fim da 6x1 (PDF)?</p>
+        <div class="pos-impressao__botoes">
+          <button type="button" data-pos-guia>Quero o guia</button>
+          <button type="button" data-pos-fechar class="pos-impressao__nao">Agora não</button>
+        </div>
+      </div>
       {vias && (<fieldset class="previa__vias">
         <legend>Impressão das duas vias</legend>
         <label><input type="radio" name="vias" value="juntas" checked /> Na mesma folha, com linha de corte</label>
@@ -148,3 +155,43 @@ const equipe = pessoa === "equipe";
     <button type="button" id="barra-acao">Ver documento</button>
   </div>
 </Base>
+
+<style>
+  .pos-impressao {
+    margin: 0.75rem 0;
+    padding: 0.8rem 0.9rem;
+    border: 2px solid var(--carteira);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .pos-impressao[hidden] {
+    display: none !important;
+  }
+  .pos-impressao p {
+    margin: 0 0 0.5rem;
+  }
+  .pos-impressao__botoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .pos-impressao button {
+    border: 0;
+    border-radius: 8px;
+    padding: 0.6rem 1rem;
+    background: var(--carteira);
+    color: #fff;
+    font: 600 0.95rem var(--texto);
+    cursor: pointer;
+  }
+  .pos-impressao .pos-impressao__nao {
+    background: none;
+    color: var(--tinta-2);
+    text-decoration: underline;
+  }
+  @media print {
+    .pos-impressao {
+      display: none !important;
+    }
+  }
+</style>

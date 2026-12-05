@@ -21,7 +21,7 @@ import Icone from "../Icone.astro";
     <label for="qe-email" class="sr-only">E-mail</label>
     <input id="qe-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" />
     <button type="submit" id="qe-enviar">Entrar na lista</button>
-    <label class="qe__consent"><input type="checkbox" id="qe-consent" /><span>Autorizo o aviso por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span></label>
+    <p class="qe__consent">Ao clicar em "Entrar na lista", você autoriza o aviso por e-mail. Pode <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</p>
     <p class="qe__erro" id="qe-erro" role="alert" hidden></p>
   </form>
   <div class="qe__ok" id="qe-ok" role="status" hidden>
@@ -46,7 +46,7 @@ import Icone from "../Icone.astro";
     botao.disabled = true;
     try {
       await inscrever(
-        { email: (document.getElementById("qe-email") as HTMLInputElement).value, consentimento: (document.getElementById("qe-consent") as HTMLInputElement).checked },
+        { email: (document.getElementById("qe-email") as HTMLInputElement).value, consentimento: true },
         "guia",
       );
       form.hidden = true;
@@ -137,17 +137,9 @@ import Icone from "../Icone.astro";
   }
   .qe__consent {
     grid-column: 1 / -1;
-    display: flex;
-    gap: 0.4rem;
-    align-items: flex-start;
+    margin: 0;
     font-size: 0.82rem;
     color: var(--tinta-2);
-  }
-  .qe__consent input {
-    width: 1rem;
-    height: 1rem;
-    min-height: 0;
-    margin-top: 0.1rem;
   }
   .qe__erro {
     grid-column: 1 / -1;

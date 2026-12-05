@@ -29,10 +29,7 @@ const interesses = [
       <button type="submit" class="lista__enviar" id="le-enviar">Avisar</button>
     </div>
     <input class="lista__mel" name="site" id="le-site" tabindex="-1" autocomplete="off" aria-hidden="true" />
-    <label class="marcar lista__consent">
-      <input type="checkbox" id="le-consent" />
-      <span>Autorizo o aviso de lançamento por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span>
-    </label>
+    <p class="lista__consent">Ao clicar em "Avisar", você autoriza o aviso de lançamento por e-mail. Pode <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</p>
     <p class="lista__erro" id="le-erro" role="alert" hidden></p>
   </form>
 
@@ -90,7 +87,7 @@ const interesses = [
     erro.hidden = true;
     botao.disabled = true;
     try {
-      await inscrever({ email: $("le-email").value, consentimento: $("le-consent").checked, site: $("le-site").value }, "convite-gerador");
+      await inscrever({ email: $("le-email").value, consentimento: true, site: $("le-site").value }, "convite-gerador");
     } catch (err) {
       erro.textContent = (err as Error).message;
       erro.hidden = false;
@@ -264,8 +261,8 @@ const interesses = [
     opacity: 0;
   }
   .lista__consent {
-    align-items: flex-start;
     font-size: 0.86rem;
+    color: var(--tinta-2);
     margin: 0.6rem 0 0.2rem;
   }
   .lista__erro {

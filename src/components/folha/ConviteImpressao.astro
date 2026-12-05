@@ -6,20 +6,19 @@ import Icone from "../Icone.astro";
 <dialog class="convite" id="convite-impressao" aria-labelledby="ci-titulo">
   <form method="dialog" class="convite__form" novalidate>
     <span class="convite__icone"><Icone nome="pasta" tamanho={28} /></span>
-    <h2 id="ci-titulo">Quer gerar isso todo mês sem digitar tudo de novo?</h2>
-    <p>Estamos preparando o Cálculo em Dia Empresas, com funcionários salvos e documentos do mês em um clique. Deixe seu e-mail e avisamos quando abrir.</p>
+    <h2 id="ci-titulo">Receba agora o guia do fim da 6x1 (PDF)</h2>
+    <p>O que a empresa precisa fazer, quanto a hora passa a custar e escalas 5x2 prontas. Você também entra na lista do Cálculo em Dia Empresas, com funcionários salvos e documentos do mês em um clique.</p>
     <label for="ci-email" class="visualmente-oculto">E-mail</label>
     <input class="ci-passo1" id="ci-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" />
-    <label class="marcar convite__consent">
-      <input type="checkbox" id="ci-consent" />
-      <span>Autorizo o aviso de lançamento por e-mail. Posso <a href="/lista-de-espera/sair/" target="_blank">sair da lista</a> quando quiser.</span>
-    </label>
+    <p class="convite__consent">Ao clicar em "Receber o guia e imprimir", você autoriza o aviso de lançamento por e-mail. Pode <a href="/lista-de-espera/sair/" target="_blank">sair da lista</a> quando quiser.</p>
     <p class="convite__erro" id="ci-erro" role="alert" hidden></p>
+    <p class="convite__guia" id="ci-guia" hidden><a href="/guias/fim-da-6x1-para-empresas.pdf" download>Baixar o guia do fim da 6x1 (PDF)</a></p>
     <div class="porte" id="ci-porte" hidden></div>
     <div class="convite__botoes" id="ci-botoes">
-      <button type="button" id="ci-avisar" class="convite__principal">Avisar e imprimir</button>
+      <button type="button" id="ci-avisar" class="convite__principal">Receber o guia e imprimir</button>
       <button type="button" id="ci-so" class="convite__secundario">Só imprimir</button>
     </div>
+    <button type="button" id="ci-continuar" class="convite__principal" hidden>Imprimir o documento</button>
   </form>
 </dialog>
 
@@ -66,8 +65,16 @@ import Icone from "../Icone.astro";
     border-radius: 8px;
   }
   .convite__consent {
-    align-items: flex-start;
     font-size: 0.86rem;
+  }
+  .convite__guia a {
+    display: block;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    background: var(--marca-texto);
+    color: var(--tinta);
+    font-weight: 700;
+    text-align: center;
   }
   .convite__erro {
     color: var(--negativo) !important;

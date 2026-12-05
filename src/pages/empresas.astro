@@ -29,11 +29,8 @@ const descricao =
           <label for="emp-email">Seu melhor e-mail</label>
           <input id="emp-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" required />
           <input class="mel" name="site" id="emp-site" tabindex="-1" autocomplete="off" aria-hidden="true" />
-          <label class="consent">
-            <input type="checkbox" id="emp-consent" />
-            <span>Autorizo o envio do aviso de lançamento por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span>
-          </label>
           <button type="submit" id="emp-enviar">Quero o guia e a vaga</button>
+          <p class="consent">Ao clicar em "Quero o guia e a vaga", você autoriza o envio do aviso de lançamento por e-mail. Pode <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</p>
           <p class="erro" id="emp-erro" role="alert" hidden></p>
           <p class="miudo">Sem spam. Usamos o e-mail só para o aviso de lançamento. <a href="/privacidade/">Privacidade</a>.</p>
         </form>
@@ -119,7 +116,7 @@ const descricao =
     erro.hidden = true;
     botao.disabled = true;
     try {
-      await inscrever({ email: $("emp-email").value, consentimento: $("emp-consent").checked, site: $("emp-site").value }, "pagina-empresas");
+      await inscrever({ email: $("emp-email").value, consentimento: true, site: $("emp-site").value }, "pagina-empresas");
       mostrarOk();
     } catch (err) {
       erro.textContent = (err as Error).message;
@@ -221,14 +218,11 @@ const descricao =
     left: -9999px;
   }
   .consent {
-    display: flex;
-    gap: 0.5rem;
-    align-items: flex-start;
-    margin: 0.8rem 0;
+    margin: 0.6rem 0 0.8rem;
     font-size: 0.88rem;
   }
-  .consent input {
-    margin-top: 0.2rem;
+  #emp-enviar {
+    margin-top: 0.8rem;
   }
   #emp-enviar,
   .baixar,

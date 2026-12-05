@@ -13,7 +13,7 @@ import Icone from "../Icone.astro";
       <label for="ct-email" class="ct__oculto">E-mail</label>
       <input id="ct-email" type="email" autocomplete="email" maxlength="120" placeholder="seu@email.com" />
       <button type="submit" id="ct-enviar">Quero</button>
-      <label class="ct__consent"><input type="checkbox" id="ct-consent" /><span>Autorizo o aviso por e-mail. Posso <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</span></label>
+      <p class="ct__consent">Ao clicar em "Quero", você autoriza o aviso por e-mail. Pode <a href="/lista-de-espera/sair/">sair da lista</a> quando quiser.</p>
       <p class="ct__erro" id="ct-erro" role="alert" hidden></p>
     </form>
     <div class="ct__ok" id="ct-ok" hidden role="status">
@@ -47,7 +47,7 @@ import Icone from "../Icone.astro";
     botao.disabled = true;
     try {
       await inscrever(
-        { email: (document.getElementById("ct-email") as HTMLInputElement).value, consentimento: (document.getElementById("ct-consent") as HTMLInputElement).checked },
+        { email: (document.getElementById("ct-email") as HTMLInputElement).value, consentimento: true },
         "topo-campanha",
       );
       form.hidden = true;
@@ -121,17 +121,9 @@ import Icone from "../Icone.astro";
   }
   .ct__consent {
     grid-column: 1 / -1;
-    display: flex;
-    gap: 0.4rem;
-    align-items: flex-start;
+    margin: 0;
     font-size: 0.82rem;
     color: var(--tinta-2);
-  }
-  .ct__consent input {
-    width: 1rem;
-    height: 1rem;
-    min-height: 0;
-    margin-top: 0.1rem;
   }
   .ct__erro {
     grid-column: 1 / -1;

@@ -90,10 +90,10 @@ export function conviteAntesDeImprimir(imprimir: () => void): boolean {
   const dlg = document.getElementById("convite-impressao") as HTMLDialogElement | null;
   if (!dlg || jaInscrito() || typeof dlg.showModal !== "function") return false;
   const email = dlg.querySelector<HTMLInputElement>("#ci-email")!;
-  const consent = dlg.querySelector<HTMLInputElement>("#ci-consent")!;
   const erro = dlg.querySelector<HTMLElement>("#ci-erro")!;
   const avisar = dlg.querySelector<HTMLButtonElement>("#ci-avisar")!;
   const so = dlg.querySelector<HTMLButtonElement>("#ci-so")!;
+  const continuar = dlg.querySelector<HTMLButtonElement>("#ci-continuar");
   erro.hidden = true;
   const fechar = () => {
     dlg.close();
@@ -103,15 +103,22 @@ export function conviteAntesDeImprimir(imprimir: () => void): boolean {
     erro.hidden = true;
     avisar.disabled = true;
     try {
-      await inscrever({ email: email.value, consentimento: consent.checked }, "antes-de-imprimir");
+      // O clique no botão, com o texto de autorização logo acima, é o consentimento.
+      await inscrever({ email: email.value, consentimento: true }, "antes-de-imprimir");
+      dlg.querySelectorAll<HTMLElement>(".ci-passo1, .convite__consent, #ci-botoes, #ci-erro").forEach((el) => (el.hidden = true));
+      dlg.querySelector<HTMLElement>("#ci-titulo")!.textContent = "Pronto, você está na lista.";
+      const texto = dlg.querySelector<HTMLElement>("#ci-titulo + p");
+      if (texto) texto.hidden = true;
+      const guia = dlg.querySelector<HTMLElement>("#ci-guia");
+      if (guia) guia.hidden = false;
       // Pergunta de um toque antes de imprimir; "Pular e imprimir" segue direto.
       const porte = dlg.querySelector<HTMLElement>("#ci-porte");
-      if (porte) {
-        dlg.querySelectorAll<HTMLElement>(".ci-passo1, .convite__consent, #ci-botoes, #ci-erro").forEach((el) => (el.hidden = true));
-        dlg.querySelector<HTMLElement>("#ci-titulo")!.textContent = "Pronto, você está na lista.";
-        const texto = dlg.querySelector<HTMLElement>("#ci-titulo + p");
-        if (texto) texto.hidden = true;
-        if (perguntarPorte(porte, fechar, "Pular e imprimir")) return;
+      if (porte && perguntarPorte(porte, fechar, "Pular e imprimir")) return;
+      if (continuar) {
+        continuar.hidden = false;
+        continuar.onclick = fechar;
+        continuar.focus();
+        return;
       }
       fechar();
     } catch (e) {
@@ -121,10 +128,30 @@ export function conviteAntesDeImprimir(imprimir: () => void): boolean {
       avisar.disabled = false;
     }
   };
-  so.onclick = fechar;
+  so.onclick = () => {
+    fechar();
+    // Segunda chance discreta depois da impressão, para quem preferiu só imprimir.
+    setTimeout(mostrarAvisoPosImpressao, 800);
+  };
   dlg.showModal();
   email.focus();
   return true;
+}
+
+/** Linha "Documento pronto. Quer também o guia?" que aparece depois de "Só imprimir" e leva ao convite da página. */
+function mostrarAvisoPosImpressao() {
+  const aviso = document.getElementById("pos-impressao");
+  if (!aviso || jaInscrito()) return;
+  aviso.hidden = false;
+  document.addEventListener("lista-espera:inscrito", () => (aviso.hidden = true));
+  aviso.querySelector<HTMLButtonElement>("[data-pos-guia]")!.onclick = () => {
+    (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "pos_impressao_guia");
+    aviso.hidden = true;
+    const lista = document.getElementById("lista-espera");
+    lista?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => document.getElementById("le-email")?.focus({ preventScroll: true }), 400);
+  };
+  aviso.querySelector<HTMLButtonElement>("[data-pos-fechar]")!.onclick = () => (aviso.hidden = true);
 }
 
 const PORTE = "lista-espera-porte";
