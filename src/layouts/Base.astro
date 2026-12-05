@@ -52,7 +52,7 @@ const tituloCompleto = Astro.url.pathname === "/" ? `${SITE.nome}: calculadoras 
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     {jsonld.map((j) => <script type="application/ld+json" set:html={JSON.stringify(j)} />)}
-    <script is:inline define:vars={{ ga4: SITE.ga4 }}>
+    <script is:inline define:vars={{ ga4: SITE.ga4, pixel: SITE.metaPixel }}>
       // Consent Mode v2: tudo negado até a pessoa escolher no aviso de cookies.
       window.dataLayer = window.dataLayer || [];
       window.gtag = function () { dataLayer.push(arguments); };
@@ -68,6 +68,17 @@ const tituloCompleto = Astro.url.pathname === "/" ? `${SITE.nome}: calculadoras 
         gtag("js", new Date());
         gtag("config", ga4);
       }
+      // Pixel do Meta: só com cookies aceitos (LGPD). medirMeta guarda os eventos até o pixel carregar.
+      window.medirMeta = function (evento, params, custom) {
+        if (window.fbq) window.fbq(custom ? "trackCustom" : "track", evento, params || {});
+      };
+      window.ligarPixel = function () {
+        if (!pixel || window.fbq) return;
+        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+        window.fbq("init", pixel);
+        window.fbq("track", "PageView");
+      };
+      if (escolha === "aceito") window.ligarPixel();
     </script>
   </head>
   <body>
@@ -122,6 +133,7 @@ const tituloCompleto = Astro.url.pathname === "/" ? `${SITE.nome}: calculadoras 
           try { localStorage.setItem("cookies", v); } catch (e) {}
           var sim = v === "aceito" ? "granted" : "denied";
           gtag("consent", "update", { ad_storage: sim, ad_user_data: sim, ad_personalization: sim, analytics_storage: sim });
+          if (v === "aceito" && window.ligarPixel) window.ligarPixel();
           caixa.hidden = true;
         });
         document.addEventListener("click", function (ev) {

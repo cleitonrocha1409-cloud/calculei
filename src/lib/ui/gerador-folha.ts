@@ -287,6 +287,7 @@ export function iniciarGerador(tipo: string, atualizar: () => void) {
   }
   $("imprimir").addEventListener("click", () => {
     (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "gerar_documento", { tipo, vias: $("documento").classList.contains("vias-separadas") ? "separadas" : "juntas" });
+    (window as unknown as { medirMeta?: (...a: unknown[]) => void }).medirMeta?.("GerarDocumento", { tipo }, true);
     if (!conviteAntesDeImprimir(() => window.print())) window.print();
   });
   atualizar();

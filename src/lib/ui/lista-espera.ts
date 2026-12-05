@@ -79,6 +79,7 @@ export async function inscrever(dados: Inscricao, ondeVeio: string): Promise<voi
     localStorage.setItem(EMAIL, dados.email.trim().toLowerCase());
   } catch {}
   if (primeira) (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "lista_espera", { origem: location.pathname, onde: ondeVeio });
+  if (primeira) (window as unknown as { medirMeta?: (...a: unknown[]) => void }).medirMeta?.("Lead", { content_name: ondeVeio });
   document.dispatchEvent(new CustomEvent("lista-espera:inscrito"));
 }
 
