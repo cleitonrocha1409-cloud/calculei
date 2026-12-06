@@ -581,6 +581,28 @@
     background: var(--fundo);
     border: 1px solid var(--linha);
   }
+  .legenda .lFer::before {
+    background: #f6dcdc;
+  }
+  table.escala th small {
+    display: block;
+    font-weight: 400;
+    font-size: 0.75rem;
+  }
+  table.escala th.fer {
+    color: var(--negativo);
+  }
+  table.escala td.fer {
+    box-shadow: inset 0 0 0 2px #e9b4b4;
+  }
+  table.escala td.X.fer {
+    background: #f6dcdc;
+  }
+  .legenda-fer {
+    font-size: 0.82rem;
+    color: var(--tinta-2);
+    margin-top: 0.4rem;
+  }
   .dias-semana {
     display: grid;
     grid-template-columns: repeat(7, 1fr);

@@ -27,7 +27,7 @@ const perguntas = [
   titulo="Montador de escala 5x2: quantos funcionários preciso com o fim da 6x1"
   descricao="Descubra quantas pessoas sua empresa precisa com o fim da escala 6x1 e gere uma escala 5x2 com duas folgas por semana e rodízio de domingos."
   h1="Montador de escala 5x2"
-  apoio="Com o fim da escala 6x1, cada pessoa passa a ter duas folgas por semana. Informe quando a empresa funciona e quantas pessoas precisam estar trabalhando ao mesmo tempo: calculamos a equipe mínima e montamos as folgas de 4 semanas."
+  apoio="Com o fim da escala 6x1, cada pessoa passa a ter duas folgas por semana. Informe quando a empresa funciona e quantas pessoas precisam estar trabalhando ao mesmo tempo: calculamos a equipe mínima e montamos as folgas das próximas 4 semanas, com os feriados da sua cidade."
   categoria="fim-da-escala-6x1"
   caminho="/fim-da-escala-6x1/montador-de-escala/"
   nomeApp="Montador de escala 5x2"
@@ -57,6 +57,7 @@ const perguntas = [
         <label><input type="radio" name="regra" value="42" /> 8h24 por dia, 5 dias (42h, com acordo coletivo, até 15/12/2027)</label>
       </div>
     </fieldset>
+    <div id="feriados-local" class="fer-local" aria-live="polite"></div>
   </Fragment>
 
   <Fragment slot="conteudo">
@@ -72,6 +73,27 @@ const perguntas = [
 <script>
   import { $, destaqueTextoHTML, esc2, infoHTML, ligarAcoes, mostrar, parHTML, rodapeHTML, topoHTML, estadoURL } from "../../lib/ui/calc-ui";
   import { calcularMinimo, DIAS, ErroEscala, montarEscala } from "../../lib/jornada/escala";
+  import { feriadosComNome } from "../../lib/trabalhista/escala";
+  import { iniciarFeriadosLocais } from "../../lib/ui/feriados-locais";
+
+  // A escala começa na próxima segunda-feira (ou hoje, se for segunda).
+  const inicio = (() => {
+    const h = new Date();
+    const d = new Date(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate()));
+    d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7));
+    return d;
+  })();
+  const dataDe = (s: number, dia: number) => {
+    const d = new Date(inicio);
+    d.setUTCDate(d.getUTCDate() + s * 7 + dia);
+    return d;
+  };
+  const ddmm = (d: Date) => `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  function feriadoEm(d: Date) {
+    const iso = d.toISOString().slice(0, 10);
+    const ano = d.getUTCFullYear();
+    return feriadosComNome(ano).get(iso) ?? locais.doAno(ano).get(iso);
+  }
 
   const form = $<HTMLFormElement>("form");
   const campos: Record<string, string> = { horas: "h", pessoas: "p", regra: "r" };
@@ -79,11 +101,13 @@ const perguntas = [
   const estado = estadoURL(form, campos);
 
   function grade(semana: ("T" | "F" | "X")[][], s: number) {
-    const cab = `<tr><th scope="col">Pessoa</th>${DIAS.map((d) => `<th scope="col">${d}</th>`).join("")}</tr>`;
+    const datas = DIAS.map((_, i) => dataDe(s, i));
+    const fer = datas.map(feriadoEm);
+    const cab = `<tr><th scope="col">Pessoa</th>${DIAS.map((d, i) => `<th scope="col"${fer[i] ? ` class="fer" title="${esc2(fer[i]!)}"` : ""}>${d}<small>${datas[i].getUTCDate()}</small></th>`).join("")}</tr>`;
     const linhas = semana
-      .map((p, i) => `<tr><th scope="row">Pessoa ${i + 1}</th>${p.map((c) => `<td class="${c}">${c === "T" ? "T" : c === "F" ? "F" : "–"}</td>`).join("")}</tr>`)
+      .map((p, i) => `<tr><th scope="row">Pessoa ${i + 1}</th>${p.map((c, j) => `<td class="${c}${fer[j] ? " fer" : ""}">${c === "T" ? "T" : c === "F" ? "F" : "–"}</td>`).join("")}</tr>`)
       .join("");
-    return `<p class="escala-semana">Semana ${s + 1}</p><table class="escala">${cab}${linhas}</table>`;
+    return `<p class="escala-semana">Semana ${s + 1}: ${ddmm(datas[0])} a ${ddmm(datas[6])}</p><table class="escala">${cab}${linhas}</table>`;
   }
 
   function atualizar() {
@@ -101,6 +125,10 @@ const perguntas = [
         diasTrabalhoPessoa: 5,
       };
       const r = montarEscala(entrada);
+      const feriados = r.escala
+        .flatMap((_, s) => DIAS.map((__, i) => dataDe(s, i)))
+        .map((d) => [d, feriadoEm(d)] as const)
+        .filter((x): x is readonly [Date, string] => !!x[1]);
       // Comparação com a escala 6x1 de hoje: 44h em 6 dias (7h20 por dia).
       const antes = calcularMinimo({ ...entrada, horasPorDiaPessoa: 44 / 6, diasTrabalhoPessoa: 6 });
       const dif = r.minimoPessoas - antes.minimo;
@@ -110,10 +138,16 @@ const perguntas = [
         parHTML("Na escala 6x1 de hoje", `${antes.minimo} ${antes.minimo === 1 ? "pessoa" : "pessoas"}`) +
         parHTML("Diferença", dif > 0 ? `+${dif}` : dif === 0 ? "nenhuma" : String(dif)) +
         r.escala.map((s, i) => grade(s, i)).join("") +
-        `<p class="legenda"><span class="lT">T trabalha</span><span class="lF">F folga</span><span class="lX">– fechado</span></p>` +
+        `<p class="legenda"><span class="lT">T trabalha</span><span class="lF">F folga</span><span class="lX">– fechado</span>${feriados.length ? `<span class="lFer">feriado</span>` : ""}</p>` +
+        (feriados.length ? `<p class="legenda-fer">Feriados no período, nacionais${locais.local() ? ` e de ${esc2(locais.local()!)}` : ""}: ${feriados.map(([d, n]) => `${ddmm(d)} ${esc2(n)}`).join(" · ")}</p>` : "") +
         infoHTML(
           [`Cada pessoa trabalha ${horasDia === 8 ? "8h" : "8h24"} por dia, 5 dias por semana, com 2 folgas.`],
-          r.avisos.map((a) => esc2(a)),
+          [
+            ...r.avisos.map((a) => esc2(a)),
+            ...(feriados.some(([d]) => diasAbertos[(d.getUTCDay() + 6) % 7])
+              ? ["Quem trabalhar em feriado tem direito a outra folga na mesma semana ou a receber o dia em dobro (Lei 605/1949). No comércio, abrir em feriado depende de convenção coletiva (Lei 10.101/2000)."]
+              : []),
+          ],
         ) +
         rodapeHTML("Escala sugerida. Ajuste às convenções da sua categoria e às preferências da equipe.");
       mostrar(html, {
@@ -132,6 +166,7 @@ const perguntas = [
     }
   }
 
+  const locais = iniciarFeriadosLocais($("feriados-local"), () => atualizar());
   form.addEventListener("input", atualizar);
   form.addEventListener("change", atualizar);
   form.addEventListener("submit", (e) => e.preventDefault());

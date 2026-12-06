@@ -22,6 +22,8 @@ export interface DadosEscala {
   /** Horário diferente aos sábados (modo semanal). */
   horarioSabado?: Horario | null;
   trabalhaFeriados?: boolean;
+  /** Feriados estaduais, municipais e informados pelo usuário (AAAA-MM-DD → nome). */
+  feriadosLocais?: Map<string, string>;
   /** Acordo ou convenção coletiva que permite 42h na transição (16/12/2026 a 15/12/2027). */
   acordo42h?: boolean;
 }
@@ -96,6 +98,7 @@ function tetoNaData(iso: string, acordo42h: boolean) {
 export function montarEscala(d: DadosEscala): ResultadoEscala {
   const [ano, mes] = d.competencia.split("-").map(Number);
   const feriados = feriadosComNome(ano);
+  for (const [data, nome] of d.feriadosLocais ?? []) if (!feriados.has(data)) feriados.set(data, nome);
   const total = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const folgas = new Set(d.folgas);
   const ref = d.inicio12x36 ? lerData(d.inicio12x36).getTime() : null;

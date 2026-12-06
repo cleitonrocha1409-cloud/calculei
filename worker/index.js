@@ -128,6 +128,16 @@ async function sairDaLista(request, env) {
   return json({ ok: true });
 }
 
+// Cidade e estado aproximados da conexão (dados do próprio Cloudflare), para incluir os feriados locais
+// nas escalas. Nada é gravado: a resposta só volta para o navegador de quem pediu.
+function local(request) {
+  const cf = request.cf || {};
+  const corpo = cf.country === "BR" ? { cidade: cf.city || null, uf: cf.regionCode || null } : { cidade: null, uf: null };
+  return new Response(JSON.stringify(corpo), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -137,6 +147,7 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     if (url.pathname === "/api/indices" || url.pathname === "/api/indices/") return indices(request, ctx);
+    if (url.pathname === "/api/local") return local(request);
     if (url.pathname === "/api/lista-espera") return listaEspera(request, env);
     if (url.pathname === "/api/lista-espera/sair") return sairDaLista(request, env);
     return env.ASSETS.fetch(request);

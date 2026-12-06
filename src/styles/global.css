@@ -144,3 +144,65 @@ a {
   font-weight: 600;
   margin: 0.4rem 0 0;
 }
+
+/* Feriados da cidade nas escalas */
+.fer-local {
+  margin-top: 0.8rem;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.fer-local p {
+  margin: 0.25rem 0;
+}
+.fer-local button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--carteira);
+  background: none;
+  border: 0;
+  padding: 0.35rem 0.2rem;
+  min-height: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.fer-local__nota {
+  font-size: 0.82rem;
+  color: var(--tinta-2);
+}
+.fer-local__painel {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0.6rem;
+  padding: 0.8rem;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--papel);
+}
+.fer-local__rotulo {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 0.3rem;
+}
+.fer-local__extra {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.fer-local__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-right: 0.4rem;
+  padding: 0 0.2rem 0 0.5rem;
+  border-radius: 999px;
+  background: var(--carteira-claro);
+  font-size: 0.85rem;
+}
+.fer-local__chip button {
+  text-decoration: none;
+  padding: 0.1rem 0.4rem;
+}
+.fer-local__painel[hidden] {
+  display: none;
+}
