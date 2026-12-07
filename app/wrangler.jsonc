@@ -1,7 +1,8 @@
 {
   // Cálculo em Dia Empresas: o sistema pago, em app.calculoemdia.com.br.
   // Usa o mesmo motor de cálculo do site (../src/lib). Esquema do banco em src/esquema.sql.
-  // Segredos (configurar no painel do Cloudflare, nunca no código): APP_CHAVE, RESEND_API_KEY.
+  // Segredos (configurar no painel do Cloudflare como Secret, nunca no código): APP_CHAVE, RESEND_API_KEY,
+  // ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN (o mesmo token cadastrado no webhook do Asaas).
   "name": "calculoemdia-app",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-12",
@@ -11,6 +12,8 @@
     // Lista de espera do site, só para leitura no painel /admin.
     { "binding": "LISTA", "database_name": "calculoemdia-lista", "database_id": "9d7f2b6c-a142-46fe-ab9f-b535ac4ed382" }
   ],
+  // Cobrança: "sandbox" usa api-sandbox.asaas.com; trocar para "producao" ao ativar a conta real do Asaas.
+  "vars": { "ASAAS_AMBIENTE": "sandbox" },
   "observability": { "enabled": true },
   // Lembretes de guias e férias: todo dia às 11h UTC (8h em Brasília).
   "triggers": { "crons": ["0 11 * * *"] }

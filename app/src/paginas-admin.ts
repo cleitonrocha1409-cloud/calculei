@@ -17,7 +17,16 @@ const SITUACAO: Record<string, [string, string]> = {
   bloqueada: ["Bloqueada", "selo--vermelho"],
 };
 const selo = (s: string) => html`<span class="selo ${SITUACAO[s]?.[1] ?? ""}">${SITUACAO[s]?.[0] ?? s}</span>`;
-const FATURA: Record<string, [string, string]> = { paid: ["Paga", "selo--verde"], open: ["Em aberto", "selo--amarelo"], uncollectible: ["Não paga", "selo--vermelho"], void: ["Anulada", "selo--cinza"], draft: ["Rascunho", "selo--cinza"] };
+const FATURA: Record<string, [string, string]> = {
+  RECEIVED: ["Recebida", "selo--verde"],
+  CONFIRMED: ["Confirmada", "selo--verde"],
+  RECEIVED_IN_CASH: ["Recebida", "selo--verde"],
+  PENDING: ["Em aberto", "selo--amarelo"],
+  OVERDUE: ["Vencida", "selo--vermelho"],
+  REFUNDED: ["Estornada", "selo--cinza"],
+  REFUND_REQUESTED: ["Estorno pedido", "selo--cinza"],
+  CHARGEBACK_REQUESTED: ["Contestada", "selo--vermelho"],
+};
 const seloFatura = (s: string) => html`<span class="selo ${FATURA[s]?.[1] ?? ""}">${FATURA[s]?.[0] ?? s}</span>`;
 const nome = (c: { nome_fantasia: string | null; razao_social: string }) => c.nome_fantasia || c.razao_social;
 
@@ -69,10 +78,10 @@ ${c.nao_lidas ? html`<span class="selo selo--amarelo">${c.nao_lidas} msg</span>`
 <h2>Cobranças recentes</h2>
 ${
   faturas === null
-    ? html`<p class="mini">Cobrança ainda não configurada (segredo STRIPE_SECRET_KEY).</p>`
+    ? html`<p class="mini">Cobrança ainda não configurada (segredo ASAAS_API_KEY).</p>`
     : faturas.length
       ? html`<ul class="lista">${faturas.map(
-          (f) => html`<li><div class="item"><span class="item__t"><span class="item__n">${f.cliente}</span><span class="item__s">${dataBR(f.data)} · ${f.email ?? ""}${f.link ? html` · <a href="${f.link}" target="_blank" rel="noopener">fatura</a>` : ""}</span></span>
+          (f) => html`<li><div class="item"><span class="item__t"><span class="item__n">${f.cliente}</span><span class="item__s">vence ${dataBR(f.data)}${f.link ? html` · <a href="${f.link}" target="_blank" rel="noopener">fatura</a>` : ""}</span></span>
 <span class="item__v">${moeda(f.valor)}</span>${seloFatura(f.situacao)}</div></li>`,
         )}</ul>`
       : html`<p class="mini">Nenhuma cobrança ainda.</p>`

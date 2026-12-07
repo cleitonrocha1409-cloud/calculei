@@ -19,7 +19,10 @@ export interface ClienteAdmin {
   situacao: string;
   teste_ate: string | null;
   periodo_ate: string | null;
-  stripe_cliente: string | null;
+  asaas_cliente: string | null;
+  asaas_assinatura: string | null;
+  asaas_plano: string | null;
+  cancelada_em: string | null;
   ativos: number;
   donos: string | null;
   ultimo_acesso: string | null;
@@ -31,7 +34,7 @@ export async function clientes(env: Env): Promise<ClienteAdmin[]> {
   return (
     await env.APP.prepare(
       `SELECT e.id, e.razao_social, e.nome_fantasia, e.regime, e.criado_em,
-         COALESCE(a.plano, 'teste') AS plano, COALESCE(a.situacao, 'teste') AS situacao, a.teste_ate, a.periodo_ate, a.stripe_cliente,
+         COALESCE(a.plano, 'teste') AS plano, COALESCE(a.situacao, 'teste') AS situacao, a.teste_ate, a.periodo_ate, a.asaas_cliente, a.asaas_assinatura, a.asaas_plano, a.cancelada_em,
          (SELECT COUNT(*) FROM funcionarios f WHERE f.empresa_id = e.id AND f.desligamento IS NULL) AS ativos,
          (SELECT GROUP_CONCAT(u.email, ', ') FROM membros m JOIN usuarios u ON u.id = m.usuario_id WHERE m.empresa_id = e.id AND m.papel = 'dono') AS donos,
          (SELECT MAX(u.ultimo_acesso) FROM membros m JOIN usuarios u ON u.id = m.usuario_id WHERE m.empresa_id = e.id) AS ultimo_acesso,

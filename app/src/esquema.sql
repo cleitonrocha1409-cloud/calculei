@@ -80,10 +80,15 @@ CREATE TABLE IF NOT EXISTS assinaturas (
   situacao TEXT NOT NULL DEFAULT 'teste',     -- teste | ativa | atrasada | cancelada | expirada
   teste_ate TEXT,
   periodo_ate TEXT,
-  stripe_cliente TEXT,
-  stripe_assinatura TEXT,
+  stripe_cliente TEXT,                        -- sem uso desde a troca para o Asaas (07/12/2026)
+  stripe_assinatura TEXT,                     -- sem uso
+  asaas_cliente TEXT,
+  asaas_assinatura TEXT,
+  asaas_plano TEXT,                           -- plano escolhido na assinatura; vira "plano" quando o pagamento é confirmado
+  cancelada_em TEXT,                          -- cancelou: o acesso segue até periodo_ate
   atualizado_em TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+CREATE INDEX IF NOT EXISTS idx_assinaturas_asaas ON assinaturas(asaas_assinatura);
 
 -- Pessoas ----------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS funcionarios (

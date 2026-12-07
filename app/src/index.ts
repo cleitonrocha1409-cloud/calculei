@@ -29,7 +29,7 @@ import * as escalas from "./escalas";
 import * as adm from "./admin";
 import * as ta from "./paginas-admin";
 import * as tp from "./paginas-plano";
-import { type EnvCobranca, ErroStripe, LOOKUP, abrirCheckout, abrirPortal, sincronizarQuantidades, tratarEvento, ultimasFaturas, webhookValido } from "./cobranca";
+import { type EnvCobranca, type EventoAsaas, ErroCobranca, assinar, cancelar, ehPlanoPago, encerrarCanceladas, linkDaFatura, sincronizarValores, tokenValido, tratarEvento, ultimasFaturas } from "./cobranca";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
 import { conferirPedido, documentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
 import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
@@ -109,18 +109,22 @@ app.post("/sair", async (c) => {
   return c.redirect("/entrar", 303);
 });
 
-// Webhook do Stripe: público, autenticado pela assinatura do cabeçalho.
-app.post("/stripe/webhook", async (c) => {
+// Webhook do Asaas: público, autenticado pelo token do cabeçalho asaas-access-token.
+// Responde 200 também a eventos de outras integrações da mesma conta, para a fila do Asaas não parar.
+app.post("/asaas/webhook", async (c) => {
   const env = c.env as EnvCobranca;
-  const corpo = await c.req.text();
-  if (!env.STRIPE_WEBHOOK_SECRET || !(await webhookValido(corpo, c.req.header("stripe-signature") ?? null, env.STRIPE_WEBHOOK_SECRET))) return c.text("assinatura inválida", 400);
-  const evento = JSON.parse(corpo) as { id: string; type: string; data: { object: Record<string, unknown> } };
+  if (!tokenValido(c.req.header("asaas-access-token"), env.ASAAS_WEBHOOK_TOKEN)) return c.text("token inválido", 401);
+  let ev: EventoAsaas;
   try {
-    const r = await tratarEvento(env, evento);
-    console.log("stripe", evento.id, evento.type, r);
+    ev = await c.req.json<EventoAsaas>();
+  } catch {
+    return c.text("corpo inválido", 400);
+  }
+  try {
+    console.log("asaas", ev.id, ev.event, await tratarEvento(env, ev));
     return c.json({ ok: true });
   } catch (e) {
-    console.error("stripe webhook", evento.type, e);
+    console.error("asaas webhook", ev.event, e);
     return c.text("erro", 500);
   }
 });
@@ -1024,7 +1028,10 @@ app.post("/e/:id/dados/excluir", async (c) => {
 
 app.get("/e/:id/plano", async (c) => {
   const emp = c.get("empresa");
-  const avisos: Record<string, string> = { assinado: "Assinatura recebida. Em alguns segundos o plano aparece aqui." };
+  const avisos: Record<string, string> = {
+    trocado: "Plano alterado. As próximas cobranças já saem com o novo valor.",
+    cancelado: "Assinatura cancelada. Não haverá novas cobranças.",
+  };
   return c.html(tp.telaPlano(c.get("usuario"), emp, await db.contarAtivos(c.env, emp.id), { dono: emp.papel === "dono", aviso: avisos[c.req.query("ok") ?? ""] }));
 });
 
@@ -1034,25 +1041,44 @@ app.post("/e/:id/plano/assinar", async (c) => {
   if (emp.papel !== "dono") return negar(c);
   const plano = String((await campos(c)).plano ?? "");
   const ativos = await db.contarAtivos(c.env, emp.id);
-  const limite = (db.PLANOS as Record<string, { limite: number }>)[plano]?.limite;
-  if (!LOOKUP[plano] || ativos > (limite ?? 0)) return c.redirect(`/e/${emp.id}/plano`, 303);
+  if (!ehPlanoPago(plano) || ativos > db.PLANOS[plano].limite) return c.redirect(`/e/${emp.id}/plano`, 303);
   try {
-    const url = await abrirCheckout(c.env as EnvCobranca, emp, plano, u.email, ativos, new URL(c.req.url).origin);
-    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "criar", entidade: "assinatura", detalhe: `checkout ${plano}`, ip_hash: c.get("ip") });
-    return c.redirect(url, 303);
+    const r = await assinar(c.env as EnvCobranca, emp, plano, u.email, ativos);
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: r.trocou ? "editar" : "criar", entidade: "assinatura", detalhe: `${r.trocou ? "troca para" : "assinatura"} ${plano}`, ip_hash: c.get("ip") });
+    if (r.trocou && (emp.situacao === "ativa" || emp.situacao === "atrasada")) return c.redirect(`/e/${emp.id}/plano?ok=trocado`, 303);
+    return c.redirect(r.link ?? `/e/${emp.id}/plano`, 303);
   } catch (e) {
-    return c.html(tp.telaPlano(u, emp, ativos, { dono: true, erro: e instanceof ErroStripe ? "Não conseguimos abrir o pagamento agora. Tente de novo em instantes ou fale conosco." : "Erro inesperado." }), 502);
+    console.error("assinar", e);
+    return c.html(tp.telaPlano(u, emp, ativos, { dono: true, erro: e instanceof ErroCobranca ? "Não conseguimos abrir o pagamento agora. Tente de novo em instantes ou fale conosco." : "Erro inesperado." }), 502);
   }
 });
 
-app.post("/e/:id/plano/portal", async (c) => {
+// Fatura em aberto (pagar, ou trocar o cartão pagando a próxima com outro cartão).
+app.post("/e/:id/plano/fatura", async (c) => {
   const emp = c.get("empresa");
   const u = c.get("usuario");
-  if (emp.papel !== "dono" || !emp.stripe_cliente) return negar(c);
+  if (emp.papel !== "dono" || !emp.asaas_assinatura) return negar(c);
   try {
-    return c.redirect(await abrirPortal(c.env as EnvCobranca, emp.stripe_cliente, `${new URL(c.req.url).origin}/e/${emp.id}/plano`), 303);
-  } catch {
-    return c.html(tp.telaPlano(u, emp, await db.contarAtivos(c.env, emp.id), { dono: true, erro: "Não conseguimos abrir o portal de pagamento agora. Fale conosco." }), 502);
+    const link = await linkDaFatura(c.env as EnvCobranca, emp.asaas_assinatura);
+    if (link) return c.redirect(link, 303);
+  } catch (e) {
+    console.error("fatura", e);
+  }
+  return c.html(tp.telaPlano(u, emp, await db.contarAtivos(c.env, emp.id), { dono: true, erro: "Não encontramos uma fatura em aberto agora. Fale conosco se precisar." }), 502);
+});
+
+app.post("/e/:id/plano/cancelar", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (emp.papel !== "dono" || !emp.asaas_assinatura) return negar(c);
+  if ((await campos(c)).confirmo !== "sim") return c.redirect(`/e/${emp.id}/plano`, 303);
+  try {
+    await cancelar(c.env as EnvCobranca, emp.id, emp.asaas_assinatura);
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "excluir", entidade: "assinatura", detalhe: "cancelamento", ip_hash: c.get("ip") });
+    return c.redirect(`/e/${emp.id}/plano?ok=cancelado`, 303);
+  } catch (e) {
+    console.error("cancelar", e);
+    return c.html(tp.telaPlano(u, emp, await db.contarAtivos(c.env, emp.id), { dono: true, erro: "Não conseguimos cancelar agora. Tente de novo em instantes ou fale conosco." }), 502);
   }
 });
 
@@ -1233,6 +1259,7 @@ export default {
   // Rotina diária às 8h de Brasília: lembretes de guias e de férias.
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(rodarLembretes(env).then((r) => console.log("lembretes", JSON.stringify(r))));
-    ctx.waitUntil(sincronizarQuantidades(env as EnvCobranca).then((n) => console.log("quantidades atualizadas no Stripe:", n)).catch((e) => console.error("sincronizar quantidades", e)));
+    ctx.waitUntil(sincronizarValores(env as EnvCobranca).then((n) => console.log("valores atualizados no Asaas:", n)).catch((e) => console.error("sincronizar valores", e)));
+    ctx.waitUntil(encerrarCanceladas(env).then((n) => n && console.log("assinaturas encerradas:", n)).catch((e) => console.error("encerrar canceladas", e)));
   },
 };

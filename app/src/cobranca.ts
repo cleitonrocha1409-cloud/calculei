@@ -1,199 +1,212 @@
-// Cobrança com Stripe: Checkout para assinar, portal do cliente e webhook que atualiza a assinatura.
-// Os preços são achados pela lookup_key, sem ids fixos no código (iguais em teste e produção).
+// Cobrança com o Asaas: assinatura mensal "Pergunte ao cliente" (cartão, Pix ou boleto, com oferta de
+// Pix Automático), página de pagamento do próprio Asaas e webhook que atualiza a assinatura.
+// Ambiente: ASAAS_AMBIENTE = "producao" usa api.asaas.com; qualquer outro valor usa o sandbox.
 import type { Env } from "./acesso";
+import { PLANOS } from "./dados";
 
 export interface EnvCobranca extends Env {
-  STRIPE_SECRET_KEY?: string;
-  STRIPE_WEBHOOK_SECRET?: string;
+  ASAAS_API_KEY?: string;
+  ASAAS_WEBHOOK_TOKEN?: string;
+  ASAAS_AMBIENTE?: string;
 }
 
-export const LOOKUP: Record<string, string> = {
-  essencial: "calculoemdia_essencial_mensal",
-  profissional: "calculoemdia_profissional_mensal",
-  negocio: "calculoemdia_negocio_mensal",
-};
-const PLANO_DA_LOOKUP = Object.fromEntries(Object.entries(LOOKUP).map(([k, v]) => [v, k]));
+export const PLANOS_PAGOS = ["essencial", "profissional", "negocio"] as const;
+export type PlanoPago = (typeof PLANOS_PAGOS)[number];
+export const ehPlanoPago = (p: string): p is PlanoPago => (PLANOS_PAGOS as readonly string[]).includes(p);
 
-/** Codifica parâmetros aninhados no formato do Stripe (a[b][0]=c). */
-function formulario(obj: Record<string, unknown>, prefixo = "", out: string[] = []): string[] {
-  for (const [k, v] of Object.entries(obj)) {
-    if (v === undefined || v === null) continue;
-    const chave = prefixo ? `${prefixo}[${k}]` : k;
-    if (Array.isArray(v)) v.forEach((x, i) => (typeof x === "object" ? formulario(x as Record<string, unknown>, `${chave}[${i}]`, out) : out.push(`${encodeURIComponent(`${chave}[${i}]`)}=${encodeURIComponent(String(x))}`)));
-    else if (typeof v === "object") formulario(v as Record<string, unknown>, chave, out);
-    else out.push(`${encodeURIComponent(chave)}=${encodeURIComponent(String(v))}`);
-  }
-  return out;
+/** Mensalidade do plano: no Negócio, R$ 119 até 20 funcionários e R$ 5 por funcionário a mais. */
+export function valorDoPlano(plano: PlanoPago, ativos: number): number {
+  const p = PLANOS[plano];
+  return p.preco + ("extra" in p ? Math.max(0, ativos - 20) * p.extra : 0);
 }
 
-export class ErroStripe extends Error {}
+export class ErroCobranca extends Error {}
 
-export async function stripe<T = Record<string, unknown>>(env: EnvCobranca, metodo: "GET" | "POST", caminho: string, params: Record<string, unknown> = {}): Promise<T> {
-  if (!env.STRIPE_SECRET_KEY) throw new ErroStripe("Cobrança ainda não configurada (falta o segredo STRIPE_SECRET_KEY).");
-  const corpo = formulario(params).join("&");
-  const url = `https://api.stripe.com/v1${caminho}${metodo === "GET" && corpo ? `?${corpo}` : ""}`;
-  const r = await fetch(url, {
+const base = (env: EnvCobranca) => (env.ASAAS_AMBIENTE === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3");
+
+export async function asaas<T = Record<string, unknown>>(env: EnvCobranca, metodo: "GET" | "POST" | "PUT" | "DELETE", caminho: string, corpo?: Record<string, unknown>): Promise<T> {
+  if (!env.ASAAS_API_KEY) throw new ErroCobranca("Cobrança não configurada (ASAAS_API_KEY).");
+  const r = await fetch(`${base(env)}${caminho}`, {
     method: metodo,
-    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2026-04-22.dahlia" },
-    body: metodo === "POST" ? corpo : undefined,
+    headers: { access_token: env.ASAAS_API_KEY, "content-type": "application/json", "user-agent": "CalculoEmDia-Empresas/1.0" },
+    body: corpo ? JSON.stringify(corpo) : undefined,
   });
-  const j = (await r.json()) as T & { error?: { message?: string } };
-  if (!r.ok) {
-    console.error("Stripe", caminho, r.status, j.error?.message);
-    throw new ErroStripe(j.error?.message ?? `Stripe respondeu ${r.status}`);
-  }
-  return j;
+  const dados = (await r.json().catch(() => ({}))) as T & { errors?: { description: string }[] };
+  if (!r.ok) throw new ErroCobranca(`Asaas ${r.status}: ${dados.errors?.map((e) => e.description).join("; ") ?? "erro"}`);
+  return dados;
 }
 
-async function precoDoPlano(env: EnvCobranca, plano: string): Promise<string> {
-  const r = await stripe<{ data: { id: string }[] }>(env, "GET", "/prices", { "lookup_keys[]": LOOKUP[plano], active: true });
-  if (!r.data[0]) throw new ErroStripe(`Preço do plano ${plano} não encontrado no Stripe.`);
-  return r.data[0].id;
-}
-
-interface EmpresaCobranca {
+export interface EmpresaCobranca {
   id: string;
   razao_social: string;
   cnpj: string;
-  stripe_cliente: string | null;
   teste_ate: string | null;
+  asaas_cliente: string | null;
+  asaas_assinatura: string | null;
 }
 
-/** Cria (uma vez) o cliente no Stripe e abre o Checkout da assinatura. Devolve a URL de pagamento. */
-export async function abrirCheckout(env: EnvCobranca, emp: EmpresaCobranca, plano: string, email: string, ativos: number, origem: string): Promise<string> {
-  let cliente = emp.stripe_cliente;
+const hojeBR = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+
+/** Data da primeira cobrança: quem assina durante o teste só paga quando ele acaba. */
+export function primeiroVencimento(testeAte: string | null, hoje = hojeBR()): string {
+  return testeAte && testeAte > hoje ? testeAte : hoje;
+}
+
+interface Cobranca {
+  id: string;
+  status: string;
+  dueDate: string;
+  invoiceUrl: string;
+  value: number;
+}
+
+/** Link de pagamento da cobrança em aberto da assinatura (ou da mais recente). */
+export async function linkDaFatura(env: EnvCobranca, assinatura: string): Promise<string | null> {
+  const r = await asaas<{ data: Cobranca[] }>(env, "GET", `/subscriptions/${assinatura}/payments?limit=10`);
+  const abertas = r.data.filter((p) => p.status === "PENDING" || p.status === "OVERDUE").sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return (abertas[0] ?? r.data[0])?.invoiceUrl ?? null;
+}
+
+/**
+ * Assina (ou troca de plano). Cria o cliente uma vez, cria a assinatura ou atualiza o valor da que existe,
+ * e devolve o link da fatura em aberto para a pessoa pagar.
+ */
+export async function assinar(env: EnvCobranca, emp: EmpresaCobranca, plano: PlanoPago, email: string, ativos: number): Promise<{ link: string | null; trocou: boolean }> {
+  let cliente = emp.asaas_cliente;
   if (!cliente) {
-    const c = await stripe<{ id: string }>(env, "POST", "/customers", {
-      email,
+    const c = await asaas<{ id: string }>(env, "POST", "/customers", {
       name: emp.razao_social,
-      metadata: { empresa_id: emp.id, cnpj: emp.cnpj },
-      preferred_locales: ["pt-BR"],
+      cpfCnpj: emp.cnpj.replace(/\D/g, ""),
+      email,
+      externalReference: emp.id,
     });
     cliente = c.id;
-    await env.APP.prepare("UPDATE assinaturas SET stripe_cliente = ? WHERE empresa_id = ?").bind(cliente, emp.id).run();
+    await env.APP.prepare("UPDATE assinaturas SET asaas_cliente = ? WHERE empresa_id = ?").bind(cliente, emp.id).run();
   }
-  const preco = await precoDoPlano(env, plano);
-  // Quem assina durante o teste só paga quando o teste acaba.
-  const hoje = Date.now();
-  const fimTeste = emp.teste_ate ? new Date(`${emp.teste_ate}T03:00:00Z`).getTime() : 0;
-  const trialEnd = fimTeste - hoje > 2 * 86_400_000 ? Math.floor(fimTeste / 1000) : undefined;
-  const s = await stripe<{ url: string }>(env, "POST", "/checkout/sessions", {
-    mode: "subscription",
-    customer: cliente,
-    client_reference_id: emp.id,
-    locale: "pt-BR",
-    line_items: [{ price: preco, quantity: plano === "negocio" ? Math.max(1, ativos) : 1 }],
-    subscription_data: { metadata: { empresa_id: emp.id, plano }, trial_end: trialEnd },
-    metadata: { empresa_id: emp.id, plano },
-    success_url: `${origem}/e/${emp.id}/plano?ok=assinado`,
-    cancel_url: `${origem}/e/${emp.id}/plano`,
-  });
-  return s.url;
+  const valor = valorDoPlano(plano, ativos);
+  const descricao = `Cálculo em Dia Empresas - plano ${PLANOS[plano].nome}`;
+  let assinatura = emp.asaas_assinatura;
+  if (assinatura) {
+    const atual = await asaas<{ status: string; deleted?: boolean }>(env, "GET", `/subscriptions/${assinatura}`).catch(() => null);
+    if (!atual || atual.deleted || atual.status !== "ACTIVE") assinatura = null;
+  }
+  let trocou = false;
+  if (assinatura) {
+    await asaas(env, "PUT", `/subscriptions/${assinatura}`, { value: valor, description: descricao, updatePendingPayments: true });
+    trocou = true;
+  } else {
+    const s = await asaas<{ id: string }>(env, "POST", "/subscriptions", {
+      customer: cliente,
+      billingType: "UNDEFINED",
+      value: valor,
+      nextDueDate: primeiroVencimento(emp.teste_ate),
+      cycle: "MONTHLY",
+      description: descricao,
+      externalReference: emp.id,
+    });
+    assinatura = s.id;
+  }
+  await env.APP.prepare(
+    `UPDATE assinaturas SET asaas_assinatura = ?, asaas_plano = ?, cancelada_em = NULL,
+       plano = CASE WHEN situacao IN ('ativa', 'atrasada') THEN ? ELSE plano END,
+       atualizado_em = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE empresa_id = ?`,
+  )
+    .bind(assinatura, plano, plano, emp.id)
+    .run();
+  return { link: await linkDaFatura(env, assinatura), trocou };
 }
 
-export async function abrirPortal(env: EnvCobranca, clienteStripe: string, retorno: string): Promise<string> {
-  const s = await stripe<{ url: string }>(env, "POST", "/billing_portal/sessions", { customer: clienteStripe, return_url: retorno, locale: "pt-BR" });
-  return s.url;
+/** Cancela: remove a assinatura no Asaas (sem novas cobranças). O acesso segue até o fim do período pago. */
+export async function cancelar(env: EnvCobranca, empresaId: string, assinatura: string) {
+  await asaas(env, "DELETE", `/subscriptions/${assinatura}`);
+  await env.APP.prepare(
+    `UPDATE assinaturas SET cancelada_em = strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+       situacao = CASE WHEN situacao = 'ativa' AND periodo_ate >= date('now', '-3 hours') THEN 'ativa' WHEN situacao = 'teste' THEN 'teste' ELSE 'cancelada' END,
+       asaas_assinatura = CASE WHEN situacao = 'teste' THEN NULL ELSE asaas_assinatura END,
+       atualizado_em = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE empresa_id = ?`,
+  )
+    .bind(empresaId)
+    .run();
 }
 
 // Webhook ------------------------------------------------------------------------------
 
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-
-/** Confere a assinatura do webhook (cabeçalho Stripe-Signature), com tolerância de 5 minutos. */
-export async function webhookValido(corpo: string, cabecalho: string | null, segredo: string): Promise<boolean> {
-  if (!cabecalho) return false;
-  const partes = Object.fromEntries(cabecalho.split(",").map((p) => p.split("=") as [string, string]));
-  const t = Number(partes.t);
-  const assinaturas = cabecalho.split(",").filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
-  if (!t || !assinaturas.length || Math.abs(Date.now() / 1000 - t) > 300) return false;
-  const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const esperado = hex(await crypto.subtle.sign("HMAC", chave, new TextEncoder().encode(`${t}.${corpo}`)));
-  return assinaturas.some((a) => a.length === esperado.length && a === esperado);
+/** Confere o token do cabeçalho asaas-access-token (comparação em tempo constante). */
+export function tokenValido(recebido: string | null | undefined, esperado: string | undefined): boolean {
+  if (!recebido || !esperado || recebido.length !== esperado.length) return false;
+  let d = 0;
+  for (let i = 0; i < esperado.length; i++) d |= recebido.charCodeAt(i) ^ esperado.charCodeAt(i);
+  return d === 0;
 }
 
-interface AssinaturaStripe {
-  id: string;
-  customer: string;
-  status: string;
-  cancel_at_period_end?: boolean;
-  metadata?: { empresa_id?: string; plano?: string };
-  items: { data: { id: string; current_period_end?: number; price: { lookup_key: string | null } }[] };
-  current_period_end?: number;
-}
-
-const SITUACAO: Record<string, string> = {
-  trialing: "ativa",
-  active: "ativa",
-  past_due: "atrasada",
-  unpaid: "atrasada",
-  incomplete: "atrasada",
-  canceled: "cancelada",
-  incomplete_expired: "cancelada",
-  paused: "atrasada",
+const somaMes = (iso: string) => {
+  const [a, m, d] = iso.split("-").map(Number);
+  const fim = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(); // último dia do mês seguinte
+  return new Date(Date.UTC(a, m, Math.min(d, fim))).toISOString().slice(0, 10);
 };
 
-/** Atualiza a assinatura da empresa a partir da assinatura do Stripe. */
-export async function sincronizarAssinatura(env: EnvCobranca, a: AssinaturaStripe): Promise<string | null> {
-  let empresa = a.metadata?.empresa_id ?? null;
-  if (!empresa) {
-    const r = await env.APP.prepare("SELECT empresa_id FROM assinaturas WHERE stripe_cliente = ?").bind(a.customer).first<{ empresa_id: string }>();
-    empresa = r?.empresa_id ?? null;
-  }
-  if (!empresa) return null;
-  const item = a.items.data[0];
-  const plano = (item?.price.lookup_key && PLANO_DA_LOOKUP[item.price.lookup_key]) || a.metadata?.plano || "essencial";
-  const fim = item?.current_period_end ?? a.current_period_end;
-  const situacao = SITUACAO[a.status] ?? "atrasada";
-  await env.APP.prepare(
-    `UPDATE assinaturas SET plano = CASE WHEN ? = 'cancelada' THEN plano ELSE ? END, situacao = CASE WHEN situacao = 'bloqueada' THEN situacao ELSE ? END,
-       stripe_cliente = ?, stripe_assinatura = ?, periodo_ate = ?, atualizado_em = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE empresa_id = ?`,
-  )
-    .bind(situacao, plano, situacao, a.customer, a.id, fim ? new Date(fim * 1000).toISOString().slice(0, 10) : null, empresa)
-    .run();
-  return empresa;
+export interface EventoAsaas {
+  id: string;
+  event: string;
+  payment?: { id: string; subscription?: string | null; status: string; dueDate: string; externalReference?: string | null };
+  subscription?: { id: string; status?: string; externalReference?: string | null };
 }
 
-/** Trata um evento do Stripe. Devolve uma descrição curta para o log. */
-export async function tratarEvento(env: EnvCobranca, evento: { type: string; data: { object: Record<string, unknown> } }): Promise<string> {
-  const o = evento.data.object;
-  switch (evento.type) {
-    case "checkout.session.completed": {
-      const sub = o.subscription as string | null;
-      if (!sub) return "checkout sem assinatura";
-      const a = await stripe<AssinaturaStripe>(env, "GET", `/subscriptions/${sub}`);
-      return `checkout: ${await sincronizarAssinatura(env, a)}`;
+/** Trata um evento do Asaas. Eventos de outras integrações da mesma conta são ignorados. Devolve uma descrição para o log. */
+export async function tratarEvento(env: EnvCobranca, ev: EventoAsaas): Promise<string> {
+  const assinaturaId = ev.payment?.subscription ?? ev.subscription?.id;
+  if (!assinaturaId) return `ignorado: ${ev.event} sem assinatura`;
+  const a = await env.APP.prepare("SELECT empresa_id, asaas_plano, situacao FROM assinaturas WHERE asaas_assinatura = ?")
+    .bind(assinaturaId)
+    .first<{ empresa_id: string; asaas_plano: string | null; situacao: string }>();
+  if (!a) return `ignorado: assinatura ${assinaturaId} não é desta conta`;
+  const upd = (sql: string, ...v: unknown[]) =>
+    env.APP.prepare(`UPDATE assinaturas SET ${sql}, atualizado_em = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE empresa_id = ? AND situacao <> 'bloqueada'`)
+      .bind(...v, a.empresa_id)
+      .run();
+  switch (ev.event) {
+    case "PAYMENT_CONFIRMED":
+    case "PAYMENT_RECEIVED":
+    case "PAYMENT_RECEIVED_IN_CASH": {
+      const ate = somaMes(ev.payment!.dueDate);
+      await upd("situacao = 'ativa', plano = COALESCE(asaas_plano, plano), periodo_ate = MAX(COALESCE(periodo_ate, ''), ?)", ate);
+      return `pago: ${a.empresa_id} até ${ate}`;
     }
-    case "customer.subscription.created":
-    case "customer.subscription.updated":
-    case "customer.subscription.deleted":
-      return `assinatura: ${await sincronizarAssinatura(env, o as unknown as AssinaturaStripe)}`;
-    case "invoice.paid":
-    case "invoice.payment_failed": {
-      const sub = (o.subscription as string | undefined) ?? ((o.parent as { subscription_details?: { subscription?: string } } | undefined)?.subscription_details?.subscription);
-      if (!sub) return "fatura sem assinatura";
-      const a = await stripe<AssinaturaStripe>(env, "GET", `/subscriptions/${sub}`);
-      return `fatura: ${await sincronizarAssinatura(env, a)}`;
-    }
+    case "PAYMENT_OVERDUE":
+      await upd("situacao = CASE WHEN situacao = 'ativa' THEN 'atrasada' ELSE situacao END");
+      return `atrasada: ${a.empresa_id}`;
+    case "SUBSCRIPTION_DELETED":
+    case "SUBSCRIPTION_INACTIVATED":
+      await upd(
+        "situacao = CASE WHEN situacao = 'teste' THEN 'teste' WHEN situacao = 'ativa' AND periodo_ate >= date('now', '-3 hours') THEN 'ativa' ELSE 'cancelada' END, cancelada_em = COALESCE(cancelada_em, strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+      );
+      return `cancelada: ${a.empresa_id}`;
     default:
-      return `ignorado: ${evento.type}`;
+      return `sem ação: ${ev.event}`;
   }
 }
 
-/** Plano Negócio: a quantidade cobrada acompanha os funcionários ativos (rotina diária). */
-export async function sincronizarQuantidades(env: EnvCobranca) {
-  if (!env.STRIPE_SECRET_KEY) return 0;
+/** Rotina diária: quem cancelou deixa de ter acesso quando o período pago acaba. */
+export async function encerrarCanceladas(env: Env) {
   const r = await env.APP.prepare(
-    `SELECT a.empresa_id, a.stripe_assinatura, (SELECT COUNT(*) FROM funcionarios f WHERE f.empresa_id = a.empresa_id AND f.desligamento IS NULL) AS ativos
-     FROM assinaturas a WHERE a.plano = 'negocio' AND a.situacao = 'ativa' AND a.stripe_assinatura IS NOT NULL`,
-  ).all<{ empresa_id: string; stripe_assinatura: string; ativos: number }>();
+    "UPDATE assinaturas SET situacao = 'cancelada' WHERE cancelada_em IS NOT NULL AND situacao = 'ativa' AND (periodo_ate IS NULL OR periodo_ate < date('now', '-3 hours'))",
+  ).run();
+  return r.meta.changes ?? 0;
+}
+
+/** Plano Negócio: o valor acompanha os funcionários ativos (rotina diária). */
+export async function sincronizarValores(env: EnvCobranca) {
+  if (!env.ASAAS_API_KEY) return 0;
+  const r = await env.APP.prepare(
+    `SELECT a.empresa_id, a.asaas_assinatura, (SELECT COUNT(*) FROM funcionarios f WHERE f.empresa_id = a.empresa_id AND f.desligamento IS NULL) AS ativos
+     FROM assinaturas a WHERE a.asaas_plano = 'negocio' AND a.situacao IN ('ativa', 'atrasada', 'teste') AND a.asaas_assinatura IS NOT NULL AND a.cancelada_em IS NULL`,
+  ).all<{ empresa_id: string; asaas_assinatura: string; ativos: number }>();
   let n = 0;
   for (const x of r.results) {
-    const a = await stripe<AssinaturaStripe & { items: { data: { id: string; quantity: number }[] } }>(env, "GET", `/subscriptions/${x.stripe_assinatura}`);
-    const item = a.items.data[0];
-    const qtd = Math.max(1, x.ativos);
-    if (item && item.quantity !== qtd) {
-      await stripe(env, "POST", `/subscription_items/${item.id}`, { quantity: qtd, proration_behavior: "create_prorations" });
+    const s = await asaas<{ value: number }>(env, "GET", `/subscriptions/${x.asaas_assinatura}`);
+    const valor = valorDoPlano("negocio", x.ativos);
+    if (Math.abs(s.value - valor) > 0.001) {
+      await asaas(env, "PUT", `/subscriptions/${x.asaas_assinatura}`, { value: valor, updatePendingPayments: true });
       n++;
     }
   }
@@ -203,29 +216,23 @@ export async function sincronizarQuantidades(env: EnvCobranca) {
 export interface FaturaResumo {
   id: string;
   cliente: string;
-  email: string | null;
   valor: number;
   situacao: string;
   data: string;
   link: string | null;
 }
 
-/** Últimas faturas para o painel do administrador. */
+/** Últimas cobranças desta integração para o painel do administrador. */
 export async function ultimasFaturas(env: EnvCobranca): Promise<FaturaResumo[] | null> {
-  if (!env.STRIPE_SECRET_KEY) return null;
-  const r = await stripe<{ data: { id: string; customer_name: string | null; customer_email: string | null; amount_due: number; status: string; created: number; hosted_invoice_url: string | null }[] }>(
-    env,
-    "GET",
-    "/invoices",
-    { limit: 25 },
-  );
-  return r.data.map((i) => ({
-    id: i.id,
-    cliente: i.customer_name ?? "—",
-    email: i.customer_email,
-    valor: i.amount_due / 100,
-    situacao: i.status,
-    data: new Date(i.created * 1000).toISOString().slice(0, 10),
-    link: i.hosted_invoice_url,
-  }));
+  if (!env.ASAAS_API_KEY) return null;
+  const r = await asaas<{ data: (Cobranca & { customer: string; subscription?: string })[] }>(env, "GET", "/payments?limit=50");
+  const nomes = new Map<string, string>();
+  const empresas = await env.APP.prepare(
+    "SELECT a.asaas_cliente, COALESCE(e.nome_fantasia, e.razao_social) AS nome FROM assinaturas a JOIN empresas e ON e.id = a.empresa_id WHERE a.asaas_cliente IS NOT NULL",
+  ).all<{ asaas_cliente: string; nome: string }>();
+  for (const e of empresas.results) nomes.set(e.asaas_cliente, e.nome);
+  return r.data
+    .filter((p) => nomes.has(p.customer))
+    .slice(0, 25)
+    .map((p) => ({ id: p.id, cliente: nomes.get(p.customer)!, valor: p.value, situacao: p.status, data: p.dueDate, link: p.invoiceUrl }));
 }
