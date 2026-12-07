@@ -72,6 +72,11 @@ h1{font-size:1.45rem;line-height:1.2;margin:.6rem 0 1rem;letter-spacing:-.01em}h
 .atalhos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin:1rem 0}
 .atalho{display:flex;align-items:center;gap:.55rem;background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.8rem;text-decoration:none;color:var(--tinta);font-weight:600;min-height:52px}
 .atalho .ic{color:var(--azul)}
+.menu-emp{display:flex;gap:.45rem;overflow-x:auto;margin:.2rem -1rem 1rem;padding:0 1rem .35rem;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.menu-emp__i{flex:none;display:inline-flex;align-items:center;gap:.4rem;background:var(--papel);border:1px solid var(--linha);border-radius:999px;padding:.5rem .85rem;text-decoration:none;color:var(--tinta);font-weight:600;font-size:.92rem;white-space:nowrap;min-height:40px}
+.menu-emp__i .ic{color:var(--azul)}
+.menu-emp__i:hover,.menu-emp__i:focus-visible{border-color:var(--azul)}
+@media (min-width:760px){.menu-emp{flex-wrap:wrap;overflow:visible;margin:.2rem 0 1rem;padding:0}}
 .botao{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;background:var(--azul);color:#fff;border:0;border-radius:var(--raio);padding:.8rem 1.2rem;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;min-height:48px}
 .botao:hover{background:var(--azul-e)}.botao--sec{background:var(--papel);color:var(--azul);border:1.5px solid var(--azul)}.botao--sec:hover{background:var(--azul-c)}
 .botao--perigo{background:var(--papel);color:var(--vermelho);border:1.5px solid var(--vermelho)}
@@ -276,6 +281,15 @@ export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioL
   return layout(
     nomeEmpresa(emp),
     html`${migalha("/", "Empresas")}<h1>${nomeEmpresa(emp)}</h1>
+<nav class="menu-emp" aria-label="Menu da empresa">
+<a class="menu-emp__i" href="/e/${emp.id}/ferias">${icone("lista")} Férias</a>
+<a class="menu-emp__i" href="/e/${emp.id}/escalas">${icone("lista")} Escalas e ponto</a>
+<a class="menu-emp__i" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios</a>
+${p.empresa ? html`<a class="menu-emp__i" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
+${p.equipe ? html`<a class="menu-emp__i" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}
+${p.auditoria ? html`<a class="menu-emp__i" href="/e/${emp.id}/historico">${icone("lista")} Histórico de acessos</a>` : ""}
+<a class="menu-emp__i" href="/e/${emp.id}/plano">${icone("chave")} Plano</a>
+</nav>
 ${aviso ? html`<p class="aviso aviso--ok" role="status">${aviso}</p>` : ""}
 ${
   emp.situacao === "teste"
@@ -299,14 +313,6 @@ ${
 }
 ${p.editarPessoas ? html`<div class="acoes"><a class="botao" href="/e/${emp.id}/funcionarios/novo">${icone("mais")} Adicionar funcionário</a>
 <a class="botao botao--sec" href="/e/${emp.id}/funcionarios?todos=1">Ver desligados</a></div>` : ""}
-<h2>Mais</h2><nav class="atalhos">
-<a class="atalho" href="/e/${emp.id}/ferias">${icone("lista")} Férias</a>
-<a class="atalho" href="/e/${emp.id}/escalas">${icone("lista")} Escalas e ponto</a>
-<a class="atalho" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios <span class="selo selo--cinza">${socios.length}</span></a>
-${p.empresa ? html`<a class="atalho" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
-${p.equipe ? html`<a class="atalho" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}
-${p.auditoria ? html`<a class="atalho" href="/e/${emp.id}/historico">${icone("lista")} Histórico de acessos</a>` : ""}
-</nav>
 <p class="mini">Seu acesso: ${PAPEL_NOME[emp.papel]} · Plano: <a href="/e/${emp.id}/plano">${plano.nome}</a></p>`,
     { usuario: u },
   );
