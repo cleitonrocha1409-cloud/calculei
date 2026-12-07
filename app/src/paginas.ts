@@ -11,6 +11,7 @@ import {
   type FuncionarioLinha,
   type Membro,
   PLANOS,
+  recursos,
   type RegistroAuditoria,
   type Salario,
   type Socio,
@@ -66,7 +67,7 @@ h1{font-size:1.45rem;line-height:1.2;margin:.6rem 0 1rem;letter-spacing:-.01em}h
 .lista li+li{border-top:1px solid var(--linha)}
 .lista a.item,.lista .item{display:flex;align-items:center;gap:.75rem;padding:.85rem 1rem;text-decoration:none;color:inherit;min-height:56px}
 .lista a.item:hover{background:#f6f8fb}
-.item__t{flex:1;min-width:0}.item__n{font-weight:650;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item__s{font-size:.88rem;color:var(--tinta-2)}
+.item__t{flex:1;min-width:0}.item__l{display:block;font-size:.88rem;color:var(--tinta-2);margin-top:.15rem}.item__n{font-weight:650;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item__s{font-size:.88rem;color:var(--tinta-2)}
 .item__v{font-weight:650;white-space:nowrap}
 .vazio{padding:1.25rem 1rem;color:var(--tinta-2);text-align:center}
 .atalhos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin:1rem 0}
@@ -103,7 +104,7 @@ details summary{cursor:pointer;font-weight:650;color:var(--azul);padding:.4rem 0
 .centro{max-width:420px;margin:2rem auto}
 .passos{margin:.5rem 0 0;padding-left:1.4rem;display:grid;gap:.3rem}.passos li.ok{color:var(--tinta-2);text-decoration:line-through}
 .planos{display:grid;gap:.75rem}@media(min-width:640px){.planos{grid-template-columns:repeat(3,1fr)}}.planos .cartao+.cartao{margin-top:0}
-.plano{display:grid;gap:.4rem;align-content:start}.preco{font-size:1.6rem;font-weight:800;color:var(--azul)}.preco small{font-size:.9rem;font-weight:600;color:var(--tinta-2)}
+.plano{display:grid;gap:.4rem;align-content:start}.plano__itens{margin:0;padding-left:1.1rem;font-size:.9rem;color:var(--tinta-2);display:grid;gap:.2rem}.preco{font-size:1.6rem;font-weight:800;color:var(--azul)}.preco small{font-size:.9rem;font-weight:600;color:var(--tinta-2)}
 .conversa{display:grid;gap:.6rem;margin:1rem 0}.msg{background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.7rem .9rem;max-width:88%}
 .msg--minha{justify-self:end;background:var(--azul-c);border-color:#c9d4ee}.msg__quem{font-size:.8rem;color:var(--tinta-2);margin-bottom:.2rem}.msg__texto{white-space:pre-wrap}
 textarea{resize:vertical}
@@ -284,6 +285,7 @@ export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioL
 <nav class="menu-emp" aria-label="Menu da empresa">
 <a class="menu-emp__i" href="/e/${emp.id}/ferias">${icone("lista")} Férias</a>
 <a class="menu-emp__i" href="/e/${emp.id}/escalas">${icone("lista")} Escalas e ponto</a>
+${p.verSensivel ? html`<a class="menu-emp__i" href="/e/${emp.id}/transicao-6x1">${icone("lista")} Transição da 6x1</a>` : ""}
 <a class="menu-emp__i" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios</a>
 ${p.empresa ? html`<a class="menu-emp__i" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
 ${p.equipe ? html`<a class="menu-emp__i" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}
@@ -457,8 +459,11 @@ ${campo("dependentes_ir", "Dependentes no IR", o.v ?? { dependentes_ir: 0 }, o.e
 
 // Equipe e auditoria -----------------------------------------------------------
 
-export const telaEquipe = (u: Usuario, emp: Empresa, d: { membros: Membro[]; convites: Convite[] }, o: { aviso?: string; erro?: string } = {}) =>
-  layout(
+export const telaEquipe = (u: Usuario, emp: Empresa, d: { membros: Membro[]; convites: Convite[] }, o: { aviso?: string; erro?: string } = {}) => {
+  const limite = recursos(emp).acessos;
+  const usados = d.membros.length + d.convites.length;
+  const cheio = usados >= limite;
+  return layout(
     "Quem acessa",
     html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Quem acessa</h1>
 ${o.aviso ? html`<p class="aviso aviso--ok" role="status">${o.aviso}</p>` : ""}${o.erro ? html`<p class="aviso aviso--erro" role="alert">${o.erro}</p>` : ""}
@@ -470,13 +475,19 @@ ${d.convites.map(
   (c) => html`<li><div class="item"><span class="item__t"><span class="item__n">${c.email}</span><span class="item__s">${PAPEL_NOME[c.papel]} · convite aguardando o primeiro acesso</span></span>
 <form method="post" action="/e/${emp.id}/equipe/cancelar"><input type="hidden" name="convite" value="${c.id}"><button class="botao botao--sec" type="submit">Cancelar</button></form></div></li>`,
 )}</ul>
-<h2>Dar acesso</h2><form class="f" method="post" action="/e/${emp.id}/equipe"><div class="grade">
+${limite !== Infinity ? html`<p class="mini">${usados} de ${limite} acessos do plano ${PLANOS[emp.plano].nome}, contando você.</p>` : ""}
+${
+  cheio
+    ? html`<p class="aviso">Para dar acesso a mais pessoas, <a href="/e/${emp.id}/plano">mude de plano</a>. O Profissional permite até 5 pessoas; o Negócio, sem limite.</p>`
+    : html`<h2>Dar acesso</h2><form class="f" method="post" action="/e/${emp.id}/equipe"><div class="grade">
 ${campo("email", "E-mail da pessoa", {}, undefined, { tipo: "email", obrig: true, modo: "email" })}
 ${escolha("papel", "Acesso", [["contador", "Contador — vê e altera tudo, menos quem acessa"], ["auxiliar", "Auxiliar — vê a lista, sem dados pessoais"], ["dono", "Dono — acesso total"]], {})}
 </div><button class="botao" type="submit">Dar acesso</button></form>
-<p class="mini">A pessoa entra com o próprio e-mail em app.calculoemdia.com.br.</p>`,
+<p class="mini">A pessoa entra com o próprio e-mail em app.calculoemdia.com.br.</p>`
+}`,
     { usuario: u },
   );
+};
 
 const ACAO_NOME: Record<string, string> = { ver: "Viu", criar: "Cadastrou", alterar: "Alterou", excluir: "Excluiu", exportar: "Exportou", fechar: "Fechou", entrar: "Entrou", desligar: "Desligou", acesso: "Alterou acesso" };
 
@@ -499,7 +510,19 @@ export const telaLimitePlano = (u: Usuario, emp: Empresa) =>
   layout(
     "Limite do plano",
     html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Limite do plano atingido</h1>
-<p>O plano ${PLANOS[emp.plano].nome} permite até ${PLANOS[emp.plano].limite} funcionários ativos. Para adicionar mais, mude de plano.</p>`,
+<p>O plano ${PLANOS[emp.plano].nome} permite até ${PLANOS[emp.plano].limite} funcionários ativos. Para adicionar mais, mude de plano.</p>
+<a class="botao" href="/e/${emp.id}/plano">Ver planos</a>`,
+    { usuario: u },
+  );
+
+/** Ferramenta que o plano atual não inclui. */
+export const telaRecursoPlano = (u: Usuario, emp: Empresa, titulo: string, texto: string, plano: "profissional" | "negocio") =>
+  layout(
+    titulo,
+    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>${titulo}</h1>
+<p>${texto}</p>
+<p>Esta ferramenta faz parte do plano ${PLANOS[plano].nome}${plano === "profissional" ? " e do Negócio" : ""}. Seu plano atual é o ${PLANOS[emp.plano]?.nome ?? emp.plano}.</p>
+${emp.papel === "dono" ? html`<a class="botao" href="/e/${emp.id}/plano">Ver planos</a>` : html`<p class="mini">Só o dono da empresa pode mudar o plano.</p>`}`,
     { usuario: u },
   );
 

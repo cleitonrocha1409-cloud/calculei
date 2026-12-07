@@ -19,12 +19,35 @@ export const permissoes = (p: Papel) => ({
 });
 
 export const PLANOS = {
-  teste: { nome: "Teste grátis", limite: 20 },
-  essencial: { nome: "Essencial", limite: 3, preco: 29 },
-  profissional: { nome: "Profissional", limite: 10, preco: 69 },
-  negocio: { nome: "Negócio", limite: Infinity, preco: 119, extra: 5 }, // R$ 5 por funcionário acima de 20
+  teste: { nome: "Teste grátis", limite: 40 },
+  essencial: { nome: "Essencial", limite: 10, preco: 29 },
+  profissional: { nome: "Profissional", limite: 20, preco: 49 },
+  negocio: { nome: "Negócio", limite: Infinity, preco: 89, incluidos: 40, extra: 5 }, // R$ 5 por funcionário acima de 40
 } as const;
 export type Plano = keyof typeof PLANOS;
+
+/** Ferramentas de cada plano. O teste grátis libera tudo, para a empresa conhecer o Negócio. */
+export interface Recursos {
+  /** Pessoas com acesso à empresa, contando o dono. */
+  acessos: number;
+  /** Planilha da folha para o contador (CSV). */
+  exportarFolha: boolean;
+  /** Histórico de quem acessou e alterou. */
+  historico: boolean;
+  /** Simulador da transição da 6x1 com a equipe toda. */
+  simulador6x1: boolean;
+}
+const RECURSOS: Record<Plano, Recursos> = {
+  teste: { acessos: Infinity, exportarFolha: true, historico: true, simulador6x1: true },
+  essencial: { acessos: 2, exportarFolha: false, historico: false, simulador6x1: false },
+  profissional: { acessos: 5, exportarFolha: true, historico: false, simulador6x1: false },
+  negocio: { acessos: Infinity, exportarFolha: true, historico: true, simulador6x1: true },
+};
+/** Recursos da empresa: com o teste vencido ou a assinatura encerrada, valem os do Essencial. */
+export const recursos = (emp: { plano: string; situacao?: string }): Recursos =>
+  emp.situacao === "expirada" || emp.situacao === "cancelada" ? RECURSOS.essencial : (RECURSOS[emp.plano as Plano] ?? RECURSOS.essencial);
+/** Plano mais barato que libera um recurso. */
+export const planoQueLibera = (r: keyof Omit<Recursos, "acessos">): "profissional" | "negocio" => (RECURSOS.profissional[r] ? "profissional" : "negocio");
 export const TESTE_DIAS = 14;
 
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -120,6 +143,28 @@ export async function listarFuncionarios(env: Env, empresaId: string, incluirDes
   )
     .bind(hoje(), empresaId)
     .all<FuncionarioLinha>();
+  return r.results;
+}
+
+export interface FuncionarioJornada {
+  id: string;
+  nome: string;
+  cargo: string | null;
+  tipo_salario: string;
+  jornada_semanal: number;
+  escala: string;
+  salario: number | null;
+}
+
+/** Funcionários ativos com jornada, escala e salário vigente, para o simulador da 6x1. */
+export async function funcionariosJornada(env: Env, empresaId: string): Promise<FuncionarioJornada[]> {
+  const r = await env.APP.prepare(
+    `SELECT f.id, f.nome, f.cargo, f.tipo_salario, f.jornada_semanal, f.escala,
+       (SELECT s.valor FROM salarios s WHERE s.funcionario_id = f.id AND s.vigencia <= ? ORDER BY s.vigencia DESC, s.criado_em DESC LIMIT 1) AS salario
+     FROM funcionarios f WHERE f.empresa_id = ? AND f.desligamento IS NULL ORDER BY f.nome`,
+  )
+    .bind(hoje(), empresaId)
+    .all<FuncionarioJornada>();
   return r.results;
 }
 

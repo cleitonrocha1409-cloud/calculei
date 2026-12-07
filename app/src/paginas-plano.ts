@@ -6,10 +6,16 @@ import { type Empresa, PLANOS, type Plano } from "./dados";
 import { dataBR, layout, migalha, moeda, nomeEmpresa } from "./paginas";
 
 const PAGOS = ["essencial", "profissional", "negocio"] as const;
-const DESCRICAO: Record<string, string> = {
-  essencial: "Até 3 funcionários",
-  profissional: "Até 10 funcionários",
-  negocio: "Até 20 funcionários; R$ 5 por funcionário a mais",
+const DESCRICAO: Record<string, { faixa: string; itens: string[] }> = {
+  essencial: { faixa: "Até 10 funcionários", itens: ["Folha, holerites, férias e 13º", "Escalas e folha de ponto", "Você e mais 1 pessoa com acesso (o contador, por exemplo)"] },
+  profissional: {
+    faixa: "Até 20 funcionários",
+    itens: ["Tudo do Essencial", "Até 5 pessoas com acesso, cada uma com o seu papel", "Planilha da folha para o contador"],
+  },
+  negocio: {
+    faixa: "Até 40 funcionários; R$ 5 por funcionário a mais",
+    itens: ["Tudo do Profissional", "Acessos sem limite", "Simulador da transição da 6x1 com a equipe toda", "Histórico de quem acessou e alterou"],
+  },
 };
 
 export function telaPlano(u: Usuario, emp: Empresa, ativos: number, o: { aviso?: string; erro?: string; dono: boolean }) {
@@ -45,7 +51,7 @@ ${
         const pl = PLANOS[p];
         const cabe = ativos <= pl.limite;
         const atual = (assinou && emp.plano === p) || (agendada && escolhido === p);
-        return html`<div class="cartao plano"><strong>${pl.nome}</strong><span class="preco">${moeda(valorDoPlano(p, ativos))}<small>/mês</small></span><span class="mini">${DESCRICAO[p]}</span>
+        return html`<div class="cartao plano"><strong>${pl.nome}</strong><span class="preco">${moeda(valorDoPlano(p, ativos))}<small>/mês</small></span><span class="mini"><strong>${DESCRICAO[p].faixa}</strong></span><ul class="plano__itens">${DESCRICAO[p].itens.map((i) => html`<li>${i}</li>`)}</ul>
 ${
   !o.dono
     ? ""

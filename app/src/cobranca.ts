@@ -14,10 +14,10 @@ export const PLANOS_PAGOS = ["essencial", "profissional", "negocio"] as const;
 export type PlanoPago = (typeof PLANOS_PAGOS)[number];
 export const ehPlanoPago = (p: string): p is PlanoPago => (PLANOS_PAGOS as readonly string[]).includes(p);
 
-/** Mensalidade do plano: no Negócio, R$ 119 até 20 funcionários e R$ 5 por funcionário a mais. */
+/** Mensalidade do plano: no Negócio, R$ 89 até 40 funcionários e R$ 5 por funcionário a mais. */
 export function valorDoPlano(plano: PlanoPago, ativos: number): number {
   const p = PLANOS[plano];
-  return p.preco + ("extra" in p ? Math.max(0, ativos - 20) * p.extra : 0);
+  return p.preco + ("extra" in p ? Math.max(0, ativos - p.incluidos) * p.extra : 0);
 }
 
 export class ErroCobranca extends Error {}

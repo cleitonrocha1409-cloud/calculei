@@ -29,6 +29,8 @@ import * as escalas from "./escalas";
 import * as adm from "./admin";
 import * as ta from "./paginas-admin";
 import * as tp from "./paginas-plano";
+import { telaSimulador } from "./paginas-simulador";
+import { simularTransicao } from "./simulador6x1";
 import { type EnvCobranca, type EventoAsaas, ErroCobranca, assinar, cancelar, ehPlanoPago, encerrarCanceladas, linkDaFatura, sincronizarValores, tokenValido, tratarEvento, ultimasFaturas } from "./cobranca";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
 import { conferirPedido, documentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
@@ -404,6 +406,10 @@ app.post("/e/:id/equipe", async (c) => {
   const email = validarEmail(v.email);
   const papel = (PAPEIS as readonly string[]).includes(v.papel ?? "") ? (v.papel as db.Papel) : "contador";
   if (!email) return c.html(t.telaEquipe(u, emp, await db.equipe(c.env, emp.id), { erro: "Confira o e-mail." }), 400);
+  const atual = await db.equipe(c.env, emp.id);
+  const jaTem = atual.membros.some((m) => m.email === email) || atual.convites.some((x) => x.email === email);
+  if (!jaTem && atual.membros.length + atual.convites.length >= db.recursos(emp).acessos)
+    return c.html(t.telaEquipe(u, emp, atual, { erro: "Seu plano não permite mais acessos." }), 403);
   const r = await db.convidar(c.env, emp.id, email, papel, u.id);
   await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "acesso", entidade: "equipe", detalhe: `${email}: ${papel}`, ip_hash: c.get("ip") });
   const msg = r === "membro" ? `${email} já pode acessar a empresa.` : `Pronto. Quando ${email} entrar em app.calculoemdia.com.br com este e-mail, verá a empresa.`;
@@ -426,9 +432,22 @@ app.post("/e/:id/equipe/cancelar", async (c) => {
   return c.redirect(`/e/${emp.id}/equipe`, 303);
 });
 
+app.get("/e/:id/transicao-6x1", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).verSensivel) return negar(c);
+  if (!db.recursos(emp).simulador6x1)
+    return c.html(
+      t.telaRecursoPlano(u, emp, "Transição da 6x1 na sua equipe", "Veja, funcionário por funcionário, quantas horas a equipe perde em dezembro de 2026 e em dezembro de 2027 e quanto custa cobrir com hora extra ou com contratação.", "negocio"),
+    );
+  return c.html(telaSimulador(u, emp, simularTransicao(emp, await db.funcionariosJornada(c.env, emp.id))));
+});
+
 app.get("/e/:id/historico", async (c) => {
   const emp = c.get("empresa");
   if (!db.permissoes(emp.papel).auditoria) return negar(c);
+  if (!db.recursos(emp).historico)
+    return c.html(t.telaRecursoPlano(c.get("usuario"), emp, "Histórico de acessos", "Veja quem entrou, consultou e alterou os dados da empresa, com data e hora.", "negocio"));
   return c.html(t.telaAuditoria(c.get("usuario"), emp, await db.auditoriaDaEmpresa(c.env, emp.id)));
 });
 
@@ -729,6 +748,8 @@ app.get("/e/:id/folha/:fid/planilha.csv", async (c) => {
   const emp = c.get("empresa");
   const u = c.get("usuario");
   if (!db.permissoes(emp.papel).verSensivel) return negar(c);
+  if (!db.recursos(emp).exportarFolha)
+    return c.html(t.telaRecursoPlano(u, emp, "Planilha para o contador", "Baixe a folha do mês numa planilha com cada provento, desconto e encargo por funcionário, pronta para o contador lançar.", "profissional"));
   const folha = await db.obterFolha(c.env, emp.id, c.req.param("fid"));
   if (!folha) return c.html(t.telaNaoEncontrado(u), 404);
   const m = await montarFolha(c.env, emp, folha);

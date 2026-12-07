@@ -29,10 +29,11 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("cobrança no Asaas", () => {
   it("valor dos planos", () => {
-    expect(valorDoPlano("essencial", 2)).toBe(29);
-    expect(valorDoPlano("profissional", 10)).toBe(69);
-    expect(valorDoPlano("negocio", 15)).toBe(119);
-    expect(valorDoPlano("negocio", 27)).toBe(154);
+    expect(valorDoPlano("essencial", 10)).toBe(29);
+    expect(valorDoPlano("profissional", 20)).toBe(49);
+    expect(valorDoPlano("negocio", 25)).toBe(89);
+    expect(valorDoPlano("negocio", 40)).toBe(89);
+    expect(valorDoPlano("negocio", 47)).toBe(124);
   });
   it("primeira cobrança no fim do teste, ou hoje", () => {
     expect(primeiroVencimento("2026-12-20", "2026-12-07")).toBe("2026-12-20");
@@ -102,16 +103,16 @@ describe("cobrança no Asaas", () => {
     const { env, banco } = ambiente();
     banco.db.exec("UPDATE assinaturas SET asaas_assinatura = 'sub_1', asaas_plano = 'negocio', plano = 'negocio', situacao = 'ativa' WHERE empresa_id = 'e1'");
     const cols = (banco.db.prepare("PRAGMA table_info(funcionarios)").all() as { name: string; notnull: number; dflt_value: unknown }[]).filter((c) => c.notnull && c.dflt_value === null && c.name !== "id" && c.name !== "empresa_id");
-    for (let i = 0; i < 23; i++) {
+    for (let i = 0; i < 43; i++) {
       const extras = cols.map((c) => c.name);
       banco.db.prepare(`INSERT INTO funcionarios (id, empresa_id${extras.map((n) => `, ${n}`).join("")}) VALUES (?, 'e1'${extras.map(() => ", ?").join("")})`).run(`f${i}`, ...extras.map((n) => (n === "admissao" ? "2026-01-01" : `x${i}`)));
     }
     const puts: Record<string, unknown>[] = [];
     vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
       if (init.method === "PUT") puts.push(JSON.parse(String(init.body)));
-      return new Response(JSON.stringify({ value: 119 }), { status: 200 });
+      return new Response(JSON.stringify({ value: 89 }), { status: 200 });
     });
     expect(await sincronizarValores(env)).toBe(1);
-    expect(puts[0]).toMatchObject({ value: 134, updatePendingPayments: true });
+    expect(puts[0]).toMatchObject({ value: 104, updatePendingPayments: true });
   });
 });
