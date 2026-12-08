@@ -51,7 +51,7 @@ const CSS = raw(`
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fundo);color:var(--tinta);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--azul)}
-.topo{background:var(--azul);color:#fff}
+.topo{background:var(--azul);color:#fff}.faq-busca{display:grid;gap:.3rem;margin:1.2rem 0 .4rem;font-weight:600}.faq-busca input{font:inherit;padding:.65rem .8rem;border:1px solid var(--linha);border-radius:10px;background:var(--papel)}.faq-tema h2{margin-top:1.6rem}.faq{background:var(--papel);border:1px solid var(--linha);border-radius:10px;margin:.5rem 0;padding:0 1rem}.faq summary{cursor:pointer;font-weight:600;padding:.85rem 0}.faq[open] summary{border-bottom:1px solid var(--linha);margin-bottom:.4rem}.faq p{margin:.6rem 0 .9rem}.tour-luz{position:fixed;z-index:1000;border-radius:12px;box-shadow:0 0 0 9999px rgba(15,23,42,.55);pointer-events:none;transition:all .2s}.tour-caixa{position:fixed;z-index:1001;background:var(--papel);color:var(--tinta);border-radius:12px;padding:1rem 1.1rem;box-shadow:0 10px 30px rgba(0,0,0,.25)}.tour-caixa h2{font-size:1.05rem;margin:.1rem 0 .4rem}.tour-caixa p{margin:0 0 .8rem}.tour-n{font-size:.8rem;color:var(--tinta-2)}.tour-b{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.tour-b .botao{min-height:40px;padding:.5rem .9rem}.tour-pular{background:none;border:0;color:var(--tinta-2);text-decoration:underline;font:inherit;cursor:pointer;margin-right:auto;padding:.4rem 0}@media (prefers-reduced-motion:reduce){.tour-luz{transition:none}}
 .topo__in{max-width:960px;margin:0 auto;padding:.7rem 1rem;display:flex;align-items:center;gap:.75rem;justify-content:space-between}
 .logo{display:inline-flex;align-items:center;gap:.3em;color:#fff;text-decoration:none;font-weight:800;letter-spacing:-.02em;font-size:1.1rem;white-space:nowrap}
 .logo__s{width:1.35em;height:1.35em}.logo__d{background:var(--amarelo);color:var(--azul);padding:0 .14em;margin-left:.15em;border-radius:3px}
@@ -122,7 +122,7 @@ export function layout(titulo: string, corpo: H, o: { usuario?: Usuario | null }
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1f3b7a">
 <title>${titulo} · Cálculo em Dia Empresas</title><link rel="icon" href="https://calculoemdia.com.br/favicon.svg"><style>${CSS}</style></head>
 <body><header class="topo"><div class="topo__in"><a class="logo" href="/">${LOGO}<span>Cálculo<span class="logo__d">em Dia</span></span><span class="logo__p">Empresas</span></a>
-${o.usuario ? html`<nav class="topo__nav"><a href="/mensagens">Fale conosco</a><form method="post" action="/sair"><button type="submit">Sair</button></form></nav>` : ""}</div></header>
+${o.usuario ? html`<nav class="topo__nav"><a href="/ajuda" data-tour="ajuda">Ajuda</a><form method="post" action="/sair"><button type="submit">Sair</button></form></nav>` : ""}</div></header>
 <main>${corpo}</main>
 <script>
 document.querySelectorAll("[data-mascara]").forEach(function(i){i.addEventListener("input",function(){var d=i.value.replace(/\\D/g,"");var t=i.dataset.mascara;
@@ -271,8 +271,43 @@ function primeirosPassos(emp: Empresa, g: { funcionarios: number; escalas: numbe
     [g.membros > 1, "Dar acesso ao contador (opcional)", `/e/${emp.id}/equipe`],
   ];
   const feitos = passos.filter((x) => x[0]).length;
-  return html`<div class="cartao" style="margin-top:.5rem"><strong>Primeiros passos</strong> <span class="mini">${feitos} de ${passos.length}</span>
+  return html`<div class="cartao" data-tour="passos" style="margin-top:.5rem"><strong>Primeiros passos</strong> <span class="mini">${feitos} de ${passos.length}</span>
 <ol class="passos">${passos.map(([ok, texto, href]) => html`<li class="${ok ? "ok" : ""}">${ok ? html`<span>${texto}</span>` : html`<a href="${href}">${texto}</a>`}</li>`)}</ol></div>`;
+}
+
+/** Tour da tela da empresa: abre na primeira visita (ou com ?tour=1) e passa pelos pontos principais. */
+function tourEmpresa(emTeste: boolean) {
+  const passos = [
+    ["menu", "Menu da empresa", "Férias, escalas e ponto, transição da 6x1, sócios, dados da empresa, quem acessa e plano ficam aqui. No celular, deslize para o lado."],
+    ["passos", "Primeiros passos", "Mostra o que falta até a primeira folha fechada. Cada item leva direto à tela certa."],
+    ["funcionario", "Cadastre a equipe", "Para cada funcionário: nome, CPF, admissão, salário e jornada. O resto pode ser completado depois."],
+    ["folha", "Folha do mês", "Abre com todos os funcionários. Lance só o que variou no mês (horas extras, faltas, comissões) e feche para gerar os holerites."],
+    ["transicao", "Transição da 6x1", "Veja, com os dados da sua equipe, quantas horas mudam a partir de 16/12 e quanto custa cobrir com hora extra ou contratação."],
+    ...(emTeste ? [["teste", "Seu teste grátis", "Aqui você acompanha quantos dias faltam e escolhe o plano quando quiser."]] : []),
+    ["ajuda", "Ajuda", "Perguntas frequentes, o tour de novo e o Fale conosco para falar com a equipe."],
+  ];
+  return html`<script>${raw(`(function(){var K="cd-tour-empresa-v1",P=${JSON.stringify(passos)};
+var pedido=/[?&]tour=1/.test(location.search),visto=false;try{visto=localStorage.getItem(K)==="1"}catch(e){}
+if(visto&&!pedido)return;
+var passos=P.filter(function(p){var el=document.querySelector('[data-tour="'+p[0]+'"]');return el&&el.getClientRects().length});
+if(!passos.length)return;
+var i=0,luz=document.createElement("div"),cx=document.createElement("div");luz.className="tour-luz";cx.className="tour-caixa";
+cx.setAttribute("role","dialog");cx.setAttribute("aria-labelledby","tour-t");cx.setAttribute("aria-describedby","tour-d");
+document.body.appendChild(luz);document.body.appendChild(cx);
+function fim(){try{localStorage.setItem(K,"1")}catch(e){}luz.remove();cx.remove();document.removeEventListener("keydown",tecla);removeEventListener("resize",pos);removeEventListener("scroll",pos,true);
+if(pedido&&history.replaceState)history.replaceState(null,"",location.pathname)}
+function alvo(){return document.querySelector('[data-tour="'+passos[i][0]+'"]')}
+function pos(){var el=alvo();if(!el)return;var r=el.getBoundingClientRect(),m=6,w=innerWidth;
+luz.style.top=(r.top-m)+"px";luz.style.left=Math.max(4,r.left-m)+"px";luz.style.width=(Math.min(r.right+m,w-4)-Math.max(4,r.left-m))+"px";luz.style.height=(r.height+2*m)+"px";
+var cw=Math.min(340,w-32),ch=cx.offsetHeight,top=r.bottom+14;if(top+ch>innerHeight-8&&r.top-14-ch>8)top=r.top-14-ch;if(top+ch>innerHeight-8)top=Math.max(8,innerHeight-ch-8);
+cx.style.width=cw+"px";cx.style.top=top+"px";cx.style.left=Math.min(Math.max(16,r.left),w-cw-16)+"px"}
+function mostra(){var p=passos[i],el=alvo();el.scrollIntoView({block:"center",inline:"nearest"});
+cx.innerHTML='<p class="tour-n">'+(i+1)+' de '+passos.length+'</p><h2 id="tour-t">'+p[1]+'</h2><p id="tour-d">'+p[2]+'</p><div class="tour-b"><button type="button" class="tour-pular">Pular tour</button>'+(i?'<button type="button" class="botao botao--sec tour-volta">Voltar</button>':'')+'<button type="button" class="botao tour-vai">'+(i===passos.length-1?'Concluir':'Próximo')+'</button></div>';
+cx.querySelector(".tour-pular").onclick=fim;var v=cx.querySelector(".tour-volta");if(v)v.onclick=function(){i--;mostra()};
+cx.querySelector(".tour-vai").onclick=function(){if(i===passos.length-1)fim();else{i++;mostra()}};
+pos();cx.querySelector(".tour-vai").focus({preventScroll:true})}
+function tecla(e){if(e.key==="Escape")fim()}
+document.addEventListener("keydown",tecla);addEventListener("resize",pos);addEventListener("scroll",pos,true);mostra()})();`)}</script>`;
 }
 
 export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioLinha[], socios: Socio[], aviso?: string, prog?: { funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number }) {
@@ -282,10 +317,10 @@ export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioL
   return layout(
     nomeEmpresa(emp),
     html`${migalha("/", "Empresas")}<h1>${nomeEmpresa(emp)}</h1>
-<nav class="menu-emp" aria-label="Menu da empresa">
+<nav class="menu-emp" aria-label="Menu da empresa" data-tour="menu">
 <a class="menu-emp__i" href="/e/${emp.id}/ferias">${icone("lista")} Férias</a>
 <a class="menu-emp__i" href="/e/${emp.id}/escalas">${icone("lista")} Escalas e ponto</a>
-${p.verSensivel ? html`<a class="menu-emp__i" href="/e/${emp.id}/transicao-6x1">${icone("lista")} Transição da 6x1</a>` : ""}
+${p.verSensivel ? html`<a class="menu-emp__i" data-tour="transicao" href="/e/${emp.id}/transicao-6x1">${icone("lista")} Transição da 6x1</a>` : ""}
 <a class="menu-emp__i" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios</a>
 ${p.empresa ? html`<a class="menu-emp__i" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
 ${p.equipe ? html`<a class="menu-emp__i" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}
@@ -295,7 +330,7 @@ ${p.auditoria ? html`<a class="menu-emp__i" href="/e/${emp.id}/historico">${icon
 ${aviso ? html`<p class="aviso aviso--ok" role="status">${aviso}</p>` : ""}
 ${
   emp.situacao === "teste"
-    ? html`<p class="aviso">${dias > 0 ? html`Teste grátis: faltam <strong>${dias} ${dias === 1 ? "dia" : "dias"}</strong>. <a href="/e/${emp.id}/plano">Ver planos</a>` : html`O teste grátis terminou. <a href="/e/${emp.id}/plano">Escolha um plano</a> para continuar lançando.`}</p>`
+    ? html`<p class="aviso" data-tour="teste">${dias > 0 ? html`Teste grátis: faltam <strong>${dias} ${dias === 1 ? "dia" : "dias"}</strong>. <a href="/e/${emp.id}/plano">Ver planos</a>` : html`O teste grátis terminou. <a href="/e/${emp.id}/plano">Escolha um plano</a> para continuar lançando.`}</p>`
     : emp.situacao === "expirada" || emp.situacao === "cancelada"
       ? html`<p class="aviso">Seus dados estão guardados para consulta. <a href="/e/${emp.id}/plano">Escolha um plano</a> para continuar lançando.</p>`
       : emp.situacao === "atrasada"
@@ -303,7 +338,7 @@ ${
         : ""
 }
 ${prog && !prog.fechadas && p.editarPessoas ? primeirosPassos(emp, prog) : ""}
-<a class="cartao destaque" href="/e/${emp.id}/folha">${icone("lista")}<span><strong>Folha do mês</strong><br><span class="mini">Holerites de todos, encargos e FGTS</span></span></a>
+<a class="cartao destaque" data-tour="folha" href="/e/${emp.id}/folha">${icone("lista")}<span><strong>Folha do mês</strong><br><span class="mini">Holerites de todos, encargos e FGTS</span></span></a>
 <h2>Funcionários <span class="selo">${funcionarios.length}${plano.limite !== Infinity ? ` de ${plano.limite}` : ""}</span></h2>
 ${
   funcionarios.length
@@ -313,9 +348,10 @@ ${
       )}</ul>`
     : html`<div class="lista"><p class="vazio">Nenhum funcionário ainda.</p></div>`
 }
-${p.editarPessoas ? html`<div class="acoes"><a class="botao" href="/e/${emp.id}/funcionarios/novo">${icone("mais")} Adicionar funcionário</a>
+${p.editarPessoas ? html`<div class="acoes"><a class="botao" data-tour="funcionario" href="/e/${emp.id}/funcionarios/novo">${icone("mais")} Adicionar funcionário</a>
 <a class="botao botao--sec" href="/e/${emp.id}/funcionarios?todos=1">Ver desligados</a></div>` : ""}
-<p class="mini">Seu acesso: ${PAPEL_NOME[emp.papel]} · Plano: <a href="/e/${emp.id}/plano">${plano.nome}</a></p>`,
+<p class="mini">Seu acesso: ${PAPEL_NOME[emp.papel]} · Plano: <a href="/e/${emp.id}/plano">${plano.nome}</a></p>
+${tourEmpresa(emp.situacao === "teste")}`,
     { usuario: u },
   );
 }

@@ -30,6 +30,7 @@ import * as adm from "./admin";
 import * as ta from "./paginas-admin";
 import * as tp from "./paginas-plano";
 import { telaSimulador } from "./paginas-simulador";
+import { telaAjuda } from "./paginas-ajuda";
 import { simularTransicao } from "./simulador6x1";
 import { type EnvCobranca, type EventoAsaas, ErroCobranca, assinar, cancelar, ehPlanoPago, encerrarCanceladas, linkDaFatura, sincronizarValores, tokenValido, tratarEvento, ultimasFaturas } from "./cobranca";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
@@ -1111,6 +1112,11 @@ const avisarAdmins = async (env: Env, assunto: string, de: string, texto: string
   await enviarEmail(env, para, `Nova mensagem: ${assunto}`, `${de} escreveu:\n\n${texto}\n\nhttps://app.calculoemdia.com.br/admin/mensagens/${conversaId}`,
     `<p><strong>${esc(de)}</strong> escreveu:</p><blockquote style="border-left:3px solid #ffe27a;padding-left:.8rem;white-space:pre-wrap">${esc(texto)}</blockquote><p><a href="https://app.calculoemdia.com.br/admin/mensagens/${conversaId}">Responder no painel</a></p>`);
 };
+
+app.get("/ajuda", async (c) => {
+  const u = c.get("usuario");
+  return c.html(telaAjuda(u, await db.empresasDoUsuario(c.env, u.id), c.env.WHATSAPP));
+});
 
 app.get("/mensagens", async (c) => {
   const u = c.get("usuario");
