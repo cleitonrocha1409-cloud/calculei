@@ -39,7 +39,7 @@ export const AJUDA: Tema[] = [
         id: "por-onde-comecar",
         p: "Por onde eu começo?",
         r: [
-          "São três passos: confira os dados da empresa (regime de tributação e se há acordo de 42 horas), cadastre os funcionários e abra a folha do mês. A lista de primeiros passos na tela da empresa mostra o que falta.",
+          "São três passos: confira os dados da empresa (regime de tributação e se há acordo de 42 horas), cadastre os funcionários e abra a folha do mês. A lista de primeiros passos, no Início da empresa, mostra o que falta. Todas as telas ficam no menu da empresa: à esquerda no computador e no botão Menu no celular.",
           "Para ver o tour da tela da empresa de novo, use o botão no topo desta página.",
         ],
       },
@@ -82,6 +82,7 @@ export const AJUDA: Tema[] = [
         p: "O sistema calcula 13º e férias?",
         r: [
           "Sim. O 13º sai em lote para todos, na 1ª e na 2ª parcela. As férias são calculadas por funcionário, com abono e adiantamento do 13º quando houver, e geram o recibo.",
+          "Ao programar férias, a data de pagamento já vem preenchida com 2 dias úteis antes do início, considerando fins de semana e feriados nacionais. Você pode mudar se precisar.",
         ],
       },
       {

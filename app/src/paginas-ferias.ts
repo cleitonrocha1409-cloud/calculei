@@ -4,7 +4,14 @@ import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
 import type { Usuario } from "./acesso";
 import { type Empresa, permissoes } from "./dados";
 import type { Periodo, SituacaoPeriodo } from "./ferias";
-import { campo, dataBR, icone, layout, migalha, moeda, nomeEmpresa, resumoErros } from "./paginas";
+import { feriadosNacionais } from "../../src/lib/trabalhista/holerite";
+
+/** Feriados nacionais deste ano e dos dois seguintes, para a tela calcular a data de pagamento. */
+const feriadosProximos = () => {
+  const a = new Date().getUTCFullYear();
+  return [a, a + 1, a + 2].flatMap(feriadosNacionais);
+};
+import { campo, dataBR, icone, layout, migalha, moeda, resumoErros } from "./paginas";
 
 type Valores = Record<string, string | number | null | undefined>;
 
@@ -28,57 +35,146 @@ export interface RegistroTela {
   dias: number | null;
   abono_dias: number;
   liquido: number;
+  pagamento: string | null;
 }
 
-const periodoTexto = (p: Periodo) => `${dataBR(p.inicio)} a ${dataBR(p.fim)}`;
+const somarDias = (iso: string, n: number) => {
+  const x = new Date(`${iso}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+};
 
-function frase(p: Periodo, hoje: string) {
-  switch (p.situacao) {
-    case "vencida":
-      return html`Período ${periodoTexto(p)}: <strong>${p.saldo} dias não concedidos no prazo</strong>. Os dias fora do prazo são pagos em dobro.`;
-    case "atencao":
-    case "a-programar":
-      return html`Período ${periodoTexto(p)} · ${p.saldo} dias · <strong>começar até ${dataBR(p.limiteInicio)}</strong>`;
-    case "em-aquisicao":
-      return html`Completa o período em ${dataBR(p.fim)}${p.inicio <= hoje ? "" : ""}`;
-    default:
-      return html`Todos os períodos concedidos`;
-  }
+type Cel = ReturnType<typeof html> | string;
+interface Linha {
+  busca: string;
+  celulas: Cel[];
+  /** Versão do celular: título, linha de apoio, valor à direita e ação. */
+  titulo: Cel;
+  sub: Cel;
+  lado?: Cel;
+  acao?: Cel;
+}
+
+const NUM = /^(Saldo|Dias|Líquido)$/;
+
+/** Tabela no computador e lista no celular, com o mesmo conteúdo. */
+function tabela(colunas: string[], linhas: Linha[], vazio: string) {
+  if (!linhas.length) return html`<div class="lista"><p class="vazio">${vazio}</p></div>`;
+  return html`<div class="tabela-func"><table class="tabela"><thead><tr>${colunas.map((c) => html`<th scope="col" class="${NUM.test(c) ? "num" : ""}">${c}</th>`)}</tr></thead><tbody>${linhas.map(
+    (l) => html`<tr data-busca="${l.busca}">${l.celulas.map((c, i) => html`<td class="${NUM.test(colunas[i] ?? "") ? "num" : ""}">${c}</td>`)}</tr>`,
+  )}</tbody></table></div>
+<ul class="lista lista-func">${linhas.map(
+    (l) => html`<li data-busca="${l.busca}"><div class="item"><span class="item__t"><span class="item__n">${l.titulo}</span><span class="item__s">${l.sub}</span></span>${l.lado ? html`<span class="item__v">${l.lado}</span>` : ""}</div>${l.acao ? html`<div class="item__acao">${l.acao}</div>` : ""}</li>`,
+  )}</ul>`;
 }
 
 export function telaFerias(u: Usuario, emp: Empresa, linhas: LinhaFerias[], registros: RegistroTela[], hoje: string, aviso?: string) {
   const pode = permissoes(emp.papel).editarPessoas;
-  const ordem: SituacaoPeriodo[] = ["vencida", "atencao", "a-programar", "em-aquisicao", "quitado"];
-  const ord = [...linhas].sort((a, b) => ordem.indexOf(a.principal?.situacao ?? "quitado") - ordem.indexOf(b.principal?.situacao ?? "quitado"));
-  const alerta = linhas.filter((l) => l.principal && (l.principal.situacao === "vencida" || l.principal.situacao === "atencao")).length;
+  const b = `/e/${emp.id}`;
+  const busca = (n: string, extra = "") => `${n} ${extra}`.toLowerCase();
+  const peso: Record<string, number> = { vencida: 0, atencao: 1, "a-programar": 2 };
+  const precisam = linhas
+    .filter((l) => l.principal && l.principal.situacao in peso)
+    .sort((x, y) => peso[x.principal!.situacao] - peso[y.principal!.situacao] || x.principal!.limiteInicio.localeCompare(y.principal!.limiteInicio));
+  const tranquilos = linhas
+    .filter((l) => !l.principal || !(l.principal.situacao in peso))
+    .sort((x, y) => (x.principal?.fim ?? "9").localeCompare(y.principal?.fim ?? "9"));
+  const comFim = registros.filter((r) => r.gozo_inicio && r.dias).map((r) => ({ ...r, fim: somarDias(r.gozo_inicio!, r.dias! - 1) }));
+  const programadas = comFim.filter((r) => r.fim >= hoje).sort((x, y) => x.gozo_inicio!.localeCompare(y.gozo_inicio!));
+  const historico = comFim.filter((r) => r.fim < hoje);
+  const btnProgramar = (id: string) => html`<a class="botao botao--sec botao--peq" href="${b}/ferias/novo?f=${id}">Programar</a>`;
+  const excluir = (id: string) =>
+    pode
+      ? html`<form method="post" action="${b}/ferias/${id}/excluir" data-confirma="Excluir este registro de férias?" class="inline"><button class="link-perigo" type="submit">Excluir</button></form>`
+      : "";
+  const recibo = (id: string) => html`<a href="${b}/ferias/${id}/recibo" target="_blank">Recibo</a> ${excluir(id)}`;
+  const periodoCurto = (p: Periodo) => `${dataBR(p.inicio)} a ${dataBR(p.fim)}`;
+  const selo = (p: Periodo) => html`<span class="selo ${SELO[p.situacao][1]}">${SELO[p.situacao][0]}</span>`;
+  const emFerias = (r: { gozo_inicio: string | null; fim: string }) => r.gozo_inicio! <= hoje && r.fim >= hoje;
+  const nomeCargo = (f: { nome: string; cargo: string | null }) => html`${f.nome}${f.cargo ? html`<br><span class="mini">${f.cargo}</span>` : ""}`;
+  const diasTexto = (r: { dias: number | null; abono_dias: number }) => `${r.dias}${r.abono_dias ? ` + ${r.abono_dias} vendidos` : ""}`;
   return layout(
     "Férias",
-    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Férias</h1>
+    html`<h1>Férias</h1>
 ${aviso ? html`<p class="aviso aviso--ok" role="status">${aviso}</p>` : ""}
-${alerta ? html`<p class="aviso">${alerta} ${alerta === 1 ? "funcionário precisa" : "funcionários precisam"} de férias nos próximos 60 dias ou já passou do prazo.</p>` : ""}
-<ul class="lista">${
-      ord.length
-        ? ord.map(({ f, principal }) => {
-            const s = SELO[principal?.situacao ?? "quitado"];
-            return html`<li><div class="item"><span class="item__t"><span class="item__n">${f.nome}</span>
-<span class="item__s">${principal ? frase(principal, hoje) : "Todos os períodos concedidos"}</span></span>
-<span class="selo ${s[1]}">${s[0]}</span></div>
-${pode && principal && principal.situacao !== "em-aquisicao" ? html`<div style="padding:0 1rem .8rem"><a class="botao botao--sec" href="/e/${emp.id}/ferias/novo?f=${f.id}">Programar férias</a></div>` : ""}</li>`;
-          })
-        : html`<li class="vazio">Nenhum funcionário ativo.</li>`
-    }</ul>
+<nav class="abas" aria-label="Seções de férias">
+<a class="aba" href="#precisam">Precisam de férias <span class="aba__n">${precisam.length}</span></a>
+<a class="aba" href="#programadas">Programadas <span class="aba__n">${programadas.length}</span></a>
+<a class="aba" href="#aquisicao">Em aquisição <span class="aba__n">${tranquilos.length}</span></a>
+<a class="aba" href="#historico">Histórico <span class="aba__n">${historico.length}</span></a></nav>
+${
+  linhas.length > 5
+    ? html`<label class="busca"><span class="sr">Buscar funcionário</span>${icone("lupa")}<input type="search" id="busca-func" placeholder="Buscar funcionário" autocomplete="off"></label><p class="mini" id="busca-vazio" hidden>Nenhum funcionário com esse nome.</p>`
+    : ""
+}
+
+<section id="precisam"><h2>Precisam de férias</h2>
+<p class="mini">Vencidas e as que precisam começar primeiro aparecem no topo.</p>
+${tabela(
+  ["Funcionário", "Período aquisitivo", "Saldo", "Começar até", "Situação", ""],
+  precisam.map(({ f, principal }) => {
+    const p = principal!;
+    const prazo = p.situacao === "vencida" ? html`<strong class="txt-erro">prazo passou</strong>` : dataBR(p.limiteInicio);
+    return {
+      busca: busca(f.nome, f.cargo ?? ""),
+      celulas: [nomeCargo(f), periodoCurto(p), `${p.saldo} dias`, prazo, selo(p), pode ? btnProgramar(f.id) : ""],
+      titulo: f.nome,
+      sub: html`${selo(p)} ${p.saldo} dias · ${p.situacao === "vencida" ? "prazo passou" : `começar até ${dataBR(p.limiteInicio)}`}`,
+      acao: pode ? btnProgramar(f.id) : undefined,
+    };
+  }),
+  "Ninguém precisa de férias agora.",
+)}
+${precisam.some((l) => l.principal!.situacao === "vencida") ? html`<p class="mini">Férias concedidas fora do prazo são pagas em dobro (CLT, art. 137).</p>` : ""}
+</section>
+
+<section id="programadas"><h2>Programadas e em andamento</h2>
+${tabela(
+  ["Funcionário", "Férias", "Dias", "Pagar até", "Líquido", ""],
+  programadas.map((r) => {
+    const nome = html`${r.nome}${emFerias(r) ? html` <span class="selo selo--verde">Em férias</span>` : ""}`;
+    return {
+      busca: busca(r.nome),
+      celulas: [nome, `${dataBR(r.gozo_inicio)} a ${dataBR(r.fim)}`, diasTexto(r), r.pagamento ? dataBR(r.pagamento) : "—", moeda(r.liquido), recibo(r.id)],
+      titulo: nome,
+      sub: `${dataBR(r.gozo_inicio)} a ${dataBR(r.fim)} · ${diasTexto(r)} dias${r.pagamento ? ` · pagar até ${dataBR(r.pagamento)}` : ""}`,
+      lado: moeda(r.liquido),
+      acao: recibo(r.id),
+    };
+  }),
+  "Nenhuma férias programada.",
+)}
+</section>
+
+<section id="aquisicao"><details class="secao"><summary><h2>Em aquisição <span class="aba__n">${tranquilos.length}</span></h2></summary>
+<p class="mini">Ainda não completaram 12 meses desde o último período, ou já tiraram todas as férias devidas.</p>
+${tabela(
+  ["Funcionário", "Situação"],
+  tranquilos.map(({ f, principal: p }) => {
+    const texto = p && p.situacao === "em-aquisicao" ? `Completa o período em ${dataBR(p.fim)}` : "Todos os períodos concedidos";
+    return { busca: busca(f.nome, f.cargo ?? ""), celulas: [nomeCargo(f), texto], titulo: f.nome, sub: texto };
+  }),
+  "Nenhum funcionário nesta situação.",
+)}</details></section>
+
+<section id="historico"><details class="secao"><summary><h2>Histórico <span class="aba__n">${historico.length}</span></h2></summary>
+${tabela(
+  ["Funcionário", "Férias", "Dias", "Líquido", ""],
+  historico.map((r) => ({
+    busca: busca(r.nome),
+    celulas: [r.nome, `${dataBR(r.gozo_inicio)} a ${dataBR(r.fim)}`, diasTexto(r), moeda(r.liquido), recibo(r.id)],
+    titulo: r.nome,
+    sub: `${dataBR(r.gozo_inicio)} a ${dataBR(r.fim)} · ${diasTexto(r)} dias`,
+    lado: moeda(r.liquido),
+    acao: recibo(r.id),
+  })),
+  "Nenhuma férias concluída ainda.",
+)}</details></section>
 <p class="mini">O prazo considera 30 dias por período. Faltas injustificadas no período aquisitivo podem reduzir os dias (CLT, art. 130).</p>
-<h2>Férias registradas</h2>
-<ul class="lista">${
-      registros.length
-        ? registros.map(
-            (r) => html`<li><div class="item"><span class="item__t"><span class="item__n">${r.nome}</span>
-<span class="item__s">${dataBR(r.gozo_inicio)} · ${r.dias} dias${r.abono_dias ? ` + ${r.abono_dias} vendidos` : ""} · <a href="/e/${emp.id}/ferias/${r.id}/recibo" target="_blank">Recibo</a></span></span>
-<span class="item__v">${moeda(r.liquido)}</span></div>
-${pode ? html`<form method="post" action="/e/${emp.id}/ferias/${r.id}/excluir" data-confirma="Excluir este registro de férias?" style="padding:0 1rem .8rem"><button class="botao botao--perigo" type="submit">Excluir registro</button></form>` : ""}</li>`,
-          )
-        : html`<li class="vazio">Nenhuma férias registrada ainda.</li>`
-    }</ul>`,
+<script>${raw(`(function(){var b=document.getElementById("busca-func");if(!b)return;var v=document.getElementById("busca-vazio");
+var tira=function(s){return s.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"")};
+b.addEventListener("input",function(){var q=tira(b.value.trim()),n=0;if(q)document.querySelectorAll("details.secao").forEach(function(d){d.open=true});
+document.querySelectorAll("[data-busca]").forEach(function(e){var ok=!q||tira(e.dataset.busca).indexOf(q)>=0;e.hidden=!ok;if(ok)n++});v.hidden=n>0})})();`)}</script>`,
     { usuario: u },
   );
 }
@@ -102,7 +198,7 @@ export function telaNovaFerias(
     )}</select></label>
 ${campo("inicio", "Início das férias", v, erros, { tipo: "date", obrig: true })}
 ${campo("dias", "Dias de descanso", { ...v, dias: v.dias ?? 30 }, erros, { modo: "numeric", obrig: true })}
-${campo("pagamento", "Data do pagamento", v, erros, { tipo: "date", dica: "(até 2 dias antes do início)" })}
+${campo("pagamento", "Data do pagamento", v, erros, { tipo: "date", dica: "(2 dias úteis antes do início; preenchida sozinha)" })}
 ${campo("media", "Média de variáveis", v, erros, { modo: "decimal", dica: "(R$ por mês; vem das folhas fechadas)" })}
 <label class="marcar cheia"><input type="checkbox" name="vender" value="1" ${v.vender ? raw("checked") : ""}> Vender 10 dias (abono pecuniário)</label>
 ${erros?.vender ? html`<span class="erro">${erros.vender}</span>` : ""}
@@ -120,7 +216,12 @@ ${
 ${[...previa.avisos, ...previa.doc.avisos].map((a) => html`<p class="mini">• ${a}</p>`)}</div>`
     : html`<p class="mini">Toque em <strong>Calcular</strong> para ver o recibo antes de registrar.</p>`
 }
-<p class="mini">${icone("lista")} Depois de registrar, as férias entram no controle e o recibo fica disponível para imprimir.</p>`,
+<p class="mini">${icone("lista")} Depois de registrar, as férias entram no controle e o recibo fica disponível para imprimir.</p>
+<script>${raw(`(function(){var F=${JSON.stringify(feriadosProximos())},i=document.querySelector('input[name="inicio"]'),p=document.querySelector('input[name="pagamento"]');if(!i||!p)return;
+var mexeu=false;p.addEventListener("input",function(){mexeu=true});
+function util(s){var w=new Date(s+"T12:00:00Z").getUTCDay();return w!==0&&w!==6&&F.indexOf(s)<0}
+function antes(s){var t=new Date(s+"T12:00:00Z").getTime(),n=0,x;while(n<2){t-=864e5;x=new Date(t).toISOString().slice(0,10);if(util(x))n++}return x}
+i.addEventListener("change",function(){if(!mexeu&&/^\\d{4}-\\d{2}-\\d{2}$/.test(i.value))p.value=antes(i.value)})})();`)}</script>`,
     { usuario: u },
   );
 }

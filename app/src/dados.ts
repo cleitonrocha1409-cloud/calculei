@@ -156,11 +156,13 @@ export interface FuncionarioLinha {
   admissao: string;
   desligamento: string | null;
   salario: number | null;
+  escala: string;
+  tipo_salario: string;
 }
 
 export async function listarFuncionarios(env: Env, empresaId: string, incluirDesligados = false): Promise<FuncionarioLinha[]> {
   const r = await env.APP.prepare(
-    `SELECT f.id, f.nome, f.cargo, f.admissao, f.desligamento,
+    `SELECT f.id, f.nome, f.cargo, f.admissao, f.desligamento, f.escala, f.tipo_salario,
        (SELECT s.valor FROM salarios s WHERE s.funcionario_id = f.id AND s.vigencia <= ? ORDER BY s.vigencia DESC, s.criado_em DESC LIMIT 1) AS salario
      FROM funcionarios f WHERE f.empresa_id = ? ${incluirDesligados ? "" : "AND f.desligamento IS NULL"}
      ORDER BY f.desligamento IS NOT NULL, f.nome`,

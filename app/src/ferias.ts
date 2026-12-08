@@ -70,6 +70,22 @@ export function periodoPrincipal(ps: Periodo[]): Periodo | null {
   return null;
 }
 
+/** Dia útil: segunda a sexta, fora dos feriados nacionais. */
+const diaUtil = (s: string) => {
+  const w = d(s).getUTCDay();
+  return w !== 0 && w !== 6 && !feriadosNacionais(Number(s.slice(0, 4))).includes(s);
+};
+
+/** Data de pagamento das férias: 2 dias úteis antes do início (CLT, art. 145, com folga para a compensação bancária). */
+export function pagamentoFerias(inicio: string): string {
+  let x = inicio;
+  for (let n = 0; n < 2; ) {
+    x = somar(x, -1);
+    if (diaUtil(x)) n++;
+  }
+  return x;
+}
+
 export interface PedidoFerias {
   aquisitivoInicio: string;
   inicioGozo: string;
@@ -106,6 +122,8 @@ export function conferirPedido(p: PedidoFerias, periodo: Periodo, escala: string
   };
   if (repouso(somar(p.inicioGozo, 1)) || repouso(somar(p.inicioGozo, 2)))
     avisos.push("As férias não podem começar nos 2 dias que antecedem feriado ou o repouso semanal (CLT, art. 134, § 3º). Confira a data de início.");
+  if (p.pagamento && p.pagamento > somar(p.inicioGozo, -2))
+    avisos.push("O pagamento das férias deve ser feito até 2 dias antes do início (CLT, art. 145). Fora do prazo, a remuneração é devida em dobro.");
   if (p.inicioGozo > periodo.limiteInicio)
     avisos.push("Este gozo termina depois do período concessivo: os dias fora do prazo são pagos em dobro (CLT, art. 137).");
   if (p.adiantar13 && !/^\d{4}-0[1-6]/.test(p.inicioGozo))

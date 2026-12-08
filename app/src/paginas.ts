@@ -16,8 +16,10 @@ import {
   type Salario,
   type Socio,
   permissoes,
+  arquivada,
 } from "./dados";
 import { UFS } from "./validacao";
+import { contexto } from "./contexto";
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString>;
 type Valores = Record<string, string | number | null | undefined>;
@@ -40,6 +42,17 @@ const ICONES = {
   mais: '<path d="M12 5v14M5 12h14"/>',
   voltar: '<path d="m15 18-6-6 6-6"/>',
   socio: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  casa: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  folha: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  grafico: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+  escudo: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  cartao: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  ajuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/>',
+  trocar: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
+  baixo: '<path d="m6 9 6 6 6-6"/>',
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
 };
 export const icone = (n: keyof typeof ICONES) =>
   raw(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`);
@@ -52,7 +65,7 @@ const CSS = raw(`
 body{margin:0;background:var(--fundo);color:var(--tinta);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--azul)}
 .topo{background:var(--azul);color:#fff}.faq-busca{display:grid;gap:.3rem;margin:1.2rem 0 .4rem;font-weight:600}.faq-busca input{font:inherit;padding:.65rem .8rem;border:1px solid var(--linha);border-radius:10px;background:var(--papel)}.faq-tema h2{margin-top:1.6rem}.faq{background:var(--papel);border:1px solid var(--linha);border-radius:10px;margin:.5rem 0;padding:0 1rem}.faq summary{cursor:pointer;font-weight:600;padding:.85rem 0}.faq[open] summary{border-bottom:1px solid var(--linha);margin-bottom:.4rem}.faq p{margin:.6rem 0 .9rem}.tour-luz{position:fixed;z-index:1000;border-radius:12px;box-shadow:0 0 0 9999px rgba(15,23,42,.55);pointer-events:none;transition:all .2s}.tour-caixa{position:fixed;z-index:1001;background:var(--papel);color:var(--tinta);border-radius:12px;padding:1rem 1.1rem;box-shadow:0 10px 30px rgba(0,0,0,.25)}.tour-caixa h2{font-size:1.05rem;margin:.1rem 0 .4rem}.tour-caixa p{margin:0 0 .8rem}.tour-n{font-size:.8rem;color:var(--tinta-2)}.tour-b{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.tour-b .botao{min-height:40px;padding:.5rem .9rem}.tour-pular{background:none;border:0;color:var(--tinta-2);text-decoration:underline;font:inherit;cursor:pointer;margin-right:auto;padding:.4rem 0}@media (prefers-reduced-motion:reduce){.tour-luz{transition:none}}
-.topo__in{max-width:960px;margin:0 auto;padding:.7rem 1rem;display:flex;align-items:center;gap:.75rem;justify-content:space-between}
+.topo__in{max-width:1200px;margin:0 auto;padding:.7rem 1rem;display:flex;align-items:center;gap:.75rem;justify-content:space-between}
 .logo{display:inline-flex;align-items:center;gap:.3em;color:#fff;text-decoration:none;font-weight:800;letter-spacing:-.02em;font-size:1.1rem;white-space:nowrap}
 .logo__s{width:1.35em;height:1.35em}.logo__d{background:var(--amarelo);color:var(--azul);padding:0 .14em;margin-left:.15em;border-radius:3px}
 .logo__p{font-weight:600;font-size:.78rem;opacity:.85;margin-left:.35rem;letter-spacing:0}
@@ -73,11 +86,27 @@ h1{font-size:1.45rem;line-height:1.2;margin:.6rem 0 1rem;letter-spacing:-.01em}h
 .atalhos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.6rem;margin:1rem 0}
 .atalho{display:flex;align-items:center;gap:.55rem;background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.8rem;text-decoration:none;color:var(--tinta);font-weight:600;min-height:52px}
 .atalho .ic{color:var(--azul)}
-.menu-emp{display:flex;gap:.45rem;overflow-x:auto;margin:.2rem -1rem 1rem;padding:0 1rem .35rem;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
-.menu-emp__i{flex:none;display:inline-flex;align-items:center;gap:.4rem;background:var(--papel);border:1px solid var(--linha);border-radius:999px;padding:.5rem .85rem;text-decoration:none;color:var(--tinta);font-weight:600;font-size:.92rem;white-space:nowrap;min-height:40px}
-.menu-emp__i .ic{color:var(--azul)}
-.menu-emp__i:hover,.menu-emp__i:focus-visible{border-color:var(--azul)}
-@media (min-width:760px){.menu-emp{flex-wrap:wrap;overflow:visible;margin:.2rem 0 1rem;padding:0}}
+main.main--casca{max-width:1200px;padding:0 0 4rem}
+.lateral{display:none}.casca__c{padding:0 1rem;min-width:0}
+.menu-m{position:sticky;top:0;z-index:50;margin:0 -1rem 1rem;background:var(--papel);border-bottom:1px solid var(--linha)}
+.menu-m>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.55rem 1rem;min-height:58px;color:var(--tinta)}
+.menu-m>summary::-webkit-details-marker{display:none}
+.menu-m__t{display:grid;min-width:0}.menu-m__emp{font-size:.8rem;color:var(--tinta-2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.menu-m__pag{font-weight:750;font-size:1rem}
+.menu-m__b{flex:none;display:inline-flex;align-items:center;gap:.3rem;border:1.5px solid var(--azul);color:var(--azul);border-radius:999px;padding:.4rem .85rem;font-weight:700;font-size:.92rem}
+.menu-m[open] .menu-m__b{background:var(--azul);color:#fff}.menu-m[open] .menu-m__b .ic{transform:rotate(180deg)}
+.menu-m__p{position:absolute;left:0;right:0;top:100%;background:var(--papel);border-bottom:1px solid var(--linha);box-shadow:0 14px 28px rgba(15,23,42,.14);padding:.25rem 1rem 1rem;max-height:calc(100vh - 130px);overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:0 1rem;align-content:start}
+@media (max-width:400px){.menu-m__p{grid-template-columns:1fr}}
+.nav__g ul{list-style:none;margin:0;padding:0}
+.nav__t{font-size:.78rem;font-weight:700;color:var(--tinta-2);margin:.85rem .6rem .2rem}
+.nav__i{display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;border-radius:8px;text-decoration:none;color:var(--tinta);font-weight:600;font-size:.95rem;min-height:44px}
+.nav__i .ic{color:var(--tinta-2)}.nav__i:hover{background:#f2f5f9}
+.nav__i[aria-current=page]{background:var(--azul-c);color:var(--azul);box-shadow:inset 3px 0 0 var(--azul)}.nav__i[aria-current=page] .ic{color:var(--azul)}
+.nav__plano{display:inline-block;margin:1rem .6rem .2rem;padding:.45rem .7rem;border-radius:8px;background:#fffbea;border:1px solid #f0d77a;color:#6b5200;font-size:.84rem;font-weight:700;text-decoration:none}
+.menu-m__rodape{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;border-top:1px solid var(--linha);margin-top:.75rem;padding-top:.75rem}.menu-m__rodape .nav__plano{margin:0}.menu-m__rodape a:not(.nav__plano){font-size:.9rem;display:inline-flex;gap:.3rem;align-items:center}
+.nav__emp{padding:.35rem .6rem .1rem;display:grid;gap:.15rem}.nav__emp strong{font-size:1rem;line-height:1.25}.nav__emp a{font-size:.82rem;display:inline-flex;align-items:center;gap:.3rem}
+@media (min-width:960px){main.main--casca{padding:1.25rem 1.25rem 4rem}.casca{display:grid;grid-template-columns:236px minmax(0,1fr);gap:1.75rem;align-items:start}
+.lateral{display:block;position:sticky;top:1rem;background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.75rem .5rem;max-height:calc(100vh - 2rem);overflow:auto}
+.casca__c{padding:0}.menu-m{display:none}}
 .botao{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;background:var(--azul);color:#fff;border:0;border-radius:var(--raio);padding:.8rem 1.2rem;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;min-height:48px}
 .botao:hover{background:var(--azul-e)}.botao--sec{background:var(--papel);color:var(--azul);border:1.5px solid var(--azul)}.botao--sec:hover{background:var(--azul-c)}
 .botao--perigo{background:var(--papel);color:var(--vermelho);border:1.5px solid var(--vermelho)}
@@ -112,9 +141,108 @@ textarea{resize:vertical}
 .lista details>summary{list-style:none;cursor:pointer}.lista details>summary::-webkit-details-marker{display:none}
 .lista details[open]>summary{background:#f6f8fb}
 .hol{border:1px solid var(--linha);border-radius:8px;margin:.6rem 0}.hol td{padding:.35rem .6rem;font-size:.9rem}.hol .v{text-align:right;white-space:nowrap}.hol .d{color:var(--vermelho)}
+.cabeca{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}.cabeca h1{margin-bottom:.6rem}.cabeca .botao{min-height:44px;padding:.6rem 1rem}
+.botao--peq{min-height:38px;padding:.4rem .8rem;font-size:.9rem;flex:none}
+.inicio{display:grid;gap:0 1.5rem}@media(min-width:900px){.inicio{grid-template-columns:3fr 2fr;align-items:start}}
+.pend{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.pend__i{display:flex;align-items:center;justify-content:space-between;gap:.75rem;background:var(--papel);border:1px solid var(--linha);border-left:4px solid var(--azul);border-radius:var(--raio);padding:.7rem .8rem .7rem 1rem}
+.pend__i--alerta{border-left-color:#d9a400}.pend__i--erro{border-left-color:var(--vermelho)}
+.res .item{min-height:52px;padding:.65rem 1rem}.res .ic{color:var(--azul)}
+.abas{display:flex;gap:.25rem;border-bottom:1px solid var(--linha);margin:.4rem 0 1rem;overflow-x:auto}
+.aba{padding:.6rem .85rem;text-decoration:none;color:var(--tinta-2);font-weight:650;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.aba[aria-current=page]{color:var(--azul);border-bottom-color:var(--azul)}.aba__n{font-size:.8rem;background:#e7eaee;color:var(--tinta-2);border-radius:99px;padding:.05rem .45rem;margin-left:.15rem}
+.aba[aria-current=page] .aba__n{background:var(--azul-c);color:var(--azul)}
+.busca{position:relative;display:block;margin:0 0 .8rem}.busca .ic{position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:var(--tinta-2)}.busca input{margin:0;padding-left:2.4rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tabela-func{display:none}.num{text-align:right;white-space:nowrap}
+.tabela th{font-size:.8rem;color:var(--tinta-2);font-weight:700;background:#f6f8fb}.tabela tbody tr:hover{background:#f9fafc}.tabela td a{font-weight:650}
+@media(min-width:760px){.tabela-func{display:block;border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden}.tabela-func .tabela td,.tabela-func .tabela th{padding:.65rem .9rem}.lista-func{display:none}}
+.item__acao{padding:0 1rem .8rem;display:flex;gap:1rem;align-items:center}.inline{display:inline}.link-perigo{background:none;border:0;padding:0;font:inherit;color:var(--vermelho);text-decoration:underline;cursor:pointer}.txt-erro{color:var(--vermelho)}
+details.secao>summary{list-style:none;color:var(--tinta)}details.secao>summary::-webkit-details-marker{display:none}details.secao>summary h2{display:inline-flex;align-items:center;gap:.4rem}details.secao>summary h2::before{content:"";width:.55rem;height:.55rem;border-right:2px solid var(--tinta-2);border-bottom:2px solid var(--tinta-2);transform:rotate(-45deg);margin-right:.35rem;transition:transform .15s}details.secao[open]>summary h2::before{transform:rotate(45deg)}
+section[id]{scroll-margin-top:72px}
 .destaque{display:flex;align-items:center;gap:.8rem;text-decoration:none;color:var(--tinta);border:2px solid var(--azul);margin-top:.5rem}
 .destaque .ic{width:2rem;height:2rem;color:var(--azul)}
 `);
+
+type ChaveMenu = "inicio" | "funcionarios" | "socios" | "folha" | "ferias" | "escalas" | "transicao" | "dados" | "equipe" | "historico" | "plano";
+interface ItemMenu {
+  k: ChaveMenu;
+  href: string;
+  texto: string;
+  ic: keyof typeof ICONES;
+}
+
+/** Itens do menu da empresa, em grupos, conforme o papel de quem está acessando. */
+function gruposMenu(emp: Empresa): { titulo: string | null; itens: ItemMenu[] }[] {
+  const p = permissoes(emp.papel);
+  const b = `/e/${emp.id}`;
+  const g = (titulo: string | null, itens: (ItemMenu | false)[]) => ({ titulo, itens: itens.filter((x): x is ItemMenu => !!x) });
+  return [
+    g(null, [{ k: "inicio", href: b, texto: "Início", ic: "casa" }]),
+    g("Equipe", [
+      { k: "funcionarios", href: `${b}/funcionarios`, texto: "Funcionários", ic: "pessoas" },
+      { k: "socios", href: `${b}/socios`, texto: "Sócios", ic: "socio" },
+    ]),
+    g("Rotina do mês", [
+      { k: "folha", href: `${b}/folha`, texto: "Folha do mês", ic: "folha" },
+      { k: "ferias", href: `${b}/ferias`, texto: "Férias", ic: "sol" },
+      { k: "escalas", href: `${b}/escalas`, texto: "Escalas e ponto", ic: "relogio" },
+    ]),
+    g("Planejamento", [p.verSensivel && { k: "transicao", href: `${b}/transicao-6x1`, texto: "Transição da 6x1", ic: "grafico" }]),
+    g("Empresa", [
+      p.empresa && { k: "dados", href: `${b}/dados`, texto: "Dados da empresa", ic: "predio" },
+      p.equipe && { k: "equipe", href: `${b}/equipe`, texto: "Quem acessa", ic: "chave" },
+      p.auditoria && { k: "historico", href: `${b}/historico`, texto: "Histórico de acessos", ic: "escudo" },
+      { k: "plano", href: `${b}/plano`, texto: "Plano", ic: "cartao" },
+    ]),
+  ].filter((x) => x.itens.length);
+}
+
+/** Item do menu que corresponde ao caminho aberto. */
+function menuAtual(emp: Empresa, caminho: string): ChaveMenu | null {
+  const r = caminho.slice(`/e/${emp.id}`.length) || "/";
+  if (r === "/") return "inicio";
+  const pares: [string, ChaveMenu][] = [
+    ["/funcionarios", "funcionarios"], ["/socios", "socios"], ["/folha", "folha"], ["/ferias", "ferias"], ["/escalas", "escalas"],
+    ["/transicao-6x1", "transicao"], ["/dados", "dados"], ["/equipe", "equipe"], ["/historico", "historico"], ["/plano", "plano"],
+  ];
+  return pares.find(([pre]) => r === pre || r.startsWith(`${pre}/`))?.[1] ?? null;
+}
+
+function listaMenu(emp: Empresa, atual: ChaveMenu | null) {
+  return html`${gruposMenu(emp).map(
+    (g) => html`<div class="nav__g">${g.titulo ? html`<p class="nav__t">${g.titulo}</p>` : ""}<ul>${g.itens.map(
+      (i) => html`<li><a class="nav__i" href="${i.href}" ${i.k === atual ? raw('aria-current="page"') : ""}>${icone(i.ic)}<span>${i.texto}</span></a></li>`,
+    )}</ul></div>`,
+  )}`;
+}
+
+function situacaoMenu(emp: Empresa) {
+  const plano = PLANOS[emp.plano] ?? PLANOS.teste;
+  const dias = diasAte(emp.teste_ate);
+  const texto =
+    emp.situacao === "teste"
+      ? dias > 0 ? `Teste grátis · ${dias} ${dias === 1 ? "dia" : "dias"}` : "Teste terminou"
+      : emp.situacao === "ativa" ? `Plano ${plano.nome}`
+        : emp.situacao === "atrasada" ? "Pagamento pendente" : "Sem plano: só consulta";
+  return html`<a class="nav__plano" href="/e/${emp.id}/plano" data-tour="teste">${texto}</a>`;
+}
+
+/** Menu da empresa: lateral no computador, suspenso no celular. */
+function cascaEmpresa(emp: Empresa, caminho: string, corpo: H) {
+  const atual = menuAtual(emp, caminho);
+  const nomeAtual = gruposMenu(emp).flatMap((g) => g.itens).find((i) => i.k === atual)?.texto ?? "Menu";
+  return html`<div class="casca">
+<aside class="lateral"><nav aria-label="Menu da empresa" data-tour="menu">
+<div class="nav__emp"><strong>${nomeEmpresa(emp)}</strong><a href="/empresas">${icone("trocar")} Trocar empresa</a></div>
+${listaMenu(emp, atual)}
+${situacaoMenu(emp)}</nav></aside>
+<div class="casca__c">
+<details class="menu-m" data-tour="menu"><summary><span class="menu-m__t"><span class="menu-m__emp">${nomeEmpresa(emp)}</span><span class="menu-m__pag">${nomeAtual}</span></span><span class="menu-m__b">Menu ${icone("baixo")}</span></summary>
+<nav class="menu-m__p" aria-label="Menu da empresa">${listaMenu(emp, atual)}<div class="menu-m__rodape">${situacaoMenu(emp)}<a href="/empresas">${icone("trocar")} Trocar empresa</a></div></nav></details>
+${corpo}</div></div>
+<script>(function(){var d=document.querySelector(".menu-m");if(!d)return;document.addEventListener("click",function(e){if(d.open&&!d.contains(e.target))d.open=false});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&d.open){d.open=false;d.querySelector("summary").focus()}})})();</script>`;
+}
 
 export function layout(titulo: string, corpo: H, o: { usuario?: Usuario | null } = {}) {
   return html`<!doctype html>
@@ -123,7 +251,10 @@ export function layout(titulo: string, corpo: H, o: { usuario?: Usuario | null }
 <title>${titulo} · Cálculo em Dia Empresas</title><link rel="icon" href="https://calculoemdia.com.br/favicon.svg"><style>${CSS}</style></head>
 <body><header class="topo"><div class="topo__in"><a class="logo" href="/">${LOGO}<span>Cálculo<span class="logo__d">em Dia</span></span><span class="logo__p">Empresas</span></a>
 ${o.usuario ? html`<nav class="topo__nav"><a href="/ajuda" data-tour="ajuda">Ajuda</a><form method="post" action="/sair"><button type="submit">Sair</button></form></nav>` : ""}</div></header>
-<main>${corpo}</main>
+${(() => {
+  const ctx = o.usuario ? contexto.getStore() : undefined;
+  return ctx && !arquivada(ctx.emp) ? html`<main class="main--casca">${cascaEmpresa(ctx.emp, ctx.caminho, corpo)}</main>` : html`<main>${corpo}</main>`;
+})()}
 <script>
 document.querySelectorAll("[data-mascara]").forEach(function(i){i.addEventListener("input",function(){var d=i.value.replace(/\\D/g,"");var t=i.dataset.mascara;
 if(t==="cpf"){d=d.slice(0,11);i.value=d.replace(/(\\d{3})(\\d)/,"$1.$2").replace(/(\\d{3})(\\d)/,"$1.$2").replace(/(\\d{3})(\\d{1,2})$/,"$1-$2")}
@@ -159,7 +290,12 @@ export const marcar = (nome: string, rotulo: string, v: Valores, cheia = true) =
   html`<label class="marcar ${cheia ? "cheia" : ""}"><input type="checkbox" name="${nome}" value="1" ${v[nome] && v[nome] !== "0" ? raw("checked") : ""}> ${rotulo}</label>`;
 
 export const resumoErros = (e: Erros) => (e && Object.keys(e).length ? html`<p class="aviso aviso--erro" role="alert">Confira os campos marcados.</p>` : "");
-export const migalha = (href: string, texto: string) => html`<a class="migalha" href="${href}">${icone("voltar")} ${texto}</a>`;
+export const migalha = (href: string, texto: string) => {
+  const ctx = contexto.getStore();
+  // Com o menu da empresa na tela, o link de volta para o início da empresa é redundante.
+  if (ctx && href === `/e/${ctx.emp.id}`) return "";
+  return html`<a class="migalha" href="${href}">${icone("voltar")} ${texto}</a>`;
+};
 
 // Acesso -------------------------------------------------------------------
 
@@ -261,7 +397,7 @@ ${o.lgpd.erro ? html`<p class="aviso aviso--erro">${o.lgpd.erro}</p>` : ""}
   );
 }
 
-function primeirosPassos(emp: Empresa, g: { funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number }) {
+export function primeirosPassos(emp: Empresa, g: { funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number }) {
   const passos: [boolean, string, string][] = [
     [true, "Cadastrar a empresa", `/e/${emp.id}/dados`],
     [g.funcionarios > 0, "Adicionar os funcionários", `/e/${emp.id}/funcionarios/novo`],
@@ -276,27 +412,29 @@ function primeirosPassos(emp: Empresa, g: { funcionarios: number; escalas: numbe
 }
 
 /** Tour da tela da empresa: abre na primeira visita (ou com ?tour=1) e passa pelos pontos principais. */
-function tourEmpresa(emTeste: boolean) {
+export function tourEmpresa(emTeste: boolean) {
   const passos = [
-    ["menu", "Menu da empresa", "Férias, escalas e ponto, transição da 6x1, sócios, dados da empresa, quem acessa e plano ficam aqui. No celular, deslize para o lado."],
+    ["menu", "Menu da empresa", "Todas as telas da empresa ficam aqui, em grupos: equipe, rotina do mês (folha, férias, escalas), transição da 6x1 e dados da empresa. No celular, toque em Menu."],
     ["passos", "Primeiros passos", "Mostra o que falta até a primeira folha fechada. Cada item leva direto à tela certa."],
+    ["pendencias", "Precisa de atenção", "Folha a fechar, férias a programar ou pagar e prazos do 13º aparecem aqui, com o botão para resolver."],
     ["funcionario", "Cadastre a equipe", "Para cada funcionário: nome, CPF, admissão, salário e jornada. O resto pode ser completado depois."],
     ["folha", "Folha do mês", "Abre com todos os funcionários. Lance só o que variou no mês (horas extras, faltas, comissões) e feche para gerar os holerites."],
     ["transicao", "Transição da 6x1", "Veja, com os dados da sua equipe, quantas horas mudam a partir de 16/12 e quanto custa cobrir com hora extra ou contratação."],
-    ...(emTeste ? [["teste", "Seu teste grátis", "Aqui você acompanha quantos dias faltam e escolhe o plano quando quiser."]] : []),
+    ...(emTeste ? [["teste", "Seu teste grátis", "Aqui você vê quantos dias faltam e escolhe o plano quando quiser."]] : []),
     ["ajuda", "Ajuda", "Perguntas frequentes, o tour de novo e o Fale conosco para falar com a equipe."],
   ];
   return html`<script>${raw(`(function(){var K="cd-tour-empresa-v1",P=${JSON.stringify(passos)};
 var pedido=/[?&]tour=1/.test(location.search),visto=false;try{visto=localStorage.getItem(K)==="1"}catch(e){}
 if(visto&&!pedido)return;
-var passos=P.filter(function(p){var el=document.querySelector('[data-tour="'+p[0]+'"]');return el&&el.getClientRects().length});
+function achar(k){var a=document.querySelectorAll('[data-tour="'+k+'"]');for(var j=0;j<a.length;j++)if(a[j].getClientRects().length)return a[j];return null}
+var passos=P.filter(function(p){return achar(p[0])});
 if(!passos.length)return;
 var i=0,luz=document.createElement("div"),cx=document.createElement("div");luz.className="tour-luz";cx.className="tour-caixa";
 cx.setAttribute("role","dialog");cx.setAttribute("aria-labelledby","tour-t");cx.setAttribute("aria-describedby","tour-d");
 document.body.appendChild(luz);document.body.appendChild(cx);
 function fim(){try{localStorage.setItem(K,"1")}catch(e){}luz.remove();cx.remove();document.removeEventListener("keydown",tecla);removeEventListener("resize",pos);removeEventListener("scroll",pos,true);
 if(pedido&&history.replaceState)history.replaceState(null,"",location.pathname)}
-function alvo(){return document.querySelector('[data-tour="'+passos[i][0]+'"]')}
+function alvo(){return achar(passos[i][0])}
 function pos(){var el=alvo();if(!el)return;var r=el.getBoundingClientRect(),m=6,w=innerWidth;
 luz.style.top=(r.top-m)+"px";luz.style.left=Math.max(4,r.left-m)+"px";luz.style.width=(Math.min(r.right+m,w-4)-Math.max(4,r.left-m))+"px";luz.style.height=(r.height+2*m)+"px";
 var cw=Math.min(340,w-32),ch=cx.offsetHeight,top=r.bottom+14;if(top+ch>innerHeight-8&&r.top-14-ch>8)top=r.top-14-ch;if(top+ch>innerHeight-8)top=Math.max(8,innerHeight-ch-8);
@@ -309,67 +447,6 @@ pos();cx.querySelector(".tour-vai").focus({preventScroll:true})}
 function tecla(e){if(e.key==="Escape")fim()}
 document.addEventListener("keydown",tecla);addEventListener("resize",pos);addEventListener("scroll",pos,true);mostra()})();`)}</script>`;
 }
-
-export function telaEmpresa(u: Usuario, emp: Empresa, funcionarios: FuncionarioLinha[], socios: Socio[], aviso?: string, prog?: { funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number }) {
-  const p = permissoes(emp.papel);
-  const plano = PLANOS[emp.plano] ?? PLANOS.teste;
-  const dias = diasAte(emp.teste_ate);
-  return layout(
-    nomeEmpresa(emp),
-    html`${migalha("/", "Empresas")}<h1>${nomeEmpresa(emp)}</h1>
-<nav class="menu-emp" aria-label="Menu da empresa" data-tour="menu">
-<a class="menu-emp__i" href="/e/${emp.id}/ferias">${icone("lista")} Férias</a>
-<a class="menu-emp__i" href="/e/${emp.id}/escalas">${icone("lista")} Escalas e ponto</a>
-${p.verSensivel ? html`<a class="menu-emp__i" data-tour="transicao" href="/e/${emp.id}/transicao-6x1">${icone("lista")} Transição da 6x1</a>` : ""}
-<a class="menu-emp__i" href="/e/${emp.id}/socios">${icone("pessoas")} Sócios</a>
-${p.empresa ? html`<a class="menu-emp__i" href="/e/${emp.id}/dados">${icone("predio")} Dados da empresa</a>` : ""}
-${p.equipe ? html`<a class="menu-emp__i" href="/e/${emp.id}/equipe">${icone("chave")} Quem acessa</a>` : ""}
-${p.auditoria ? html`<a class="menu-emp__i" href="/e/${emp.id}/historico">${icone("lista")} Histórico de acessos</a>` : ""}
-<a class="menu-emp__i" href="/e/${emp.id}/plano">${icone("chave")} Plano</a>
-</nav>
-${aviso ? html`<p class="aviso aviso--ok" role="status">${aviso}</p>` : ""}
-${
-  emp.situacao === "teste"
-    ? html`<p class="aviso" data-tour="teste">${dias > 0 ? html`Teste grátis: faltam <strong>${dias} ${dias === 1 ? "dia" : "dias"}</strong>. <a href="/e/${emp.id}/plano">Ver planos</a>` : html`O teste grátis terminou. <a href="/e/${emp.id}/plano">Escolha um plano</a> para continuar lançando.`}</p>`
-    : emp.situacao === "expirada" || emp.situacao === "cancelada"
-      ? html`<p class="aviso">Seus dados estão guardados para consulta. <a href="/e/${emp.id}/plano">Escolha um plano</a> para continuar lançando.</p>`
-      : emp.situacao === "atrasada"
-        ? html`<p class="aviso aviso--erro">O último pagamento não foi aprovado. <a href="/e/${emp.id}/plano">Atualizar pagamento</a></p>`
-        : ""
-}
-${prog && !prog.fechadas && p.editarPessoas ? primeirosPassos(emp, prog) : ""}
-<a class="cartao destaque" data-tour="folha" href="/e/${emp.id}/folha">${icone("lista")}<span><strong>Folha do mês</strong><br><span class="mini">Holerites de todos, encargos e FGTS</span></span></a>
-<h2>Funcionários <span class="selo">${funcionarios.length}${plano.limite !== Infinity ? ` de ${plano.limite}` : ""}</span></h2>
-${
-  funcionarios.length
-    ? html`<ul class="lista">${funcionarios.map(
-        (f) => html`<li><a class="item" href="/e/${emp.id}/funcionarios/${f.id}">${icone("socio")}<span class="item__t"><span class="item__n">${f.nome}</span>
-<span class="item__s">${f.cargo ?? "Sem cargo"} · desde ${dataBR(f.admissao)}</span></span><span class="item__v">${moeda(f.salario)}</span></a></li>`,
-      )}</ul>`
-    : html`<div class="lista"><p class="vazio">Nenhum funcionário ainda.</p></div>`
-}
-${p.editarPessoas ? html`<div class="acoes"><a class="botao" data-tour="funcionario" href="/e/${emp.id}/funcionarios/novo">${icone("mais")} Adicionar funcionário</a>
-<a class="botao botao--sec" href="/e/${emp.id}/funcionarios?todos=1">Ver desligados</a></div>` : ""}
-<p class="mini">Seu acesso: ${PAPEL_NOME[emp.papel]} · Plano: <a href="/e/${emp.id}/plano">${plano.nome}</a></p>
-${tourEmpresa(emp.situacao === "teste")}`,
-    { usuario: u },
-  );
-}
-
-export const telaDesligados = (u: Usuario, emp: Empresa, lista: FuncionarioLinha[]) =>
-  layout(
-    "Todos os funcionários",
-    html`${migalha(`/e/${emp.id}`, nomeEmpresa(emp))}<h1>Todos os funcionários</h1>
-<ul class="lista">${
-      lista.length
-        ? lista.map(
-            (f) => html`<li><a class="item" href="/e/${emp.id}/funcionarios/${f.id}"><span class="item__t"><span class="item__n">${f.nome}</span>
-<span class="item__s">${f.desligamento ? `Desligado em ${dataBR(f.desligamento)}` : "Ativo"}</span></span></a></li>`,
-          )
-        : html`<li class="vazio">Nenhum funcionário.</li>`
-    }</ul>`,
-    { usuario: u },
-  );
 
 // Funcionário ----------------------------------------------------------------
 
