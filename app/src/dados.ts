@@ -2,7 +2,7 @@
 import type { Env } from "./acesso";
 import type { FuncionarioFolha, Lancamento, ResumoFolha, Rubrica } from "./folha";
 import { CODIGOS_VARIAVEIS, type TipoFolha, VERSAO_TABELAS, fimMes, inicioMes } from "./folha";
-import { type Chaves, cifrar, decifrar, marca, novoId } from "./cripto";
+import { type Chaves, cifrar, decifrar, marca, novoId, sha256 } from "./cripto";
 import type { DadosEmpresa, DadosFuncionario } from "./validacao";
 
 export type Papel = "dono" | "contador" | "auxiliar";
@@ -100,9 +100,15 @@ export async function empresaDoUsuario(env: Env, empresaId: string, usuarioId: s
     .first<Empresa>();
 }
 
-export async function criarEmpresa(env: Env, d: DadosEmpresa, usuarioId: string): Promise<string> {
+/** Hash do CNPJ para o controle de um teste por CNPJ. */
+export const hashCnpj = (cnpj: string) => sha256(`cnpj|${cnpj.replace(/\D/g, "")}`);
+
+/** Cria a empresa. O teste grátis vale uma vez por CNPJ: se o CNPJ já teve teste, a empresa nasce sem teste. */
+export async function criarEmpresa(env: Env, d: DadosEmpresa, usuarioId: string): Promise<{ id: string; comTeste: boolean }> {
   const id = novoId();
-  const testeAte = new Date(Date.now() + TESTE_DIAS * 86400_000).toISOString().slice(0, 10);
+  const h = await hashCnpj(d.cnpj);
+  const jaTeve = !!(await env.APP.prepare("SELECT 1 AS x FROM testes_cnpj WHERE cnpj_hash = ?").bind(h).first());
+  const testeAte = jaTeve ? hoje() : new Date(Date.now() + TESTE_DIAS * 86400_000).toISOString().slice(0, 10);
   await env.APP.batch([
     env.APP.prepare(
       `INSERT INTO empresas (id, cnpj, razao_social, nome_fantasia, regime, rat, fap, terceiros, uf, municipio, convencao, acordo_42h)
@@ -110,8 +116,26 @@ export async function criarEmpresa(env: Env, d: DadosEmpresa, usuarioId: string)
     ).bind(id, d.cnpj, d.razao_social, d.nome_fantasia, d.regime, d.rat, d.fap, d.terceiros, d.uf, d.municipio, d.convencao, d.acordo_42h),
     env.APP.prepare("INSERT INTO membros (empresa_id, usuario_id, papel) VALUES (?, ?, 'dono')").bind(id, usuarioId),
     env.APP.prepare("INSERT INTO assinaturas (empresa_id, plano, situacao, teste_ate) VALUES (?, 'teste', 'teste', ?)").bind(id, testeAte),
+    env.APP.prepare("INSERT OR IGNORE INTO testes_cnpj (cnpj_hash) VALUES (?)").bind(h),
   ]);
-  return id;
+  return { id, comTeste: !jaTeve };
+}
+
+/** Dias de consulta depois que o teste acaba ou a assinatura termina. Depois disso, só plano, exportar ou excluir. */
+export const DIAS_CONSULTA = 90;
+
+/** Data em que a empresa ficou sem plano (fim do teste ou do período pago), ou null se tem plano. */
+export function semPlanoDesde(emp: { situacao: string; teste_ate: string | null; periodo_ate: string | null; cancelada_em: string | null }): string | null {
+  if (emp.situacao === "expirada") return emp.teste_ate;
+  if (emp.situacao === "cancelada") return emp.periodo_ate ?? emp.cancelada_em?.slice(0, 10) ?? null;
+  return null;
+}
+
+/** Empresa sem plano há mais de 90 dias: dados guardados, mas só dá para assinar, exportar ou excluir. */
+export function arquivada(emp: Parameters<typeof semPlanoDesde>[0], agora = hoje()): boolean {
+  const desde = semPlanoDesde(emp);
+  if (!desde) return false;
+  return (Date.parse(agora) - Date.parse(desde)) / 86400_000 > DIAS_CONSULTA;
 }
 
 export async function atualizarEmpresa(env: Env, id: string, d: DadosEmpresa) {

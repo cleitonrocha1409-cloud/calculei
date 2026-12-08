@@ -181,6 +181,7 @@ export const AJUDA: Tema[] = [
         p: "Como funciona o teste grátis?",
         r: [
           "O teste não pede cartão e libera todas as ferramentas, até 40 funcionários. A data de fim aparece no aviso da tela da empresa e na tela Plano.",
+          "O teste vale uma vez por CNPJ. Se o mesmo CNPJ for cadastrado de novo, em qualquer conta, a empresa já começa pedindo um plano.",
           "Se você assinar durante o teste, a primeira cobrança só vence quando o teste acabar.",
         ],
       },
@@ -188,7 +189,8 @@ export const AJUDA: Tema[] = [
         id: "fim-teste",
         p: "O que acontece quando o teste acaba?",
         r: [
-          "Nada é apagado. A empresa fica em modo consulta: você vê e imprime tudo, mas só volta a lançar e alterar depois de escolher um plano.",
+          "Nada é apagado. Por 90 dias, a empresa fica em modo consulta: você vê e imprime tudo, mas só volta a lançar e alterar depois de escolher um plano.",
+          "Depois de 90 dias sem plano, os dados continuam guardados, mas a tela da empresa mostra só três opções: escolher um plano, baixar os dados ou excluir a empresa.",
         ],
       },
       {
@@ -202,7 +204,7 @@ export const AJUDA: Tema[] = [
         id: "trocar-cancelar",
         p: "Posso trocar de plano ou cancelar?",
         r: [
-          "Sim, na tela Plano, a qualquer momento. Ao cancelar, o acesso continua até o fim do período já pago e depois a empresa fica em modo consulta.",
+          "Sim, na tela Plano, a qualquer momento. Ao cancelar, o acesso continua até o fim do período já pago. Depois, a empresa fica em modo consulta por 90 dias, como no fim do teste.",
         ],
       },
     ],

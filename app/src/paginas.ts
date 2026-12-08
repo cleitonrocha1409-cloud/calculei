@@ -562,6 +562,25 @@ ${emp.papel === "dono" ? html`<a class="botao" href="/e/${emp.id}/plano">Ver pla
     { usuario: u },
   );
 
+/** Empresa sem plano há mais de 90 dias: dados guardados; só assinar, baixar os dados ou excluir. */
+export const telaArquivada = (u: Usuario, emp: Empresa) =>
+  layout(
+    nomeEmpresa(emp),
+    html`${migalha("/empresas", "Empresas")}<h1>${nomeEmpresa(emp)}</h1>
+<p class="aviso">A empresa está sem plano há mais de 90 dias. Os dados continuam guardados: escolha um plano para voltar a consultar e lançar.</p>
+${
+  emp.papel === "dono"
+    ? html`<div class="acoes"><a class="botao" href="/e/${emp.id}/plano">Escolher plano</a><a class="botao botao--sec" href="/e/${emp.id}/dados/exportar">Baixar meus dados</a></div>
+<details class="cartao" style="margin-top:1rem"><summary style="color:var(--vermelho)">Excluir a empresa</summary>
+<p>Apaga a empresa e todos os dados dela de forma definitiva. Baixe os dados antes.</p>
+<form class="f" method="post" action="/e/${emp.id}/dados/excluir" data-confirma="Excluir a empresa e todos os dados? Isso não pode ser desfeito.">
+<label>Para confirmar, digite o CNPJ<input name="cnpj" inputmode="numeric" data-mascara="cnpj" required></label>
+<button class="botao botao--perigo" type="submit">Excluir definitivamente</button></form></details>`
+    : html`<p>Fale com o dono da empresa para escolher um plano.</p>`
+}`,
+    { usuario: u },
+  );
+
 export const telaBloqueada = (u: Usuario, emp: Empresa) =>
   layout(
     "Acesso suspenso",

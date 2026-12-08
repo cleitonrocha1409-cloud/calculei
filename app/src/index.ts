@@ -170,9 +170,9 @@ app.post("/empresas/nova", async (c) => {
   const f = await campos(c);
   const r = validarEmpresa(f);
   if (r.erros) return c.html(t.telaFormEmpresa(u, f, r.erros, { acao: "/empresas/nova", titulo: "Cadastrar empresa", voltar: ["/empresas", "Empresas"] }), 400);
-  const id = await db.criarEmpresa(c.env, r.dados, u.id);
-  await auditar(c.env, { empresa_id: id, usuario_id: u.id, acao: "criar", entidade: "empresa", entidade_id: id, ip_hash: c.get("ip") });
-  return c.redirect(`/e/${id}?ok=empresa`, 303);
+  const { id, comTeste } = await db.criarEmpresa(c.env, r.dados, u.id);
+  await auditar(c.env, { empresa_id: id, usuario_id: u.id, acao: "criar", entidade: "empresa", entidade_id: id, detalhe: comTeste ? undefined : "CNPJ já teve teste grátis", ip_hash: c.get("ip") });
+  return c.redirect(comTeste ? `/e/${id}?ok=empresa` : `/e/${id}/plano?ok=sem-teste`, 303);
 });
 
 // Rotas de uma empresa: confere o acesso antes de tudo.
@@ -183,6 +183,8 @@ app.use("/e/:id/*", async (c, next) => {
   // Sem plano (teste acabou ou cancelou): pode consultar e imprimir; lançar e alterar, só com plano.
   const semPlano = emp.situacao === "expirada" || emp.situacao === "cancelada";
   if (semPlano && c.req.method === "POST" && !c.req.path.includes("/plano") && !c.req.path.endsWith("/dados/excluir")) return c.redirect(`/e/${emp.id}/plano`, 303);
+  // Sem plano há mais de 90 dias: só assinar, exportar ou excluir.
+  if (db.arquivada(emp) && !/\/(plano|dados\/exportar|dados\/excluir)(\/|$)/.test(c.req.path)) return c.redirect(`/e/${emp.id}`, 303);
   c.set("empresa", emp);
   await next();
 });
@@ -210,6 +212,7 @@ const negar = (c: Context<{ Bindings: Env; Variables: Vars }, any>) => c.html(t.
 
 app.get("/e/:id", async (c) => {
   const emp = c.get("empresa");
+  if (db.arquivada(emp)) return c.html(t.telaArquivada(c.get("usuario"), emp));
   const [funcionarios, socios, prog] = await Promise.all([db.listarFuncionarios(c.env, emp.id), db.listarSocios(c.env, emp.id), db.progresso(c.env, emp.id)]);
   return c.html(t.telaEmpresa(c.get("usuario"), emp, funcionarios, socios, aviso(c), prog));
 });
@@ -1051,6 +1054,7 @@ app.post("/e/:id/dados/excluir", async (c) => {
 app.get("/e/:id/plano", async (c) => {
   const emp = c.get("empresa");
   const avisos: Record<string, string> = {
+    "sem-teste": "Empresa cadastrada. Este CNPJ já usou o teste grátis, então é preciso escolher um plano para começar a lançar.",
     trocado: "Plano alterado. As próximas cobranças já saem com o novo valor.",
     cancelado: "Assinatura cancelada. Não haverá novas cobranças.",
   };
