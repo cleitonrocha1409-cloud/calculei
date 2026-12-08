@@ -33,6 +33,8 @@ import * as tp from "./paginas-plano";
 import { telaSimulador } from "./paginas-simulador";
 import { telaAjuda } from "./paginas-ajuda";
 import { telaFuncionarios, telaInicio } from "./paginas-inicio";
+import { telaPagamentos } from "./paginas-pagamentos";
+import { type FolhaPrevista, type Pagamento, mesAnterior, mesSeguinte, pagamentosDaFolha } from "./previsao";
 import { simularTransicao } from "./simulador6x1";
 import { type EnvCobranca, type EventoAsaas, ErroCobranca, assinar, cancelar, ehPlanoPago, encerrarCanceladas, linkDaFatura, sincronizarValores, tokenValido, tratarEvento, ultimasFaturas } from "./cobranca";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
@@ -543,6 +545,63 @@ async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
     socios: recibos.map((r) => ({ nome: r.socio.nome, recibo: r.recibo })),
   };
 }
+
+// Pagamentos previstos: próximos 90 dias.
+app.get("/e/:id/pagamentos", async (c) => {
+  const emp = c.get("empresa");
+  if (!db.permissoes(emp.papel).verSensivel) return negar(c);
+  const por = c.req.query("por") === "mes" ? "mes" : "semana";
+  const hoje = hojeBR();
+  const ate = somarDiasISO(hoje, 90);
+  const [lista, fer] = await Promise.all([db.listarFolhas(c.env, emp.id), dadosFerias(c.env, emp)]);
+  const achar = (tipo: string, comp: string) => lista.find((f) => f.tipo === tipo && f.competencia === comp);
+  // Competências cujos pagamentos podem cair na janela: do mês anterior até o último mês da janela.
+  const pedidos: { tipo: "mensal" | "13-1" | "13-2"; comp: string }[] = [];
+  for (let m = mesAnterior(hoje.slice(0, 7)); m <= ate.slice(0, 7); m = mesSeguinte(m)) {
+    if (m < "2026-01") continue;
+    pedidos.push({ tipo: "mensal", comp: m });
+    if (m.endsWith("-11")) pedidos.push({ tipo: "13-1", comp: m });
+    if (m.endsWith("-12")) pedidos.push({ tipo: "13-2", comp: m });
+  }
+  const previstas: FolhaPrevista[] = [];
+  for (const { tipo, comp } of pedidos) {
+    const existente = achar(tipo, comp);
+    const folha = existente
+      ? await db.obterFolha(c.env, emp.id, existente.id)
+      : ({ id: "", empresa_id: emp.id, competencia: comp, tipo, situacao: "rascunho", versao_tabelas: "", fechada_em: null, fechada_por_email: null, resumo: null } as db.Folha);
+    if (!folha) continue;
+    const m = await montarFolha(c.env, emp, folha);
+    previstas.push({
+      tipo,
+      competencia: comp,
+      origem: existente ? (folha.situacao === "fechada" ? "calculado" : "em-aberto") : "estimado",
+      href: existente ? `/e/${emp.id}/folha/${existente.id}` : undefined,
+      regime: emp.regime,
+      resumo: m.resumo,
+      adiantamentos: tipo === "mensal" ? m.linhas.reduce((t, l) => t + Number((l.item.entrada as { adiantamento?: number }).adiantamento ?? 0), 0) : 0,
+      proLaboreLiquido: m.socios.reduce((t, s) => t + (s.recibo.liquido ?? 0), 0),
+    });
+  }
+  const pags: Pagamento[] = previstas.flatMap(pagamentosDaFolha);
+  // Férias já registradas: o líquido do recibo na data de pagamento.
+  for (const r of fer.regs) {
+    if (!r.recibo) continue;
+    const rec = JSON.parse(r.recibo) as { documento?: { liquido?: number }; entrada?: { pagamento?: string }; funcionario?: { nome?: string } };
+    const data = rec.entrada?.pagamento;
+    if (!data) continue;
+    pags.push({ data, descricao: `Férias de ${rec.funcionario?.nome ?? "funcionário"} (líquido)`, valor: rec.documento?.liquido ?? 0, categoria: "ferias", origem: "calculado", href: `/e/${emp.id}/ferias/${r.id}/recibo` });
+  }
+  // Férias que precisam ser programadas: estimativa bruta (salário × dias/30 × 4/3), sem data.
+  const sal = new Map(fer.funcs.map((f) => [f.id, f.tipo_salario === "hora" ? f.salario * f.jornada_semanal * 5 : f.salario]));
+  const pend = fer.linhas.filter((l) => l.principal && ["vencida", "atencao", "a-programar"].includes(l.principal.situacao));
+  const feriasSemData = {
+    funcionarios: pend.length,
+    valor: pend.reduce((t, l) => t + ((sal.get(l.f.id) ?? 0) * l.principal!.saldo) / 30 * (4 / 3) * (l.principal!.situacao === "vencida" ? 2 : 1), 0),
+  };
+  return c.html(
+    telaPagamentos(c.get("usuario"), emp, pags, { hoje, ate, por, feriasSemData, temDas: emp.regime === "simples" || emp.regime === "mei", usaTabelas2026: ate >= "2027-01-01" }),
+  );
+});
 
 app.get("/e/:id/folha", async (c) => {
   const emp = c.get("empresa");

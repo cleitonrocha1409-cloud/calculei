@@ -53,6 +53,7 @@ const ICONES = {
   trocar: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
   baixo: '<path d="m6 9 6 6 6-6"/>',
   lupa: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  calendario: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14h3M8 17h6"/>',
 };
 export const icone = (n: keyof typeof ICONES) =>
   raw(`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`);
@@ -160,11 +161,18 @@ textarea{resize:vertical}
 .item__acao{padding:0 1rem .8rem;display:flex;gap:1rem;align-items:center}.inline{display:inline}.link-perigo{background:none;border:0;padding:0;font:inherit;color:var(--vermelho);text-decoration:underline;cursor:pointer}.txt-erro{color:var(--vermelho)}
 details.secao>summary{list-style:none;color:var(--tinta)}details.secao>summary::-webkit-details-marker{display:none}details.secao>summary h2{display:inline-flex;align-items:center;gap:.4rem}details.secao>summary h2::before{content:"";width:.55rem;height:.55rem;border-right:2px solid var(--tinta-2);border-bottom:2px solid var(--tinta-2);transform:rotate(-45deg);margin-right:.35rem;transition:transform .15s}details.secao[open]>summary h2::before{transform:rotate(45deg)}
 section[id]{scroll-margin-top:72px}
+.totais{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:1rem 0}.total{background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.75rem .9rem;display:grid;gap:.15rem}.total span{font-size:.82rem;color:var(--tinta-2);font-weight:600}.total strong{font-size:1.15rem;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.totais{grid-template-columns:1fr}.total{grid-template-columns:1fr auto;align-items:center}}
+.graf{margin:0 0 1rem;background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.75rem .5rem .5rem}.graf svg{width:100%;height:auto;display:block}
+.legenda{display:flex;flex-wrap:wrap;gap:.4rem 1rem;font-size:.82rem;color:var(--tinta-2);padding:.4rem .5rem 0}.legenda i{display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-.05rem}
+.agenda h2{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}.agenda__t{font-variant-numeric:tabular-nums}
+.agenda__d{flex:none;width:4.6rem;font-size:.85rem;font-weight:700;color:var(--tinta-2)}.agenda__c{flex:none;width:.55rem;height:2.1rem;border-radius:3px}
+.agenda__n{white-space:normal}.agenda__d2{display:none}.graf--estreito{display:none}@media(max-width:600px){.graf--largo{display:none}.graf--estreito{display:block}.agenda__d{display:none}.agenda__d2{display:inline;font-weight:700}.agenda .item{align-items:flex-start}.agenda__c{height:1.4rem;margin-top:.2rem}}.agenda .item__v{font-variant-numeric:tabular-nums}
 .destaque{display:flex;align-items:center;gap:.8rem;text-decoration:none;color:var(--tinta);border:2px solid var(--azul);margin-top:.5rem}
 .destaque .ic{width:2rem;height:2rem;color:var(--azul)}
 `);
 
-type ChaveMenu = "inicio" | "funcionarios" | "socios" | "folha" | "ferias" | "escalas" | "transicao" | "dados" | "equipe" | "historico" | "plano";
+type ChaveMenu = "pagamentos" | "inicio" | "funcionarios" | "socios" | "folha" | "ferias" | "escalas" | "transicao" | "dados" | "equipe" | "historico" | "plano";
 interface ItemMenu {
   k: ChaveMenu;
   href: string;
@@ -188,7 +196,10 @@ function gruposMenu(emp: Empresa): { titulo: string | null; itens: ItemMenu[] }[
       { k: "ferias", href: `${b}/ferias`, texto: "Férias", ic: "sol" },
       { k: "escalas", href: `${b}/escalas`, texto: "Escalas e ponto", ic: "relogio" },
     ]),
-    g("Planejamento", [p.verSensivel && { k: "transicao", href: `${b}/transicao-6x1`, texto: "Transição da 6x1", ic: "grafico" }]),
+    g("Planejamento", [
+      p.verSensivel && { k: "pagamentos", href: `${b}/pagamentos`, texto: "Pagamentos previstos", ic: "calendario" },
+      p.verSensivel && { k: "transicao", href: `${b}/transicao-6x1`, texto: "Transição da 6x1", ic: "grafico" },
+    ]),
     g("Empresa", [
       p.empresa && { k: "dados", href: `${b}/dados`, texto: "Dados da empresa", ic: "predio" },
       p.equipe && { k: "equipe", href: `${b}/equipe`, texto: "Quem acessa", ic: "chave" },
@@ -204,7 +215,7 @@ function menuAtual(emp: Empresa, caminho: string): ChaveMenu | null {
   if (r === "/") return "inicio";
   const pares: [string, ChaveMenu][] = [
     ["/funcionarios", "funcionarios"], ["/socios", "socios"], ["/folha", "folha"], ["/ferias", "ferias"], ["/escalas", "escalas"],
-    ["/transicao-6x1", "transicao"], ["/dados", "dados"], ["/equipe", "equipe"], ["/historico", "historico"], ["/plano", "plano"],
+    ["/transicao-6x1", "transicao"], ["/pagamentos", "pagamentos"], ["/dados", "dados"], ["/equipe", "equipe"], ["/historico", "historico"], ["/plano", "plano"],
   ];
   return pares.find(([pre]) => r === pre || r.startsWith(`${pre}/`))?.[1] ?? null;
 }

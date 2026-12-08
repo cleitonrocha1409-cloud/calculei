@@ -93,6 +93,14 @@ export const AJUDA: Tema[] = [
         ],
       },
       {
+        id: "pagamentos-previstos",
+        p: "Como sei quanto vou pagar nos próximos dias e meses?",
+        r: [
+          "Abra Pagamentos previstos, no menu da empresa. A tela junta salários, adiantamentos, pró-labore, FGTS, INSS e IRRF, 13º e férias programadas dos próximos 90 dias, com o total dos próximos 7 e 30 dias e a agenda por semana ou por mês.",
+          "Folhas fechadas e férias registradas entram com o valor calculado. Os meses sem folha são estimados com os salários de hoje, sem horas extras ou faltas. O DAS aparece com a data, mas o valor depende do faturamento.",
+        ],
+      },
+      {
         id: "contador-planilha",
         p: "Como mando a folha para o meu contador?",
         r: [

@@ -103,6 +103,7 @@ ${
 <li><a class="item" href="${b}/funcionarios">${icone("pessoas")}<span class="item__t"><span class="item__n">Funcionários ativos</span></span><span class="item__v">${r.ativos}${plano.limite !== Infinity ? html` <span class="mini">de ${plano.limite}</span>` : ""}</span></a></li>
 <li><a class="item" href="${folha ? `${b}/folha/${folha.id}` : `${b}/folha`}">${icone("folha")}<span class="item__t"><span class="item__n">Folha do mês</span><span class="item__s">${nomeCompetencia(comp)}</span></span><span class="selo ${folha?.situacao === "fechada" ? "selo--verde" : folha ? "selo--amarelo" : "selo--cinza"}">${folha?.situacao === "fechada" ? "Fechada" : folha ? "Aberta" : "Não aberta"}</span></a></li>
 <li><a class="item" href="${b}/ferias">${icone("sol")}<span class="item__t"><span class="item__n">Férias programadas</span></span><span class="item__v">${r.proximas.length}</span></a></li>
+${p.verSensivel ? html`<li><a class="item" href="${b}/pagamentos">${icone("calendario")}<span class="item__t"><span class="item__n">Pagamentos previstos</span><span class="item__s">Salários, guias, 13º e férias dos próximos 90 dias</span></span></a></li>` : ""}
 ${p.verSensivel ? html`<li><a class="item" href="${b}/transicao-6x1" data-tour="transicao">${icone("grafico")}<span class="item__t"><span class="item__n">Em escala 6x1</span><span class="item__s">Veja o impacto da transição</span></span><span class="item__v">${r.em6x1}</span></a></li>` : ""}
 </ul>
 </section>
