@@ -1,13 +1,14 @@
 // Tela de pagamentos previstos: totais, gráfico por semana ou mês e a agenda detalhada.
 import { html, raw } from "hono/html";
 import type { Usuario } from "./acesso";
-import type { Empresa } from "./dados";
+import type { Empresa, PagamentoFeito } from "./dados";
 import { dataBR, layout, moeda } from "./paginas";
 import { CATEGORIAS, type Categoria, type Pagamento, agrupar, periodos, somarDias, totalEntre } from "./previsao";
 
 const COR: Record<Categoria, string> = { salarios: "#1f3b7a", encargos: "#7d97cf", decimo: "#c99700", ferias: "#17734a" };
 const ORIGEM: Record<Pagamento["origem"], [string, string]> = {
-  calculado: ["Calculado", "selo--verde"],
+  calculado: ["Calculado", ""],
+  informado: ["Valor médio informado", "selo--cinza"],
   "em-aberto": ["Folha aberta", "selo--amarelo"],
   estimado: ["Estimado", "selo--cinza"],
 };
@@ -45,28 +46,66 @@ ${mostrarRotulo(i) ? html`<text x="${x + barra / 2}" y="${H - base + 16}" text-a
 </svg><figcaption class="legenda">${cats.map((c) => html`<span><i style="background:${COR[c]}"></i>${CATEGORIAS[c]}</span>`)}</figcaption></figure>`;
 }
 
-export function telaPagamentos(
-  u: Usuario,
-  emp: Empresa,
-  pags: Pagamento[],
-  o: { hoje: string; ate: string; por: "semana" | "mes"; feriasSemData: { funcionarios: number; valor: number }; temDas: boolean; usaTabelas2026: boolean },
-) {
+export interface OpcoesPagamentos {
+  hoje: string;
+  ate: string;
+  por: "semana" | "mes";
+  feriasSemData: { funcionarios: number; valor: number };
+  temDas: boolean;
+  usaTabelas2026: boolean;
+  feitos: Map<string, PagamentoFeito>;
+  podeMarcar: boolean;
+  podeAjustar: boolean;
+  aviso?: string;
+}
+
+export function telaPagamentos(u: Usuario, emp: Empresa, pags: Pagamento[], o: OpcoesPagamentos) {
   const b = `/e/${emp.id}`;
-  const dated = pags.filter((p) => p.data >= o.hoje && p.data <= o.ate).sort((x, y) => x.data.localeCompare(y.data) || (y.valor ?? 0) - (x.valor ?? 0));
+  const pago = (p: Pagamento) => o.feitos.get(p.chave);
+  const ordenar = (x: Pagamento, y: Pagamento) => x.data.localeCompare(y.data) || (y.valor ?? 0) - (x.valor ?? 0);
+  const dated = pags.filter((p) => p.data >= o.hoje && p.data <= o.ate).sort(ordenar);
+  const atrasados = pags.filter((p) => p.data < o.hoje && p.data >= somarDias(o.hoje, -30) && !pago(p) && (p.valor ?? 0) > 0).sort(ordenar);
+  const aPagar = dated.filter((p) => !pago(p));
   const grupos = agrupar(dated, periodos(o.hoje, o.ate, o.por));
-  const tot = (dias: number) => totalEntre(dated, o.hoje, somarDias(o.hoje, dias));
+  const gruposGraf = agrupar(aPagar, periodos(o.hoje, o.ate, o.por));
+  const tot = (dias: number) => totalEntre(aPagar, o.hoje, somarDias(o.hoje, dias));
+  const totalAtraso = atrasados.reduce((t, p) => t + (p.valor ?? 0), 0);
+  const volta = `${b}/pagamentos${o.por === "mes" ? "?por=mes" : ""}`;
   const aba = (k: "semana" | "mes", t: string) => html`<a class="aba" href="${b}/pagamentos${k === "mes" ? "?por=mes" : ""}" ${k === o.por ? raw('aria-current="page"') : ""}>${t}</a>`;
+
+  const acao = (p: Pagamento) => {
+    if (!o.podeMarcar) return "";
+    const f = pago(p);
+    return f
+      ? html`<form method="post" action="${b}/pagamentos/pago" class="inline"><input type="hidden" name="chave" value="${p.chave}"><input type="hidden" name="acao" value="desfazer"><input type="hidden" name="volta" value="${volta}"><button class="link-sec" type="submit">Desfazer</button></form>`
+      : html`<form method="post" action="${b}/pagamentos/pago" class="inline"><input type="hidden" name="chave" value="${p.chave}"><input type="hidden" name="valor" value="${p.valor ?? ""}"><input type="hidden" name="volta" value="${volta}"><button class="botao botao--sec botao--peq" type="submit">Marcar como pago</button></form>`;
+  };
+  const linha = (p: Pagamento) => {
+    const f = pago(p);
+    const desc = p.href ? html`<a href="${p.href}">${p.descricao}</a>` : p.descricao;
+    const selo = f ? html`<span class="selo selo--verde">Pago em ${dataBR(f.pago_em)}</span>` : html`<span class="selo ${ORIGEM[p.origem][1]}">${ORIGEM[p.origem][0]}</span>`;
+    return html`<li class="${f ? "pago" : ""}"><div class="item"><span class="agenda__d">${diaCurto(p.data)}</span><i class="agenda__c" style="background:${COR[p.categoria]}" title="${CATEGORIAS[p.categoria]}"></i><span class="item__t"><span class="item__n agenda__n">${desc}</span><span class="item__s"><span class="agenda__d2">${diaCurto(p.data)} · </span>${selo}</span></span><span class="item__v">${p.valor == null ? html`<span class="mini">conforme faturamento</span>` : moeda(p.valor)}</span><span class="agenda__a">${acao(p)}</span></div>${o.podeMarcar ? html`<div class="item__acao agenda__a2">${acao(p)}</div>` : ""}</li>`;
+  };
+
   return layout(
     "Pagamentos previstos",
     html`<h1>Pagamentos previstos</h1>
-<p class="mini">Salários, adiantamentos, pró-labore, guias, 13º e férias até ${dataBR(o.ate)}. Folhas fechadas e férias registradas entram com o valor calculado; os demais meses são estimados com os salários de hoje, sem horas extras ou faltas.</p>
+${o.aviso ? html`<p class="aviso aviso--ok" role="status">${o.aviso}</p>` : ""}
+<p class="mini">Salários, adiantamentos, pró-labore, guias, 13º e férias até ${dataBR(o.ate)}. Folhas fechadas e férias registradas entram com o valor calculado; os demais meses são estimados com os salários de hoje, sem horas extras ou faltas. Os totais mostram só o que ainda não foi marcado como pago.</p>
 <div class="totais">
-<div class="total"><span>Próximos 7 dias</span><strong>${moeda(tot(6))}</strong></div>
-<div class="total"><span>Próximos 30 dias</span><strong>${moeda(tot(29))}</strong></div>
-<div class="total"><span>Até ${dataBR(o.ate)}</span><strong>${moeda(tot(90))}</strong></div>
+<div class="total"><span>A pagar em 7 dias</span><strong>${moeda(tot(6))}</strong></div>
+<div class="total"><span>A pagar em 30 dias</span><strong>${moeda(tot(29))}</strong></div>
+<div class="total"><span>A pagar até ${dataBR(o.ate)}</span><strong>${moeda(tot(90))}</strong></div>
 </div>
+${
+  atrasados.length
+    ? html`<section class="agenda atraso"><h2><span>Vencidos sem marcação</span><span class="agenda__t">${moeda(totalAtraso)}</span></h2>
+<p class="mini">Pagamentos dos últimos 30 dias que ainda não foram marcados como pagos. Se já pagou, marque para sair da lista.</p>
+<ul class="lista">${atrasados.map(linha)}</ul></section>`
+    : ""
+}
 <nav class="abas" aria-label="Agrupar">${aba("semana", "Por semana")}${aba("mes", "Por mês")}</nav>
-${dated.length ? html`${grafico(grupos, o.hoje, o.por)}${grafico(grupos, o.hoje, o.por, 360, "graf--estreito")}` : ""}
+${aPagar.length ? html`${grafico(gruposGraf, o.hoje, o.por)}${grafico(gruposGraf, o.hoje, o.por, 360, "graf--estreito")}` : ""}
 ${
   o.feriasSemData.funcionarios
     ? html`<p class="aviso">Férias ainda sem data: ${o.feriasSemData.funcionarios} ${o.feriasSemData.funcionarios === 1 ? "funcionário" : "funcionários"}, cerca de <strong>${moeda(o.feriasSemData.valor)}</strong> brutos. Entram na agenda quando forem programadas. <a href="${b}/ferias">Programar férias</a></p>`
@@ -76,18 +115,26 @@ ${
   grupos.filter((g) => g.itens.length).length
     ? grupos
         .filter((g) => g.itens.length)
-        .map(
-          (g) => html`<section class="agenda"><h2><span>${o.por === "semana" ? `Semana de ${g.rotulo}` : g.rotulo}</span><span class="agenda__t">${g.total > 0 ? moeda(g.total) : html`<span class="mini">valor do DAS a definir</span>`}</span></h2>
-<ul class="lista">${g.itens.map(
-            (p) => {
-              const miolo = html`<span class="agenda__d">${diaCurto(p.data)}</span><i class="agenda__c" style="background:${COR[p.categoria]}" title="${CATEGORIAS[p.categoria]}"></i><span class="item__t"><span class="item__n agenda__n">${p.descricao}</span><span class="item__s"><span class="agenda__d2">${diaCurto(p.data)} · </span><span class="selo ${ORIGEM[p.origem][1]}">${ORIGEM[p.origem][0]}</span></span></span><span class="item__v">${p.valor == null ? html`<span class="mini">conforme faturamento</span>` : moeda(p.valor)}</span>`;
-              return html`<li>${p.href ? html`<a class="item" href="${p.href}">${miolo}</a>` : html`<div class="item">${miolo}</div>`}</li>`;
-            },
-          )}</ul></section>`,
-        )
+        .map((g) => {
+          const falta = g.itens.filter((p) => !pago(p)).reduce((t, p) => t + (p.valor ?? 0), 0);
+          const temValor = g.itens.some((p) => p.valor != null);
+          return html`<section class="agenda"><h2><span>${o.por === "semana" ? `Semana de ${g.rotulo}` : g.rotulo}</span><span class="agenda__t">${temValor ? (falta > 0 ? moeda(falta) : html`<span class="selo selo--verde">Tudo pago</span>`) : html`<span class="mini">valor do DAS a definir</span>`}</span></h2>
+<ul class="lista">${g.itens.map(linha)}</ul></section>`;
+        })
     : html`<div class="lista"><p class="vazio">Nenhum pagamento previsto. Cadastre os funcionários para ver a agenda.</p></div>`
 }
-<p class="mini">Não entram: horas extras e faltas de meses sem folha aberta, vale-transporte e outros benefícios, rescisões e ${o.temDas ? "o valor do DAS, que depende do faturamento (a data aparece na agenda)" : "tributos sobre o faturamento"}. Salários até o 5º dia útil do mês seguinte (sábado conta como dia útil); adiantamento no dia 20; guias nos vencimentos oficiais. No mês das férias, os dias já pagos no recibo não devem ser pagos de novo na folha.${o.usaTabelas2026 ? " Meses de 2027 usam as tabelas de INSS e IRRF de 2026 até a publicação das novas." : ""}</p>`,
+${
+  o.podeAjustar
+    ? html`<details class="cartao ajustes" ${o.temDas && emp.das_mensal == null ? raw("open") : ""}><summary>Ajustar a previsão</summary>
+<form class="f" method="post" action="${b}/pagamentos/ajustes"><input type="hidden" name="volta" value="${volta}"><div class="grade">
+${o.temDas ? html`<label>DAS médio por mês <small>(R$; o valor real depende do faturamento)</small><input name="das_mensal" inputmode="decimal" value="${emp.das_mensal != null ? String(emp.das_mensal).replace(".", ",") : ""}" placeholder="Ex.: 1.850,00"></label>` : ""}
+<label>Dia do adiantamento salarial <small>(antecipado se cair em fim de semana ou feriado)</small><select name="dia_adiantamento">${Array.from({ length: 28 }, (_, i) => i + 1).map(
+  (d) => html`<option value="${d}" ${d === (emp.dia_adiantamento ?? 20) ? raw("selected") : ""}>Dia ${d}</option>`,
+)}</select></label>
+</div><div class="acoes" style="margin-top:0"><button class="botao" type="submit">Salvar ajustes</button></div></form></details>`
+    : ""
+}
+<p class="mini">Não entram: horas extras e faltas de meses sem folha aberta, vale-transporte e outros benefícios e rescisões.${o.temDas && emp.das_mensal == null ? " O DAS aparece com a data; informe o valor médio em Ajustar a previsão para ele entrar nos totais." : ""} Salários até o 5º dia útil do mês seguinte (sábado conta como dia útil); adiantamento no dia ${emp.dia_adiantamento ?? 20}; guias nos vencimentos oficiais. No mês das férias, os dias já pagos no recibo não devem ser pagos de novo na folha.${o.usaTabelas2026 ? " Meses de 2027 usam as tabelas de INSS e IRRF de 2026 até a publicação das novas." : ""}</p>`,
     { usuario: u },
   );
 }

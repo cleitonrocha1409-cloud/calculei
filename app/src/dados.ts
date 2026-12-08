@@ -84,6 +84,8 @@ export interface Empresa extends DadosEmpresa {
   asaas_assinatura: string | null;
   asaas_plano: string | null;
   cancelada_em: string | null;
+  das_mensal: number | null;
+  dia_adiantamento: number;
 }
 
 /** Empresa com o papel do usuário; null se ele não tem acesso. */
@@ -693,9 +695,39 @@ export async function progresso(env: Env, empresaId: string) {
 }
 
 /** Todos os dados da empresa, com os dados pessoais decifrados (só para o dono). */
+// Pagamentos previstos -------------------------------------------------------
+
+/** Ajustes da previsão: DAS médio (null = não informado) e dia do adiantamento (1 a 28). */
+export async function salvarAjustesPagamentos(env: Env, empresaId: string, das: number | null, dia: number) {
+  await env.APP.prepare("UPDATE empresas SET das_mensal = ?, dia_adiantamento = ? WHERE id = ?").bind(das, dia, empresaId).run();
+}
+
+export interface PagamentoFeito {
+  chave: string;
+  pago_em: string;
+  valor: number | null;
+}
+
+export async function pagamentosFeitos(env: Env, empresaId: string): Promise<Map<string, PagamentoFeito>> {
+  const r = await env.APP.prepare("SELECT chave, pago_em, valor FROM pagamentos_feitos WHERE empresa_id = ?").bind(empresaId).all<PagamentoFeito>();
+  return new Map(r.results.map((x) => [x.chave, x]));
+}
+
+export async function marcarPago(env: Env, empresaId: string, chave: string, pagoEm: string, valor: number | null, usuarioId: string) {
+  await env.APP.prepare(
+    "INSERT INTO pagamentos_feitos (empresa_id, chave, pago_em, valor, usuario_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT (empresa_id, chave) DO UPDATE SET pago_em = excluded.pago_em, valor = excluded.valor, usuario_id = excluded.usuario_id",
+  )
+    .bind(empresaId, chave, pagoEm, valor, usuarioId)
+    .run();
+}
+
+export async function desmarcarPago(env: Env, empresaId: string, chave: string) {
+  await env.APP.prepare("DELETE FROM pagamentos_feitos WHERE empresa_id = ? AND chave = ?").bind(empresaId, chave).run();
+}
+
 export async function exportarEmpresa(env: Env, k: Chaves, empresaId: string) {
   const q = (sql: string) => env.APP.prepare(sql).bind(empresaId).all().then((r) => r.results as Record<string, unknown>[]);
-  const [empresa, funcs, salarios, socios, folhas, itens, lancs, ferias, escalas, membros, auditoria] = await Promise.all([
+  const [empresa, funcs, salarios, socios, folhas, itens, lancs, ferias, escalas, membros, auditoria, pagos] = await Promise.all([
     q("SELECT * FROM empresas WHERE id = ?"),
     q("SELECT * FROM funcionarios WHERE empresa_id = ?"),
     q("SELECT s.* FROM salarios s JOIN funcionarios f ON f.id = s.funcionario_id WHERE f.empresa_id = ?"),
@@ -707,6 +739,7 @@ export async function exportarEmpresa(env: Env, k: Chaves, empresaId: string) {
     q("SELECT * FROM escalas WHERE empresa_id = ?"),
     q("SELECT u.email, m.papel, m.criado_em FROM membros m JOIN usuarios u ON u.id = m.usuario_id WHERE m.empresa_id = ?"),
     q("SELECT a.quando, u.email, a.acao, a.entidade, a.detalhe FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id WHERE a.empresa_id = ? ORDER BY a.id"),
+    q("SELECT chave, pago_em, valor FROM pagamentos_feitos WHERE empresa_id = ?"),
   ]);
   const abrir = async (linhas: Record<string, unknown>[]) => {
     for (const l of linhas) {
@@ -734,6 +767,7 @@ export async function exportarEmpresa(env: Env, k: Chaves, empresaId: string) {
     escalas: await abrir(escalas),
     acessos: membros,
     historico: auditoria,
+    pagamentos_marcados: pagos,
   };
 }
 
@@ -752,6 +786,7 @@ export async function excluirEmpresa(env: Env, empresaId: string) {
     env.APP.prepare("DELETE FROM documentos WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("DELETE FROM lembretes WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("DELETE FROM convites WHERE empresa_id = ?").bind(empresaId),
+    env.APP.prepare("DELETE FROM pagamentos_feitos WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("DELETE FROM membros WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("DELETE FROM assinaturas WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("UPDATE conversas SET empresa_id = NULL WHERE empresa_id = ?").bind(empresaId),

@@ -25,6 +25,29 @@ describe("pagamentos previstos", () => {
     expect(por("DAS").valor).toBeNull();
   });
 
+  it("dia do adiantamento e DAS médio informados pela empresa", () => {
+    const p = pagamentosDaFolha({ tipo: "mensal", competencia: "2027-01", origem: "estimado", regime: "simples", resumo: resumo({}), adiantamentos: 3000, proLaboreLiquido: 0, diaAdiantamento: 15, dasMensal: 1850 });
+    const ad = p.find((x) => x.chave === "adiantamento:2027-01")!;
+    expect(ad.data).toBe("2027-01-15");
+    const das = p.find((x) => x.chave === "das:mensal:2027-01")!;
+    expect(das.valor).toBe(1850);
+    expect(das.origem).toBe("informado");
+    expect(p.find((x) => x.chave === "salarios:2027-01")!.data).toBe("2027-02-05");
+    // dia 16/01/2027 é sábado: antecipa para sexta
+    expect(pagamentosDaFolha({ tipo: "mensal", competencia: "2027-01", origem: "estimado", regime: "real", resumo: resumo({}), adiantamentos: 1, proLaboreLiquido: 0, diaAdiantamento: 16 })[0].data).toBe("2027-01-15");
+  });
+
+  it("chaves estáveis e únicas para marcar como pago", () => {
+    const p = [
+      ...pagamentosDaFolha({ tipo: "mensal", competencia: "2026-12", origem: "estimado", regime: "simples", resumo: resumo({}), adiantamentos: 1, proLaboreLiquido: 1 }),
+      ...pagamentosDaFolha({ tipo: "13-2", competencia: "2026-12", origem: "estimado", regime: "simples", resumo: resumo({}), adiantamentos: 0, proLaboreLiquido: 0 }),
+    ];
+    const chaves = p.map((x) => x.chave);
+    expect(new Set(chaves).size).toBe(chaves.length);
+    expect(chaves).toContain("13-2:2026");
+    expect(chaves).toContain("fgts:13-2:2026-12");
+  });
+
   it("13º: parcelas nas datas legais", () => {
     const p1 = pagamentosDaFolha({ tipo: "13-1", competencia: "2026-11", origem: "estimado", regime: "simples", resumo: resumo({ inssEmpregados: 0, irrf: 0 }), adiantamentos: 0, proLaboreLiquido: 0 });
     expect(p1.find((x) => x.categoria === "decimo" && x.descricao.startsWith("1ª"))!.data).toBe("2026-11-30");
@@ -38,9 +61,9 @@ describe("pagamentos previstos", () => {
     expect(sem[0]).toMatchObject({ inicio: "2026-12-07", fim: "2026-12-13" });
     expect(periodos("2026-12-09", "2027-02-10", "mes").map((x) => x.chave)).toEqual(["2026-12", "2027-01", "2027-02"]);
     const pags = [
-      { data: "2026-12-10", descricao: "a", valor: 100, categoria: "salarios" as const, origem: "estimado" as const },
-      { data: "2026-12-20", descricao: "b", valor: null, categoria: "encargos" as const, origem: "estimado" as const },
-      { data: "2026-12-21", descricao: "c", valor: 50, categoria: "encargos" as const, origem: "estimado" as const },
+      { chave: "a:1", data: "2026-12-10", descricao: "a", valor: 100, categoria: "salarios" as const, origem: "estimado" as const },
+      { chave: "b:1", data: "2026-12-20", descricao: "b", valor: null, categoria: "encargos" as const, origem: "estimado" as const },
+      { chave: "c:1", data: "2026-12-21", descricao: "c", valor: 50, categoria: "encargos" as const, origem: "estimado" as const },
     ];
     const g = agrupar(pags, sem);
     expect(g[0].total).toBe(100);

@@ -553,11 +553,12 @@ app.get("/e/:id/pagamentos", async (c) => {
   const por = c.req.query("por") === "mes" ? "mes" : "semana";
   const hoje = hojeBR();
   const ate = somarDiasISO(hoje, 90);
-  const [lista, fer] = await Promise.all([db.listarFolhas(c.env, emp.id), dadosFerias(c.env, emp)]);
+  const [lista, fer, feitos] = await Promise.all([db.listarFolhas(c.env, emp.id), dadosFerias(c.env, emp), db.pagamentosFeitos(c.env, emp.id)]);
   const achar = (tipo: string, comp: string) => lista.find((f) => f.tipo === tipo && f.competencia === comp);
   // Competências cujos pagamentos podem cair na janela: do mês anterior até o último mês da janela.
   const pedidos: { tipo: "mensal" | "13-1" | "13-2"; comp: string }[] = [];
-  for (let m = mesAnterior(hoje.slice(0, 7)); m <= ate.slice(0, 7); m = mesSeguinte(m)) {
+  // Começa dois meses antes para mostrar também o que venceu nos últimos 30 dias sem ser marcado como pago.
+  for (let m = mesAnterior(mesAnterior(hoje.slice(0, 7))); m <= ate.slice(0, 7); m = mesSeguinte(m)) {
     if (m < "2026-01") continue;
     pedidos.push({ tipo: "mensal", comp: m });
     if (m.endsWith("-11")) pedidos.push({ tipo: "13-1", comp: m });
@@ -580,6 +581,8 @@ app.get("/e/:id/pagamentos", async (c) => {
       resumo: m.resumo,
       adiantamentos: tipo === "mensal" ? m.linhas.reduce((t, l) => t + Number((l.item.entrada as { adiantamento?: number }).adiantamento ?? 0), 0) : 0,
       proLaboreLiquido: m.socios.reduce((t, s) => t + (s.recibo.liquido ?? 0), 0),
+      diaAdiantamento: emp.dia_adiantamento,
+      dasMensal: emp.das_mensal,
     });
   }
   const pags: Pagamento[] = previstas.flatMap(pagamentosDaFolha);
@@ -589,7 +592,7 @@ app.get("/e/:id/pagamentos", async (c) => {
     const rec = JSON.parse(r.recibo) as { documento?: { liquido?: number }; entrada?: { pagamento?: string }; funcionario?: { nome?: string } };
     const data = rec.entrada?.pagamento;
     if (!data) continue;
-    pags.push({ data, descricao: `Férias de ${rec.funcionario?.nome ?? "funcionário"} (líquido)`, valor: rec.documento?.liquido ?? 0, categoria: "ferias", origem: "calculado", href: `/e/${emp.id}/ferias/${r.id}/recibo` });
+    pags.push({ chave: `ferias:${r.id}`, data, descricao: `Férias de ${rec.funcionario?.nome ?? "funcionário"} (líquido)`, valor: rec.documento?.liquido ?? 0, categoria: "ferias", origem: "calculado", href: `/e/${emp.id}/ferias/${r.id}/recibo` });
   }
   // Férias que precisam ser programadas: estimativa bruta (salário × dias/30 × 4/3), sem data.
   const sal = new Map(fer.funcs.map((f) => [f.id, f.tipo_salario === "hora" ? f.salario * f.jornada_semanal * 5 : f.salario]));
@@ -599,8 +602,58 @@ app.get("/e/:id/pagamentos", async (c) => {
     valor: pend.reduce((t, l) => t + ((sal.get(l.f.id) ?? 0) * l.principal!.saldo) / 30 * (4 / 3) * (l.principal!.situacao === "vencida" ? 2 : 1), 0),
   };
   return c.html(
-    telaPagamentos(c.get("usuario"), emp, pags, { hoje, ate, por, feriasSemData, temDas: emp.regime === "simples" || emp.regime === "mei", usaTabelas2026: ate >= "2027-01-01" }),
+    telaPagamentos(c.get("usuario"), emp, pags, {
+      hoje,
+      ate,
+      por,
+      feriasSemData,
+      temDas: emp.regime === "simples" || emp.regime === "mei",
+      usaTabelas2026: ate >= "2027-01-01",
+      feitos,
+      podeMarcar: db.permissoes(emp.papel).editarPessoas,
+      podeAjustar: db.permissoes(emp.papel).empresa,
+      aviso: ({ ajustes: "Ajustes salvos.", pago: "Pagamento marcado como pago.", desfeito: "Marcação desfeita." } as Record<string, string>)[c.req.query("ok") ?? ""],
+    }),
   );
+});
+
+/** Volta para a tela de pagamentos (só caminhos dela, nunca um endereço de fora). */
+const voltaPagamentos = (empId: string, volta: string | undefined, ok: string) => {
+  const base = `/e/${empId}/pagamentos`;
+  const mes = volta === `${base}?por=mes`;
+  return `${base}?${mes ? "por=mes&" : ""}ok=${ok}`;
+};
+
+app.post("/e/:id/pagamentos/ajustes", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).empresa) return negar(c);
+  const f = await campos(c);
+  // "1.850" sem vírgula é mil oitocentos e cinquenta, não 1,85.
+  const dasTexto = String(f.das_mensal ?? "").trim();
+  const das = /^\d{1,3}(\.\d{3})+$/.test(dasTexto) ? Number(dasTexto.replace(/\./g, "")) : numero(dasTexto);
+  const dia = Math.min(28, Math.max(1, Math.floor(numero(f.dia_adiantamento) ?? 20)));
+  await db.salvarAjustesPagamentos(c.env, emp.id, das != null && das > 0 ? Math.round(das * 100) / 100 : null, dia);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "previsão de pagamentos", detalhe: `DAS médio ${das ?? "—"}, adiantamento dia ${dia}`, ip_hash: c.get("ip") });
+  return c.redirect(voltaPagamentos(emp.id, f.volta, "ajustes"), 303);
+});
+
+app.post("/e/:id/pagamentos/pago", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const f = await campos(c);
+  const chave = String(f.chave ?? "");
+  if (!/^[a-z0-9-]+(:[A-Za-z0-9_-]+){1,2}$/.test(chave)) return c.redirect(`/e/${emp.id}/pagamentos`, 303);
+  if (f.acao === "desfazer") {
+    await db.desmarcarPago(c.env, emp.id, chave);
+    await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "pagamento", detalhe: `desmarcado: ${chave}`, ip_hash: c.get("ip") });
+    return c.redirect(voltaPagamentos(emp.id, f.volta, "desfeito"), 303);
+  }
+  const valor = numero(f.valor);
+  await db.marcarPago(c.env, emp.id, chave, hojeBR(), valor, u.id);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "pagamento", detalhe: `pago: ${chave}`, ip_hash: c.get("ip") });
+  return c.redirect(voltaPagamentos(emp.id, f.volta, "pago"), 303);
 });
 
 app.get("/e/:id/folha", async (c) => {

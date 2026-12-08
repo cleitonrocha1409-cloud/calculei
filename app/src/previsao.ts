@@ -5,9 +5,11 @@ import { type ResumoFolha, diaUtilAnterior, guiasDaFolha } from "./folha";
 
 export type Categoria = "salarios" | "encargos" | "decimo" | "ferias";
 /** calculado = folha fechada ou recibo registrado; em-aberto = folha aberta; estimado = com os salários de hoje. */
-export type Origem = "calculado" | "em-aberto" | "estimado";
+export type Origem = "calculado" | "em-aberto" | "estimado" | "informado";
 
 export interface Pagamento {
+  /** Identifica o pagamento entre um mês e outro, para marcar como pago. */
+  chave: string;
   data: string;
   descricao: string;
   /** null quando o valor não depende da folha (DAS: depende do faturamento). */
@@ -65,6 +67,10 @@ export interface FolhaPrevista {
   adiantamentos: number;
   /** Líquido do pró-labore dos sócios. */
   proLaboreLiquido: number;
+  /** Dia do adiantamento salarial (1 a 28); antecipado para dia útil. */
+  diaAdiantamento?: number;
+  /** DAS médio informado pela empresa (Simples/MEI). */
+  dasMensal?: number | null;
 }
 
 /** Pagamentos que nascem de uma folha (mensal ou 13º). */
@@ -72,20 +78,30 @@ export function pagamentosDaFolha(f: FolhaPrevista): Pagamento[] {
   const out: Pagamento[] = [];
   const base = { origem: f.origem, href: f.href };
   if (f.tipo === "mensal") {
+    const dia = String(Math.min(28, Math.max(1, f.diaAdiantamento ?? 20))).padStart(2, "0");
     if (f.adiantamentos > 0)
-      out.push({ ...base, data: diaUtilAnterior(`${f.competencia}-20`), descricao: `Adiantamento salarial de ${nomeMes(f.competencia)}`, valor: f.adiantamentos, categoria: "salarios" });
+      out.push({ ...base, chave: `adiantamento:${f.competencia}`, data: diaUtilAnterior(`${f.competencia}-${dia}`), descricao: `Adiantamento salarial de ${nomeMes(f.competencia)}`, valor: f.adiantamentos, categoria: "salarios" });
     const pagto = quintoDiaUtil(mesSeguinte(f.competencia));
-    if (f.resumo.liquido > 0) out.push({ ...base, data: pagto, descricao: `Salários de ${nomeMes(f.competencia)} (líquido)`, valor: f.resumo.liquido, categoria: "salarios" });
-    if (f.proLaboreLiquido > 0) out.push({ ...base, data: pagto, descricao: `Pró-labore de ${nomeMes(f.competencia)} (líquido)`, valor: f.proLaboreLiquido, categoria: "salarios" });
+    if (f.resumo.liquido > 0) out.push({ ...base, chave: `salarios:${f.competencia}`, data: pagto, descricao: `Salários de ${nomeMes(f.competencia)} (líquido)`, valor: f.resumo.liquido, categoria: "salarios" });
+    if (f.proLaboreLiquido > 0) out.push({ ...base, chave: `prolabore:${f.competencia}`, data: pagto, descricao: `Pró-labore de ${nomeMes(f.competencia)} (líquido)`, valor: f.proLaboreLiquido, categoria: "salarios" });
   } else {
     const ano = f.competencia.slice(0, 4);
     const data = f.tipo === "13-1" ? diaUtilAnterior(`${ano}-11-30`) : diaUtilAnterior(`${ano}-12-20`);
     if (f.resumo.liquido > 0)
-      out.push({ ...base, data, descricao: `${f.tipo === "13-1" ? "1ª" : "2ª"} parcela do 13º de ${ano} (líquido)`, valor: f.resumo.liquido, categoria: "decimo" });
+      out.push({ ...base, chave: `${f.tipo}:${ano}`, data, descricao: `${f.tipo === "13-1" ? "1ª" : "2ª"} parcela do 13º de ${ano} (líquido)`, valor: f.resumo.liquido, categoria: "decimo" });
   }
   for (const g of guiasDaFolha(f.tipo, f.competencia, f.regime, f.resumo)) {
     const ref = f.tipo === "mensal" ? nomeMes(f.competencia) : `${f.tipo === "13-1" ? "1ª" : "2ª"} parcela do 13º`;
-    out.push({ ...base, data: g.vencimento, descricao: `${g.nome} · ${ref}`, valor: g.valor, categoria: f.tipo === "mensal" ? "encargos" : "decimo" });
+    const das = g.codigo === "das" && g.valor == null && f.dasMensal ? f.dasMensal : null;
+    out.push({
+      ...base,
+      ...(das ? { origem: "informado" as const } : {}),
+      chave: `${g.codigo}:${f.tipo}:${f.competencia}`,
+      data: g.vencimento,
+      descricao: `${g.nome} · ${ref}${das ? " (valor médio informado)" : ""}`,
+      valor: das ?? g.valor,
+      categoria: f.tipo === "mensal" ? "encargos" : "decimo",
+    });
   }
   return out;
 }
