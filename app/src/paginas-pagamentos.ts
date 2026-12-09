@@ -74,17 +74,18 @@ export function telaPagamentos(u: Usuario, emp: Empresa, pags: Pagamento[], o: O
   const aba = (k: "semana" | "mes", t: string) => html`<a class="aba" href="${b}/pagamentos${k === "mes" ? "?por=mes" : ""}" ${k === o.por ? raw('aria-current="page"') : ""}>${t}</a>`;
 
   const acao = (p: Pagamento) => {
-    if (!o.podeMarcar) return "";
+    const portal = p.portal && !pago(p) ? html`<a class="link-sec" href="${p.portal.url}" target="_blank" rel="noopener">${p.portal.texto}</a> ` : "";
+    if (!o.podeMarcar) return portal;
     const f = pago(p);
     return f
       ? html`<form method="post" action="${b}/pagamentos/pago" class="inline"><input type="hidden" name="chave" value="${p.chave}"><input type="hidden" name="acao" value="desfazer"><input type="hidden" name="volta" value="${volta}"><button class="link-sec" type="submit">Desfazer</button></form>`
-      : html`<form method="post" action="${b}/pagamentos/pago" class="inline"><input type="hidden" name="chave" value="${p.chave}"><input type="hidden" name="valor" value="${p.valor ?? ""}"><input type="hidden" name="volta" value="${volta}"><button class="botao botao--sec botao--peq" type="submit">Marcar como pago</button></form>`;
+      : html`${portal}<form method="post" action="${b}/pagamentos/pago" class="inline"><input type="hidden" name="chave" value="${p.chave}"><input type="hidden" name="valor" value="${p.valor ?? ""}"><input type="hidden" name="volta" value="${volta}"><button class="botao botao--sec botao--peq" type="submit">Marcar como pago</button></form>`;
   };
   const linha = (p: Pagamento) => {
     const f = pago(p);
     const desc = p.href ? html`<a href="${p.href}">${p.descricao}</a>` : p.descricao;
     const selo = f ? html`<span class="selo selo--verde">Pago em ${dataBR(f.pago_em)}</span>` : html`<span class="selo ${ORIGEM[p.origem][1]}">${ORIGEM[p.origem][0]}</span>`;
-    return html`<li class="${f ? "pago" : ""}"><div class="item"><span class="agenda__d">${diaCurto(p.data)}</span><i class="agenda__c" style="background:${COR[p.categoria]}" title="${CATEGORIAS[p.categoria]}"></i><span class="item__t"><span class="item__n agenda__n">${desc}</span><span class="item__s"><span class="agenda__d2">${diaCurto(p.data)} · </span>${selo}</span></span><span class="item__v">${p.valor == null ? html`<span class="mini">conforme faturamento</span>` : moeda(p.valor)}</span><span class="agenda__a">${acao(p)}</span></div>${o.podeMarcar ? html`<div class="item__acao agenda__a2">${acao(p)}</div>` : ""}</li>`;
+    return html`<li class="${f ? "pago" : ""}"><div class="item"><span class="agenda__d">${diaCurto(p.data)}</span><i class="agenda__c" style="background:${COR[p.categoria]}" title="${CATEGORIAS[p.categoria]}"></i><span class="item__t"><span class="item__n agenda__n">${desc}</span><span class="item__s"><span class="agenda__d2">${diaCurto(p.data)} · </span>${selo}</span></span><span class="item__v">${p.valor == null ? html`<span class="mini">conforme faturamento</span>` : moeda(p.valor)}</span><span class="agenda__a">${acao(p)}</span></div>${o.podeMarcar || p.portal ? html`<div class="item__acao agenda__a2">${acao(p)}</div>` : ""}</li>`;
   };
 
   return layout(

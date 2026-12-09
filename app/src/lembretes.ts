@@ -2,7 +2,7 @@
 import { type Env, enviarEmail } from "./acesso";
 import { novoId } from "./cripto";
 import { periodoPrincipal, periodos } from "./ferias";
-import { CODIGOS_GUIA, type Guia } from "./folha";
+import { CODIGOS_GUIA, type Guia, PORTAL_FGTS } from "./folha";
 
 const hojeBR = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const somar = (s: string, n: number) => new Date(new Date(`${s}T12:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
@@ -39,12 +39,12 @@ export async function rodarLembretes(env: Env) {
 
   // 1. Guias que vencem nos próximos 3 dias, agrupadas por empresa.
   const guias = await env.APP.prepare(
-    `SELECT l.id, l.empresa_id, l.referencia, l.vencimento, l.valor, e.razao_social, e.nome_fantasia
+    `SELECT l.id, l.empresa_id, l.tipo, l.referencia, l.vencimento, l.valor, e.razao_social, e.nome_fantasia
      FROM lembretes l JOIN empresas e ON e.id = l.empresa_id
      WHERE l.tipo IN (${CODIGOS_GUIA.map(() => "?").join(",")}) AND l.enviado_em IS NULL AND l.vencimento BETWEEN ? AND ? AND e.excluida_em IS NULL`,
   )
     .bind(...CODIGOS_GUIA, hoje, limite)
-    .all<{ id: string; empresa_id: string; referencia: string; vencimento: string; valor: number | null; razao_social: string; nome_fantasia: string | null }>();
+    .all<{ id: string; empresa_id: string; tipo: string; referencia: string; vencimento: string; valor: number | null; razao_social: string; nome_fantasia: string | null }>();
   const porEmpresa = new Map<string, typeof guias.results>();
   for (const g of guias.results) porEmpresa.set(g.empresa_id, [...(porEmpresa.get(g.empresa_id) ?? []), g]);
   for (const [empresaId, lista] of porEmpresa) {
@@ -54,12 +54,13 @@ export async function rodarLembretes(env: Env) {
       const [, rotulo, guia] = g.referencia.split("|");
       return { texto: `${guia} (${rotulo}): vence em ${br(g.vencimento)}${g.valor ? ` · ${moeda(g.valor)}` : ""}`, g };
     });
+    const temFgts = lista.some((g) => g.tipo === "fgts");
     const ok = await enviarEmail(
       env,
       para,
       `Guias vencendo: ${nome}`,
-      `Guias da folha de ${nome} que vencem nos próximos dias:\n\n${itens.map((i) => `- ${i.texto}`).join("\n")}\n\nhttps://app.calculoemdia.com.br/e/${empresaId}/folha`,
-      `<p>Guias da folha de <strong>${esc(nome)}</strong> que vencem nos próximos dias:</p><ul>${itens.map((i) => `<li>${esc(i.texto)}</li>`).join("")}</ul><p><a href="https://app.calculoemdia.com.br/e/${empresaId}/folha">Abrir a folha</a></p>`,
+      `Guias da folha de ${nome} que vencem nos próximos dias:\n\n${itens.map((i) => `- ${i.texto}`).join("\n")}\n\nhttps://app.calculoemdia.com.br/e/${empresaId}/folha${temFgts ? `\n\nGuia do FGTS: ${PORTAL_FGTS}` : ""}`,
+      `<p>Guias da folha de <strong>${esc(nome)}</strong> que vencem nos próximos dias:</p><ul>${itens.map((i) => `<li>${esc(i.texto)}</li>`).join("")}</ul><p><a href="https://app.calculoemdia.com.br/e/${empresaId}/folha">Abrir a folha</a>${temFgts ? ` · <a href="${PORTAL_FGTS}">Emitir a guia do FGTS no FGTS Digital</a>` : ""}</p>`,
     );
     if (ok)
       await env.APP.batch(lista.map((g) => env.APP.prepare("UPDATE lembretes SET enviado_em = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?").bind(g.id)));

@@ -17,6 +17,8 @@ export interface Pagamento {
   categoria: Categoria;
   origem: Origem;
   href?: string;
+  /** Site oficial para emitir a guia (FGTS Digital). */
+  portal?: { texto: string; url: string };
 }
 
 export const CATEGORIAS: Record<Categoria, string> = {
@@ -104,6 +106,7 @@ export function pagamentosDaFolha(f: FolhaPrevista): Pagamento[] {
       descricao: `${g.nome} · ${ref}${das ? " (valor médio informado)" : ""}`,
       valor: das ?? g.valor,
       categoria: f.tipo === "mensal" ? "encargos" : "decimo",
+      portal: g.portal,
     });
   }
   return out;

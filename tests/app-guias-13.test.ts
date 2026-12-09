@@ -18,7 +18,7 @@ describe("guias da 2ª parcela do 13º: INSS e IRRF separados", () => {
     expect(inss).toMatchObject({ vencimento: "2026-12-18", valor: 500 }); // 20/12/2026 é domingo
     expect(irrf).toMatchObject({ vencimento: "2027-01-20", valor: 200 });
     expect(g.some((x) => x.codigo === "dctfweb")).toBe(false);
-    expect(g.find((x) => x.codigo === "fgts")!.vencimento).toBe("2027-01-20");
+    expect(g.find((x) => x.codigo === "fgts")).toMatchObject({ vencimento: "2027-01-20", portal: { url: "https://fgtsdigital.sistema.gov.br" } });
   });
 
   it("previsão: em 18/12 entram só os R$ 500 de INSS, não R$ 700", () => {
@@ -108,6 +108,9 @@ describe("lembretes das guias do 13º", () => {
     expect(enviados).toHaveLength(2);
     expect(enviados[1]).toContain("IRRF do 13º");
     expect(enviados[1]).toContain("20/01/2027");
+    // o FGTS do 13º vence no mesmo dia: o e-mail traz o link do FGTS Digital
+    expect(enviados[1]).toContain("https://fgtsdigital.sistema.gov.br");
+    expect(enviados[0]).not.toContain("fgtsdigital");
   });
 
   it("todo código de guia está na rotina de lembretes", () => {

@@ -344,12 +344,17 @@ export function diaUtilPosterior(dataISO: string): string {
 export const CODIGOS_GUIA = ["fgts", "inss", "irrf", "das", "inss13", "irrf13", "dctfweb"] as const;
 export type PagamentoSalario = "mes-seguinte" | "mesmo-mes";
 
+/** Portal oficial onde a guia do FGTS (GFD) é emitida. O app não emite a guia: não há API pública. */
+export const PORTAL_FGTS = "https://fgtsdigital.sistema.gov.br";
+
 export interface Guia {
   codigo: (typeof CODIGOS_GUIA)[number];
   nome: string;
   vencimento: string;
   valor: number | null;
   detalhe: string;
+  /** Site oficial onde a guia é emitida, quando houver. */
+  portal?: { texto: string; url: string };
 }
 
 /** Guias da folha: FGTS Digital, DCTFWeb (INSS e IRRF) e, no Simples, o DAS. */
@@ -358,7 +363,15 @@ export function guiasDaFolha(tipo: string, competencia: string, regime: string, 
   const proximo = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
   const dia20Seguinte = diaUtilAnterior(`${proximo}-20`);
   const guias: Guia[] = [];
-  if (r.fgts > 0) guias.push({ codigo: "fgts", nome: "FGTS (FGTS Digital)", vencimento: dia20Seguinte, valor: r.fgts, detalhe: "8% sobre a remuneração. Guia emitida no portal FGTS Digital." });
+  if (r.fgts > 0)
+    guias.push({
+      codigo: "fgts",
+      nome: "FGTS (FGTS Digital)",
+      vencimento: dia20Seguinte,
+      valor: r.fgts,
+      detalhe: "8% sobre a remuneração. A guia (GFD) é emitida no FGTS Digital, com os dados enviados ao eSocial: confira se o valor bate com este.",
+      portal: { texto: "Abrir o FGTS Digital", url: PORTAL_FGTS },
+    });
   const inssTotal = arred(r.inssEmpregados + r.inssPatronal + r.ratAjustado + r.terceiros + r.inssSocios + r.inssPatronalSocios - salarioFamilia);
   const irrf = arred(r.irrf + r.irrfSocios);
   const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

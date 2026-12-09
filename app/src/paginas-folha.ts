@@ -204,7 +204,7 @@ ${
   o.guias?.length
     ? html`<h2>Guias e prazos</h2><ul class="lista">${o.guias.map(
         (g) => html`<li><div class="item"><span class="item__t"><span class="item__n">${g.nome}</span><span class="item__s">Vence em ${dataBR(g.vencimento)} · ${g.detalhe}</span></span>
-<span class="item__v">${g.valor === null ? "—" : moeda(g.valor)}</span></div></li>`,
+<span class="item__v">${g.valor === null ? "—" : moeda(g.valor)}</span></div>${g.portal ? html`<div class="item__acao"><a class="botao botao--sec botao--peq" href="${g.portal.url}" target="_blank" rel="noopener">${g.portal.texto} ${icone("externo")}</a></div>` : ""}</li>`,
       )}</ul>${fechada ? html`<p class="mini">Você recebe um lembrete por e-mail 3 dias antes de cada vencimento.</p>` : html`<p class="mini">Valores da prévia. Feche a folha para receber lembretes por e-mail antes dos vencimentos.</p>`}`
     : ""
 }
