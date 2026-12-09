@@ -123,7 +123,9 @@ export function conferirPedido(p: PedidoFerias, periodo: Periodo, escala: string
   if (repouso(somar(p.inicioGozo, 1)) || repouso(somar(p.inicioGozo, 2)))
     avisos.push("As férias não podem começar nos 2 dias que antecedem feriado ou o repouso semanal (CLT, art. 134, § 3º). Confira a data de início.");
   if (p.pagamento && p.pagamento > somar(p.inicioGozo, -2))
-    avisos.push("O pagamento das férias deve ser feito até 2 dias antes do início (CLT, art. 145). Fora do prazo, a remuneração é devida em dobro.");
+    // A dobra do art. 137 vale para férias concedidas fora do período concessivo, não para o atraso no pagamento:
+    // o STF declarou inconstitucional a Súmula 450 do TST (ADPF 501, 2022). O atraso continua sendo infração.
+    avisos.push("O pagamento das férias deve ser feito até 2 dias antes do início (CLT, art. 145). Pagar depois desse prazo é infração trabalhista, sujeita a multa administrativa.");
   if (p.inicioGozo > periodo.limiteInicio)
     avisos.push("Este gozo termina depois do período concessivo: os dias fora do prazo são pagos em dobro (CLT, art. 137).");
   if (p.adiantar13 && !/^\d{4}-0[1-6]/.test(p.inicioGozo))

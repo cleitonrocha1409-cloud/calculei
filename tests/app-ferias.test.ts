@@ -26,6 +26,11 @@ describe("conferência do pedido", () => {
   const p: Periodo = periodos("2025-03-10", "2026-11-30", [])[0];
   const base = { aquisitivoInicio: p.inicio, inicioGozo: "2026-12-07", dias: 30, vender: false, adiantar13: false, pagamento: "2026-12-04", salario: 3000, media: 0, dependentesIR: 0 };
   it("pedido válido", () => expect(Object.keys(conferirPedido(base, p, "5x2").erros)).toHaveLength(0));
+  it("pagamento atrasado avisa o prazo, sem prometer dobra (STF, ADPF 501)", () => {
+    const av = conferirPedido({ ...base, pagamento: base.inicioGozo }, p, "5x2").avisos.join(" ");
+    expect(av).toContain("art. 145");
+    expect(av).not.toMatch(/dobro/);
+  });
   it("vender 10 dias exige no máximo 20 de descanso", () => expect(conferirPedido({ ...base, vender: true }, p, "5x2").erros.dias).toBeDefined());
   it("fracionamento: algum período com 14 dias", () => expect(conferirPedido({ ...base, dias: 10 }, p, "5x2").erros.dias).toBeUndefined());
   it("fracionamento impossível", () => expect(conferirPedido({ ...base, dias: 10, vender: true }, p, "5x2").erros.dias).toMatch(/14 dias/));
