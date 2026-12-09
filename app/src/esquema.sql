@@ -227,7 +227,7 @@ CREATE TABLE IF NOT EXISTS escalas (
 CREATE TABLE IF NOT EXISTS lembretes (
   id TEXT PRIMARY KEY,
   empresa_id TEXT NOT NULL REFERENCES empresas(id) ON DELETE CASCADE,
-  tipo TEXT NOT NULL,                         -- fgts | inss | irrf | das | ferias | 13
+  tipo TEXT NOT NULL,                         -- fgts | dctfweb | das | inss13 | irrf13 | ferias
   referencia TEXT,
   vencimento TEXT NOT NULL,
   valor REAL,

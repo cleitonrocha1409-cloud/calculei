@@ -339,8 +339,11 @@ export function diaUtilPosterior(dataISO: string): string {
   return dataISO;
 }
 
+/** Códigos das guias. A rotina de lembretes envia todos estes (não deixe um código novo fora daqui). */
+export const CODIGOS_GUIA = ["fgts", "dctfweb", "das", "inss13", "irrf13"] as const;
+
 export interface Guia {
-  codigo: "fgts" | "dctfweb" | "das";
+  codigo: (typeof CODIGOS_GUIA)[number];
   nome: string;
   vencimento: string;
   valor: number | null;
@@ -352,19 +355,39 @@ export function guiasDaFolha(tipo: string, competencia: string, regime: string, 
   const [a, m] = competencia.split("-").map(Number);
   const proximo = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
   const dia20Seguinte = diaUtilAnterior(`${proximo}-20`);
-  // 13º: o FGTS da 1ª parcela vence no dia 20 do mês seguinte; o INSS e o IRRF do 13º vencem em 20/12 (DCTFWeb anual).
-  const vencINSS = tipo === "13-2" ? diaUtilAnterior(`${a}-12-20`) : dia20Seguinte;
   const guias: Guia[] = [];
   if (r.fgts > 0) guias.push({ codigo: "fgts", nome: "FGTS (FGTS Digital)", vencimento: dia20Seguinte, valor: r.fgts, detalhe: "8% sobre a remuneração. Guia emitida no portal FGTS Digital." });
   const inssTotal = arred(r.inssEmpregados + r.inssPatronal + r.ratAjustado + r.terceiros + r.inssSocios + r.inssPatronalSocios - salarioFamilia);
   const irrf = arred(r.irrf + r.irrfSocios);
-  if (tipo !== "13-1" && inssTotal + irrf > 0)
+  const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  if (tipo === "13-2") {
+    // 2ª parcela do 13º: INSS e IRRF têm prazos diferentes e não podem ser somados num único vencimento.
+    // INSS: até 20/12, antecipado se não houver expediente bancário (IN RFB 2.110/2022; DCTFWeb anual do 13º).
+    if (inssTotal > 0)
+      guias.push({
+        codigo: "inss13",
+        nome: "INSS do 13º (DCTFWeb anual)",
+        vencimento: diaUtilAnterior(`${a}-12-20`),
+        valor: inssTotal,
+        detalhe: `Contribuições sobre o 13º: INSS dos empregados e da empresa${salarioFamilia ? " (já descontado o salário-família)" : ""}. Confira no eSocial e na DCTFWeb antes de pagar.`,
+      });
+    // IRRF: fato gerador no pagamento (dezembro); entra na apuração mensal de dezembro e vence no último dia útil
+    // do 2º decêndio de janeiro (Lei 11.196/2005, art. 70, I, "e").
+    if (irrf > 0)
+      guias.push({
+        codigo: "irrf13",
+        nome: "IRRF do 13º (DCTFWeb de dezembro)",
+        vencimento: diaUtilAnterior(`${a + 1}-01-20`),
+        valor: irrf,
+        detalhe: `Imposto de renda retido na 2ª parcela do 13º (${brl(irrf)}). Entra no DARF da DCTFWeb de dezembro, junto com o IRRF dos demais pagamentos do mês.`,
+      });
+  } else if (tipo === "mensal" && inssTotal + irrf > 0)
     guias.push({
       codigo: "dctfweb",
       nome: "INSS e IRRF (DARF da DCTFWeb)",
-      vencimento: vencINSS,
+      vencimento: dia20Seguinte,
       valor: arred(inssTotal + irrf),
-      detalhe: `INSS ${inssTotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}${salarioFamilia ? " (já descontado o salário-família)" : ""} e IRRF ${irrf.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}. Confira no eSocial e na DCTFWeb antes de pagar.`,
+      detalhe: `INSS ${brl(inssTotal)}${salarioFamilia ? " (já descontado o salário-família)" : ""} e IRRF ${brl(irrf)}. Confira no eSocial e na DCTFWeb antes de pagar.`,
     });
   if (tipo === "mensal" && (regime === "simples" || regime === "mei"))
     guias.push({

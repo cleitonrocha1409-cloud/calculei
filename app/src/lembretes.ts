@@ -2,7 +2,7 @@
 import { type Env, enviarEmail } from "./acesso";
 import { novoId } from "./cripto";
 import { periodoPrincipal, periodos } from "./ferias";
-import type { Guia } from "./folha";
+import { CODIGOS_GUIA, type Guia } from "./folha";
 
 const hojeBR = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const somar = (s: string, n: number) => new Date(new Date(`${s}T12:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
@@ -41,9 +41,9 @@ export async function rodarLembretes(env: Env) {
   const guias = await env.APP.prepare(
     `SELECT l.id, l.empresa_id, l.referencia, l.vencimento, l.valor, e.razao_social, e.nome_fantasia
      FROM lembretes l JOIN empresas e ON e.id = l.empresa_id
-     WHERE l.tipo IN ('fgts','dctfweb','das') AND l.enviado_em IS NULL AND l.vencimento BETWEEN ? AND ? AND e.excluida_em IS NULL`,
+     WHERE l.tipo IN (${CODIGOS_GUIA.map(() => "?").join(",")}) AND l.enviado_em IS NULL AND l.vencimento BETWEEN ? AND ? AND e.excluida_em IS NULL`,
   )
-    .bind(hoje, limite)
+    .bind(...CODIGOS_GUIA, hoje, limite)
     .all<{ id: string; empresa_id: string; referencia: string; vencimento: string; valor: number | null; razao_social: string; nome_fantasia: string | null }>();
   const porEmpresa = new Map<string, typeof guias.results>();
   for (const g of guias.results) porEmpresa.set(g.empresa_id, [...(porEmpresa.get(g.empresa_id) ?? []), g]);
