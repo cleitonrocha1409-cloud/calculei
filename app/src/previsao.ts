@@ -1,7 +1,7 @@
 // Pagamentos previstos: o que a empresa vai pagar nos próximos dias, semanas e meses.
 // Junta salários, adiantamentos, pró-labore, guias (FGTS, INSS/IRRF), 13º e férias já programadas.
 import { feriadosNacionais } from "../../src/lib/trabalhista/holerite";
-import { type ResumoFolha, diaUtilAnterior, guiasDaFolha } from "./folha";
+import { type PagamentoSalario, type ResumoFolha, diaUtilAnterior, guiasDaFolha } from "./folha";
 
 export type Categoria = "salarios" | "encargos" | "decimo" | "ferias";
 /** calculado = folha fechada ou recibo registrado; em-aberto = folha aberta; estimado = com os salários de hoje. */
@@ -71,6 +71,8 @@ export interface FolhaPrevista {
   diaAdiantamento?: number;
   /** DAS médio informado pela empresa (Simples/MEI). */
   dasMensal?: number | null;
+  /** Salários pagos no mês seguinte (até o 5º dia útil, padrão) ou no próprio mês (último dia útil). */
+  pagamentoSalario?: PagamentoSalario;
 }
 
 /** Pagamentos que nascem de uma folha (mensal ou 13º). */
@@ -81,7 +83,8 @@ export function pagamentosDaFolha(f: FolhaPrevista): Pagamento[] {
     const dia = String(Math.min(28, Math.max(1, f.diaAdiantamento ?? 20))).padStart(2, "0");
     if (f.adiantamentos > 0)
       out.push({ ...base, chave: `adiantamento:${f.competencia}`, data: diaUtilAnterior(`${f.competencia}-${dia}`), descricao: `Adiantamento salarial de ${nomeMes(f.competencia)}`, valor: f.adiantamentos, categoria: "salarios" });
-    const pagto = quintoDiaUtil(mesSeguinte(f.competencia));
+    const pagto =
+      f.pagamentoSalario === "mesmo-mes" ? diaUtilAnterior(somar(`${mesSeguinte(f.competencia)}-01`, -1)) : quintoDiaUtil(mesSeguinte(f.competencia));
     if (f.resumo.liquido > 0) out.push({ ...base, chave: `salarios:${f.competencia}`, data: pagto, descricao: `Salários de ${nomeMes(f.competencia)} (líquido)`, valor: f.resumo.liquido, categoria: "salarios" });
     if (f.proLaboreLiquido > 0) out.push({ ...base, chave: `prolabore:${f.competencia}`, data: pagto, descricao: `Pró-labore de ${nomeMes(f.competencia)} (líquido)`, valor: f.proLaboreLiquido, categoria: "salarios" });
   } else {
@@ -90,7 +93,7 @@ export function pagamentosDaFolha(f: FolhaPrevista): Pagamento[] {
     if (f.resumo.liquido > 0)
       out.push({ ...base, chave: `${f.tipo}:${ano}`, data, descricao: `${f.tipo === "13-1" ? "1ª" : "2ª"} parcela do 13º de ${ano} (líquido)`, valor: f.resumo.liquido, categoria: "decimo" });
   }
-  for (const g of guiasDaFolha(f.tipo, f.competencia, f.regime, f.resumo)) {
+  for (const g of guiasDaFolha(f.tipo, f.competencia, f.regime, f.resumo, 0, f.pagamentoSalario)) {
     const ref = f.tipo === "mensal" ? nomeMes(f.competencia) : `${f.tipo === "13-1" ? "1ª" : "2ª"} parcela do 13º`;
     const das = g.codigo === "das" && g.valor == null && f.dasMensal ? f.dasMensal : null;
     out.push({

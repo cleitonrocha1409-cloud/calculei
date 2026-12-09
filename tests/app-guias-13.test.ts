@@ -36,9 +36,36 @@ describe("guias da 2ª parcela do 13º: INSS e IRRF separados", () => {
     expect(guiasDaFolha("13-2", "2028-12", "real", resumo({})).find((x) => x.codigo === "irrf13")!.vencimento).toBe("2029-01-19");
   });
 
-  it("1ª parcela: só FGTS; folha mensal continua com o DARF da DCTFWeb", () => {
+  it("1ª parcela: só FGTS", () => {
     expect(guiasDaFolha("13-1", "2026-11", "simples", resumo({ inssEmpregados: 0, irrf: 0 })).map((x) => x.codigo)).toEqual(["fgts"]);
-    expect(guiasDaFolha("mensal", "2026-12", "simples", resumo({})).map((x) => x.codigo)).toEqual(["fgts", "dctfweb", "das"]);
+  });
+});
+
+describe("guias da folha mensal: INSS pela competência, IRRF pelo mês do pagamento", () => {
+  it("salários pagos no mês seguinte: IRRF de dezembro vence em fevereiro", () => {
+    const g = guiasDaFolha("mensal", "2026-12", "simples", resumo({}));
+    expect(g.map((x) => x.codigo)).toEqual(["fgts", "inss", "irrf", "das"]);
+    expect(g.find((x) => x.codigo === "inss")).toMatchObject({ vencimento: "2027-01-20", valor: 500 });
+    // pago em janeiro → apuração de janeiro → 20/02/2027 é sábado → 19/02
+    expect(g.find((x) => x.codigo === "irrf")).toMatchObject({ vencimento: "2027-02-19", valor: 200, nome: "IRRF dos salários (DCTFWeb de janeiro)" });
+  });
+
+  it("salários pagos no próprio mês: IRRF vence com o INSS", () => {
+    const g = guiasDaFolha("mensal", "2026-12", "simples", resumo({}), 0, "mesmo-mes");
+    expect(g.find((x) => x.codigo === "irrf")).toMatchObject({ vencimento: "2027-01-20", nome: "IRRF dos salários (DCTFWeb de dezembro)" });
+  });
+
+  it("salário-família sai do INSS, não do IRRF", () => {
+    const g = guiasDaFolha("mensal", "2026-10", "real", resumo({}), 60);
+    expect(g.find((x) => x.codigo === "inss")!.valor).toBe(440);
+    expect(g.find((x) => x.codigo === "irrf")!.valor).toBe(200);
+  });
+
+  it("previsão: data dos salários segue a escolha da empresa", () => {
+    const base = { tipo: "mensal" as const, competencia: "2026-12", origem: "estimado" as const, regime: "simples", resumo: resumo({}), adiantamentos: 0, proLaboreLiquido: 0 };
+    expect(pagamentosDaFolha(base).find((x) => x.chave === "salarios:2026-12")!.data).toBe("2027-01-07");
+    expect(pagamentosDaFolha({ ...base, pagamentoSalario: "mesmo-mes" }).find((x) => x.chave === "salarios:2026-12")!.data).toBe("2026-12-31");
+    expect(pagamentosDaFolha(base).find((x) => x.chave === "irrf:mensal:2026-12")!.data).toBe("2027-02-19");
   });
 });
 
@@ -86,6 +113,6 @@ describe("lembretes das guias do 13º", () => {
   it("todo código de guia está na rotina de lembretes", () => {
     const fonte = readFileSync(new URL("../app/src/lembretes.ts", import.meta.url), "utf8");
     expect(fonte).toContain("CODIGOS_GUIA");
-    expect(CODIGOS_GUIA).toEqual(expect.arrayContaining(["fgts", "dctfweb", "das", "inss13", "irrf13"]));
+    expect(CODIGOS_GUIA).toEqual(expect.arrayContaining(["fgts", "inss", "irrf", "das", "inss13", "irrf13"]));
   });
 });

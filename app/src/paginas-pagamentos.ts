@@ -128,13 +128,16 @@ ${
     ? html`<details class="cartao ajustes" ${o.temDas && emp.das_mensal == null ? raw("open") : ""}><summary>Ajustar a previsão</summary>
 <form class="f" method="post" action="${b}/pagamentos/ajustes"><input type="hidden" name="volta" value="${volta}"><div class="grade">
 ${o.temDas ? html`<label>DAS médio por mês <small>(R$; o valor real depende do faturamento)</small><input name="das_mensal" inputmode="decimal" value="${emp.das_mensal != null ? String(emp.das_mensal).replace(".", ",") : ""}" placeholder="Ex.: 1.850,00"></label>` : ""}
+<label>Quando a empresa paga os salários <small>(define o mês do IRRF e a data dos salários)</small><select name="pagamento_salario">
+<option value="mes-seguinte" ${emp.pagamento_salario !== "mesmo-mes" ? raw("selected") : ""}>No mês seguinte, até o 5º dia útil</option>
+<option value="mesmo-mes" ${emp.pagamento_salario === "mesmo-mes" ? raw("selected") : ""}>No próprio mês, até o último dia útil</option></select></label>
 <label>Dia do adiantamento salarial <small>(antecipado se cair em fim de semana ou feriado)</small><select name="dia_adiantamento">${Array.from({ length: 28 }, (_, i) => i + 1).map(
   (d) => html`<option value="${d}" ${d === (emp.dia_adiantamento ?? 20) ? raw("selected") : ""}>Dia ${d}</option>`,
 )}</select></label>
 </div><div class="acoes" style="margin-top:0"><button class="botao" type="submit">Salvar ajustes</button></div></form></details>`
     : ""
 }
-<p class="mini">Não entram: horas extras e faltas de meses sem folha aberta, vale-transporte e outros benefícios e rescisões.${o.temDas && emp.das_mensal == null ? " O DAS aparece com a data; informe o valor médio em Ajustar a previsão para ele entrar nos totais." : ""} Salários até o 5º dia útil do mês seguinte (sábado conta como dia útil); adiantamento no dia ${emp.dia_adiantamento ?? 20}; guias nos vencimentos oficiais. No mês das férias, os dias já pagos no recibo não devem ser pagos de novo na folha.${o.usaTabelas2026 ? " Meses de 2027 usam as tabelas de INSS e IRRF de 2026 até a publicação das novas." : ""}</p>`,
+<p class="mini">Não entram: horas extras e faltas de meses sem folha aberta, vale-transporte e outros benefícios e rescisões.${o.temDas && emp.das_mensal == null ? " O DAS aparece com a data; informe o valor médio em Ajustar a previsão para ele entrar nos totais." : ""} ${emp.pagamento_salario === "mesmo-mes" ? "Salários no último dia útil do mês" : "Salários até o 5º dia útil do mês seguinte (sábado conta como dia útil)"}; adiantamento no dia ${emp.dia_adiantamento ?? 20}; guias nos vencimentos oficiais, com o IRRF no mês seguinte ao do pagamento. No mês das férias, os dias já pagos no recibo não devem ser pagos de novo na folha.${o.usaTabelas2026 ? " Meses de 2027 usam as tabelas de INSS e IRRF de 2026 até a publicação das novas." : ""}</p>`,
     { usuario: u },
   );
 }

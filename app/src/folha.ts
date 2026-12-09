@@ -340,7 +340,9 @@ export function diaUtilPosterior(dataISO: string): string {
 }
 
 /** Códigos das guias. A rotina de lembretes envia todos estes (não deixe um código novo fora daqui). */
-export const CODIGOS_GUIA = ["fgts", "dctfweb", "das", "inss13", "irrf13"] as const;
+// "dctfweb" (INSS + IRRF somados) não é mais gerado; fica na lista para lembretes antigos.
+export const CODIGOS_GUIA = ["fgts", "inss", "irrf", "das", "inss13", "irrf13", "dctfweb"] as const;
+export type PagamentoSalario = "mes-seguinte" | "mesmo-mes";
 
 export interface Guia {
   codigo: (typeof CODIGOS_GUIA)[number];
@@ -351,7 +353,7 @@ export interface Guia {
 }
 
 /** Guias da folha: FGTS Digital, DCTFWeb (INSS e IRRF) e, no Simples, o DAS. */
-export function guiasDaFolha(tipo: string, competencia: string, regime: string, r: ResumoFolha, salarioFamilia = 0): Guia[] {
+export function guiasDaFolha(tipo: string, competencia: string, regime: string, r: ResumoFolha, salarioFamilia = 0, pagamentoSalario: PagamentoSalario = "mes-seguinte"): Guia[] {
   const [a, m] = competencia.split("-").map(Number);
   const proximo = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
   const dia20Seguinte = diaUtilAnterior(`${proximo}-20`);
@@ -381,14 +383,32 @@ export function guiasDaFolha(tipo: string, competencia: string, regime: string, 
         valor: irrf,
         detalhe: `Imposto de renda retido na 2ª parcela do 13º (${brl(irrf)}). Entra no DARF da DCTFWeb de dezembro, junto com o IRRF dos demais pagamentos do mês.`,
       });
-  } else if (tipo === "mensal" && inssTotal + irrf > 0)
-    guias.push({
-      codigo: "dctfweb",
-      nome: "INSS e IRRF (DARF da DCTFWeb)",
-      vencimento: dia20Seguinte,
-      valor: arred(inssTotal + irrf),
-      detalhe: `INSS ${brl(inssTotal)}${salarioFamilia ? " (já descontado o salário-família)" : ""} e IRRF ${brl(irrf)}. Confira no eSocial e na DCTFWeb antes de pagar.`,
-    });
+  } else if (tipo === "mensal") {
+    // Folha mensal: INSS pela competência (DCTFWeb do mês da folha, vence dia 20 do mês seguinte).
+    if (inssTotal > 0)
+      guias.push({
+        codigo: "inss",
+        nome: "INSS da folha (DCTFWeb)",
+        vencimento: dia20Seguinte,
+        valor: inssTotal,
+        detalhe: `INSS dos empregados e da empresa${salarioFamilia ? " (já descontado o salário-família)" : ""}. Confira no eSocial e na DCTFWeb antes de pagar.`,
+      });
+    // IRRF pelo mês do pagamento (regime de caixa): salários pagos no mês seguinte entram na apuração desse mês
+    // e vencem no último dia útil do 2º decêndio do mês subsequente (Lei 11.196/2005, art. 70, I, "e").
+    if (irrf > 0) {
+      const mesPagto = pagamentoSalario === "mesmo-mes" ? competencia : proximo;
+      const [pa, pm] = mesPagto.split("-").map(Number);
+      const depois = pm === 12 ? `${pa + 1}-01` : `${pa}-${String(pm + 1).padStart(2, "0")}`;
+      const nomeMesPagto = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"][pm - 1];
+      guias.push({
+        codigo: "irrf",
+        nome: `IRRF dos salários (DCTFWeb de ${nomeMesPagto})`,
+        vencimento: diaUtilAnterior(`${depois}-20`),
+        valor: irrf,
+        detalhe: `Imposto retido nos salários e no pró-labore (${brl(irrf)}). Segue o mês do pagamento: ${pagamentoSalario === "mesmo-mes" ? "pagos no próprio mês" : "pagos no mês seguinte, até o 5º dia útil"}. Entra no DARF da DCTFWeb de ${nomeMesPagto}, junto com o INSS da folha desse mês.`,
+      });
+    }
+  }
   if (tipo === "mensal" && (regime === "simples" || regime === "mei"))
     guias.push({
       codigo: "das",

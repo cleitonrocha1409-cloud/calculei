@@ -583,6 +583,7 @@ app.get("/e/:id/pagamentos", async (c) => {
       proLaboreLiquido: m.socios.reduce((t, s) => t + (s.recibo.liquido ?? 0), 0),
       diaAdiantamento: emp.dia_adiantamento,
       dasMensal: emp.das_mensal,
+      pagamentoSalario: emp.pagamento_salario,
     });
   }
   const pags: Pagamento[] = previstas.flatMap(pagamentosDaFolha);
@@ -633,8 +634,9 @@ app.post("/e/:id/pagamentos/ajustes", async (c) => {
   const dasTexto = String(f.das_mensal ?? "").trim();
   const das = /^\d{1,3}(\.\d{3})+$/.test(dasTexto) ? Number(dasTexto.replace(/\./g, "")) : numero(dasTexto);
   const dia = Math.min(28, Math.max(1, Math.floor(numero(f.dia_adiantamento) ?? 20)));
-  await db.salvarAjustesPagamentos(c.env, emp.id, das != null && das > 0 ? Math.round(das * 100) / 100 : null, dia);
-  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "previsão de pagamentos", detalhe: `DAS médio ${das ?? "—"}, adiantamento dia ${dia}`, ip_hash: c.get("ip") });
+  const pagamentoSalario = f.pagamento_salario === "mesmo-mes" ? "mesmo-mes" : "mes-seguinte";
+  await db.salvarAjustesPagamentos(c.env, emp.id, das != null && das > 0 ? Math.round(das * 100) / 100 : null, dia, pagamentoSalario);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "previsão de pagamentos", detalhe: `DAS médio ${das ?? "—"}, adiantamento dia ${dia}, salários ${pagamentoSalario}`, ip_hash: c.get("ip") });
   return c.redirect(voltaPagamentos(emp.id, f.volta, "ajustes"), 303);
 });
 
@@ -699,7 +701,7 @@ app.get("/e/:id/folha/:fid", async (c) => {
       aviso: AVISOS_FOLHA[c.req.query("ok") ?? ""],
       aberto: c.req.query("f"),
       socios: m.socios.map((s) => ({ nome: s.nome, liquido: s.recibo.liquido })),
-      guias: guiasDaFolha(folha.tipo, folha.competencia, emp.regime, m.resumo, salarioFamiliaDe(m.linhas)),
+      guias: guiasDaFolha(folha.tipo, folha.competencia, emp.regime, m.resumo, salarioFamiliaDe(m.linhas), emp.pagamento_salario),
       podeExportar: db.permissoes(emp.papel).verSensivel,
     }),
   );
@@ -791,7 +793,7 @@ app.post("/e/:id/folha/:fid/fechar", async (c) => {
   const ok = await db.fecharFolha(c.env, folha.id, u.id, itens, { resumo: m.resumo, socios: m.socios } satisfies ResumoSalvo);
   if (ok) {
     const { tituloFolha } = tf;
-    await agendarGuias(c.env, emp.id, folha.id, tituloFolha(folha), guiasDaFolha(folha.tipo, folha.competencia, emp.regime, m.resumo, salarioFamiliaDe(m.linhas)));
+    await agendarGuias(c.env, emp.id, folha.id, tituloFolha(folha), guiasDaFolha(folha.tipo, folha.competencia, emp.regime, m.resumo, salarioFamiliaDe(m.linhas), emp.pagamento_salario));
   }
   if (ok)
     await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "fechar", entidade: "folha", entidade_id: folha.id, detalhe: `${folha.competencia}: ${itens.length} ${itens.length === 1 ? "holerite" : "holerites"}`, ip_hash: c.get("ip") });

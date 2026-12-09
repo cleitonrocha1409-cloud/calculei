@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS empresas (
   acordo_42h INTEGER NOT NULL DEFAULT 0,      -- acordo coletivo para 42h (EC 141/2026)
   das_mensal REAL,                            -- DAS médio informado (pagamentos previstos)
   dia_adiantamento INTEGER NOT NULL DEFAULT 20, -- dia do adiantamento salarial (pagamentos previstos)
+  pagamento_salario TEXT NOT NULL DEFAULT 'mes-seguinte', -- mes-seguinte | mesmo-mes (IRRF por regime de caixa)
   criado_em TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
   excluida_em TEXT
 );

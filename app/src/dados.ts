@@ -86,6 +86,7 @@ export interface Empresa extends DadosEmpresa {
   cancelada_em: string | null;
   das_mensal: number | null;
   dia_adiantamento: number;
+  pagamento_salario: "mes-seguinte" | "mesmo-mes";
 }
 
 /** Empresa com o papel do usuário; null se ele não tem acesso. */
@@ -697,9 +698,9 @@ export async function progresso(env: Env, empresaId: string) {
 /** Todos os dados da empresa, com os dados pessoais decifrados (só para o dono). */
 // Pagamentos previstos -------------------------------------------------------
 
-/** Ajustes da previsão: DAS médio (null = não informado) e dia do adiantamento (1 a 28). */
-export async function salvarAjustesPagamentos(env: Env, empresaId: string, das: number | null, dia: number) {
-  await env.APP.prepare("UPDATE empresas SET das_mensal = ?, dia_adiantamento = ? WHERE id = ?").bind(das, dia, empresaId).run();
+/** Ajustes da previsão: DAS médio (null = não informado), dia do adiantamento (1 a 28) e mês em que os salários são pagos. */
+export async function salvarAjustesPagamentos(env: Env, empresaId: string, das: number | null, dia: number, pagamentoSalario: "mes-seguinte" | "mesmo-mes") {
+  await env.APP.prepare("UPDATE empresas SET das_mensal = ?, dia_adiantamento = ?, pagamento_salario = ? WHERE id = ?").bind(das, dia, pagamentoSalario, empresaId).run();
 }
 
 export interface PagamentoFeito {
