@@ -40,7 +40,7 @@ async function indices(request, ctx) {
   return resposta;
 }
 
-const PERFIS = ["dono", "contador", "outro"];
+const PERFIS = ["dono", "contador", "funcionario", "outro"];
 const FAIXAS = ["1-3", "4-10", "11-20", "21+"];
 const INTERESSES = ["holerite", "ferias-13", "ponto", "escalas", "contador", "rescisao"];
 const json = (dados, status = 200) =>
@@ -128,6 +128,43 @@ async function sairDaLista(request, env) {
   return json({ ok: true });
 }
 
+/**
+ * Código do link de resposta em um clique enviado por e-mail à lista. Só permite gravar o perfil e o porte
+ * daquele e-mail. Com o segredo LISTA_SEGREDO configurado no Cloudflare, ninguém consegue gerar o código.
+ */
+export async function codigoResposta(email, segredo) {
+  return (await hash(`${String(email).trim().toLowerCase()}|resposta|${segredo || "calculoemdia-lista"}`)).slice(0, 16);
+}
+
+/** Resposta em um clique, vinda do e-mail: /api/lista-espera/resposta?e=email&c=codigo&p=dono (ou &f=4-10). */
+async function respostaPorEmail(request, env) {
+  const url = new URL(request.url);
+  const email = String(url.searchParams.get("e") ?? "").trim().toLowerCase();
+  const p = url.searchParams.get("p");
+  const f = url.searchParams.get("f");
+  const destino = new URL("/lista-de-espera/obrigado/", url);
+  const valido =
+    env.LISTA &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) &&
+    url.searchParams.get("c") === (await codigoResposta(email, env.LISTA_SEGREDO)) &&
+    (p ? PERFIS.includes(p) : true) &&
+    (f ? FAIXAS.includes(f) : true) &&
+    (p || f);
+  if (!valido) {
+    destino.searchParams.set("erro", "1");
+    return Response.redirect(destino.toString(), 302);
+  }
+  if (p) await env.LISTA.prepare("UPDATE inscricoes SET perfil = ? WHERE email = ?").bind(p, email).run();
+  if (f) await env.LISTA.prepare("UPDATE inscricoes SET funcionarios = ? WHERE email = ?").bind(f, email).run();
+  // Dono que ainda não disse o porte: a página de obrigado pergunta, com os mesmos e-mail e código.
+  if (p === "dono") {
+    destino.searchParams.set("e", email);
+    destino.searchParams.set("c", url.searchParams.get("c"));
+  }
+  destino.searchParams.set("p", p || "porte");
+  return Response.redirect(destino.toString(), 302);
+}
+
 // Cidade e estado aproximados da conexão (dados do próprio Cloudflare), para incluir os feriados locais
 // nas escalas. Nada é gravado: a resposta só volta para o navegador de quem pediu.
 function local(request) {
@@ -150,6 +187,7 @@ export default {
     if (url.pathname === "/api/local") return local(request);
     if (url.pathname === "/api/lista-espera") return listaEspera(request, env);
     if (url.pathname === "/api/lista-espera/sair") return sairDaLista(request, env);
+    if (url.pathname === "/api/lista-espera/resposta") return respostaPorEmail(request, env);
     return env.ASSETS.fetch(request);
   },
 };

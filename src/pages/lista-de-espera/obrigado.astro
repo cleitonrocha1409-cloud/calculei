@@ -1,0 +1,62 @@
+---
+// Página aberta pelos links de resposta em um clique do e-mail da lista de espera.
+import Texto from "../../layouts/Texto.astro";
+const faixas = [
+  ["1-3", "1 a 3"],
+  ["4-10", "4 a 10"],
+  ["11-20", "11 a 20"],
+  ["21+", "Mais de 20"],
+];
+---
+
+<Texto titulo="Obrigado pela resposta" descricao="Resposta registrada na lista de espera do Cálculo em Dia Empresas." semIndice>
+  <p id="ob-msg">Obrigado! Sua resposta foi registrada.</p>
+  <div id="ob-porte" class="ob-porte" hidden>
+    <p><strong>Uma última pergunta: quantos funcionários tem a empresa?</strong></p>
+    <div class="ob-opcoes">
+      {faixas.map(([v, t]) => <a class="ob-botao" data-f={v} href="#">{t}</a>)}
+    </div>
+  </div>
+  <p>Enquanto a versão para empresas não abre, os geradores de <a href="/trabalhista/gerador-de-holerite/">holerite</a> e de <a href="/trabalhista/escala-de-trabalho/">escala</a> continuam grátis.</p>
+</Texto>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  const msg = document.getElementById("ob-msg")!;
+  if (q.get("erro")) {
+    msg.textContent = "Não conseguimos registrar a resposta por este link. Responda o e-mail que recebemos do mesmo jeito.";
+  } else if (q.get("p") === "dono" && q.get("e") && q.get("c")) {
+    const porte = document.getElementById("ob-porte")!;
+    porte.hidden = false;
+    porte.querySelectorAll<HTMLAnchorElement>("[data-f]").forEach((a) => {
+      const u = new URL("/api/lista-espera/resposta", location.origin);
+      u.searchParams.set("e", q.get("e")!);
+      u.searchParams.set("c", q.get("c")!);
+      u.searchParams.set("f", a.dataset.f!);
+      a.href = u.toString();
+    });
+  } else if (q.get("p") === "porte") {
+    msg.textContent = "Obrigado! Agora sabemos o tamanho da sua equipe.";
+  }
+  // Tira o e-mail da barra de endereço.
+  if (q.get("e")) history.replaceState(null, "", location.pathname + "?p=" + (q.get("p") ?? ""));
+</script>
+
+<style>
+  .ob-porte {
+    margin: 1rem 0 1.5rem;
+  }
+  .ob-opcoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .ob-botao {
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    background: var(--carteira);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+  }
+</style>

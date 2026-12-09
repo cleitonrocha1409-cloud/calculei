@@ -156,12 +156,17 @@ function mostrarAvisoPosImpressao() {
 }
 
 const PORTE = "lista-espera-porte";
+const OPCOES_PERFIL: [string, string][] = [
+  ["dono", "Dono ou gestor"],
+  ["contador", "Contador"],
+  ["funcionario", "Funcionário"],
+  ["outro", "Outro"],
+];
 const OPCOES_PORTE: [string, string][] = [
   ["1-3", "1 a 3"],
   ["4-10", "4 a 10"],
   ["11-20", "11 a 20"],
   ["21+", "Mais de 20"],
-  ["contador", "Sou contador"],
 ];
 
 export function porteRespondido(): boolean {
@@ -173,7 +178,8 @@ export function porteRespondido(): boolean {
 }
 
 /**
- * Pergunta de um toque, logo depois da inscrição: quantos funcionários (ou se é contador).
+ * Perguntas de um toque, logo depois da inscrição: quem é a pessoa (dono, contador, funcionário ou outro)
+ * e, para o dono, quantos funcionários tem a empresa.
  * Desenha os botões em `alvo`, salva na mesma inscrição e chama `aoTerminar` ao responder ou pular.
  */
 export function perguntarPorte(alvo: HTMLElement, aoTerminar?: () => void, textoPular = "Pular") {
@@ -186,35 +192,49 @@ export function perguntarPorte(alvo: HTMLElement, aoTerminar?: () => void, texto
   document.addEventListener("lista-espera:porte", () => {
     if (!alvo.dataset.respondeu) alvo.hidden = true;
   });
-  alvo.innerHTML = `<p class="porte__pergunta">Quantos funcionários tem a empresa?</p>
-    <div class="porte__opcoes">${OPCOES_PORTE.map(([v, t]) => `<button type="button" data-porte="${v}">${t}</button>`).join("")}</div>
-    <button type="button" class="porte__pular">${textoPular}</button>
-    <p class="porte__erro" role="alert" hidden></p>`;
-  const erro = alvo.querySelector<HTMLElement>(".porte__erro")!;
-  alvo.querySelector<HTMLButtonElement>(".porte__pular")!.onclick = () => {
-    alvo.hidden = true;
-    aoTerminar?.();
+  const gtag = (...a: unknown[]) => (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.(...a);
+  const concluir = (valor: string) => {
+    try {
+      localStorage.setItem(PORTE, valor);
+    } catch {}
+    alvo.dataset.respondeu = "1";
+    document.dispatchEvent(new CustomEvent("lista-espera:porte"));
+    alvo.innerHTML = `<p class="porte__obrigado">Obrigado!</p>`;
+    setTimeout(() => aoTerminar?.(), 500);
   };
-  alvo.querySelectorAll<HTMLButtonElement>("[data-porte]").forEach((b) => {
-    b.onclick = async () => {
-      const v = b.dataset.porte!;
-      alvo.querySelectorAll("button").forEach((x) => ((x as HTMLButtonElement).disabled = true));
-      try {
-        await inscrever({ email: emailInscrito(), consentimento: true, ...(v === "contador" ? { perfil: "contador" } : { funcionarios: v }) }, "porte");
-        try {
-          localStorage.setItem(PORTE, v);
-        } catch {}
-        (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.("event", "lista_espera_porte", { porte: v });
-        alvo.dataset.respondeu = "1";
-        document.dispatchEvent(new CustomEvent("lista-espera:porte"));
-        alvo.innerHTML = `<p class="porte__obrigado">Obrigado!</p>`;
-        setTimeout(() => aoTerminar?.(), 500);
-      } catch (e) {
-        erro.textContent = (e as Error).message;
-        erro.hidden = false;
-        alvo.querySelectorAll("button").forEach((x) => ((x as HTMLButtonElement).disabled = false));
-      }
+  const desenhar = (pergunta: string, opcoes: [string, string][], aoEscolher: (v: string) => Promise<void>) => {
+    alvo.innerHTML = `<p class="porte__pergunta">${pergunta}</p>
+      <div class="porte__opcoes">${opcoes.map(([v, t]) => `<button type="button" data-porte="${v}">${t}</button>`).join("")}</div>
+      <button type="button" class="porte__pular">${textoPular}</button>
+      <p class="porte__erro" role="alert" hidden></p>`;
+    const erro = alvo.querySelector<HTMLElement>(".porte__erro")!;
+    alvo.querySelector<HTMLButtonElement>(".porte__pular")!.onclick = () => {
+      alvo.hidden = true;
+      aoTerminar?.();
     };
+    alvo.querySelectorAll<HTMLButtonElement>("[data-porte]").forEach((b) => {
+      b.onclick = async () => {
+        alvo.querySelectorAll("button").forEach((x) => ((x as HTMLButtonElement).disabled = true));
+        try {
+          await aoEscolher(b.dataset.porte!);
+        } catch (e) {
+          erro.textContent = (e as Error).message;
+          erro.hidden = false;
+          alvo.querySelectorAll("button").forEach((x) => ((x as HTMLButtonElement).disabled = false));
+        }
+      };
+    });
+  };
+  // 1º toque: quem é. Só o dono ou gestor segue para o 2º toque (porte da empresa).
+  desenhar("Você é:", OPCOES_PERFIL, async (perfil) => {
+    await inscrever({ email: emailInscrito(), consentimento: true, perfil }, "perfil");
+    gtag("event", "lista_espera_perfil", { perfil });
+    if (perfil !== "dono") return concluir(perfil);
+    desenhar("Quantos funcionários tem a empresa?", OPCOES_PORTE, async (funcionarios) => {
+      await inscrever({ email: emailInscrito(), consentimento: true, funcionarios }, "porte");
+      gtag("event", "lista_espera_porte", { porte: funcionarios });
+      concluir(funcionarios);
+    });
   });
   return true;
 }
