@@ -175,6 +175,16 @@ CREATE TABLE IF NOT EXISTS lancamentos (
 );
 CREATE INDEX IF NOT EXISTS lancamentos_folha ON lancamentos (folha_id, funcionario_id);
 
+-- Conferência da folha: quem já foi conferido no mês (sem alteração ou com lançamentos).
+CREATE TABLE IF NOT EXISTS folha_conferencia (
+  folha_id TEXT NOT NULL REFERENCES folhas(id) ON DELETE CASCADE,
+  funcionario_id TEXT NOT NULL,
+  situacao TEXT NOT NULL,          -- sem-alteracao | lancado
+  usuario_id TEXT,
+  conferido_em TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  PRIMARY KEY (folha_id, funcionario_id)
+);
+
 CREATE TABLE IF NOT EXISTS folha_itens (
   folha_id TEXT NOT NULL REFERENCES folhas(id) ON DELETE CASCADE,
   funcionario_id TEXT NOT NULL REFERENCES funcionarios(id),
@@ -200,6 +210,8 @@ CREATE TABLE IF NOT EXISTS ferias (
   adianta_13 INTEGER NOT NULL DEFAULT 0,
   situacao TEXT NOT NULL DEFAULT 'pendente',  -- pendente | programada | paga
   recibo TEXT,                                -- JSON congelado
+  aviso_em TEXT,                              -- data do aviso ao funcionário (CLT, art. 135)
+  ciencia_em TEXT,                            -- data em que o funcionário assinou a ciência
   criado_em TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS ferias_funcionario ON ferias (funcionario_id);

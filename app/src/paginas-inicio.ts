@@ -44,6 +44,8 @@ function pendencias(emp: Empresa, r: ResumoInicio): Pendencia[] {
   const comp = r.hoje.slice(0, 7);
   const mes = Number(comp.slice(5));
   const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  if (emp.regime === "mei" && r.ativos > 1)
+    out.push({ tom: "erro", texto: `MEI com ${r.ativos} empregados ativos: a lei permite só um (LC 123/2006, art. 18-C). Fale com o contador sobre a mudança de regime`, href: `${b}/dados`, acao: "Ver dados da empresa" });
   if (r.ferias.vencidas)
     out.push({ tom: "erro", texto: html`${plural(r.ferias.vencidas, "funcionário com férias vencidas", "funcionários com férias vencidas")}: os dias fora do prazo são pagos em dobro`, href: `${b}/ferias`, acao: "Ver férias" });
   for (const f of r.proximas.filter((x) => x.pagamento && x.pagamento >= r.hoje && x.pagamento <= somar(r.hoje, 7)))

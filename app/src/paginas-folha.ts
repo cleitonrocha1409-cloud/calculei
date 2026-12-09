@@ -3,7 +3,7 @@ import { html, raw } from "hono/html";
 import { mascararCNPJ } from "../../src/lib/ui/documentos";
 import type { LinhaHolerite } from "../../src/lib/trabalhista/holerite";
 import type { Usuario } from "./acesso";
-import { type Empresa, permissoes } from "./dados";
+import { type Empresa, type SituacaoConferencia, permissoes } from "./dados";
 import { type Guia, type ItemFolha, type Lancamento, RUBRICAS, type ResumoFolha, TIPOS_FOLHA, type TipoFolha, nomeCompetencia } from "./folha";
 import { campo, dataBR, icone, layout, migalha, moeda, nomeEmpresa } from "./paginas";
 
@@ -81,7 +81,7 @@ function valoresLanc(lancs: Lancamento[]): Valores {
   return v;
 }
 
-const resumoLancs = (lancs: Lancamento[]) =>
+export const resumoLancs = (lancs: Lancamento[]) =>
   lancs
     .map((l) => {
       const r = RUBRICAS[l.rubrica];
@@ -129,9 +129,34 @@ export function telaFolha(
   folha: { id: string; tipo: string; competencia: string; situacao: string; fechada_em: string | null; fechada_por_email: string | null },
   linhas: LinhaFolhaTela[],
   resumo: ResumoFolha,
-  o: { aviso?: string; aberto?: string; socios?: { nome: string; liquido: number }[]; guias?: Guia[]; podeExportar?: boolean } = {},
+  o: {
+    aviso?: string;
+    aberto?: string;
+    socios?: { nome: string; liquido: number }[];
+    guias?: Guia[];
+    podeExportar?: boolean;
+    conferencia?: Map<string, SituacaoConferencia>;
+    ver?: string;
+  } = {},
 ) {
   const fechada = folha.situacao === "fechada";
+  const conf = o.conferencia ?? new Map<string, SituacaoConferencia>();
+  const situacaoDe = (id: string) => conf.get(id) ?? null;
+  const total = linhas.length;
+  const nConf = linhas.filter((l) => situacaoDe(l.item.funcionario.id)).length;
+  const nAlt = linhas.filter((l) => situacaoDe(l.item.funcionario.id) === "lancado").length;
+  const nSem = linhas.filter((l) => situacaoDe(l.item.funcionario.id) === "sem-alteracao").length;
+  const pendentes = total - nConf;
+  // "Sem alteração" em lote só vale para quem não tem lançamentos salvos.
+  const restantesSem = linhas.filter((l) => !situacaoDe(l.item.funcionario.id) && !l.lancs.length).length;
+  const FILTROS: Record<string, [string, number, (id: string) => boolean]> = {
+    todos: ["Todos", total, () => true],
+    pendentes: ["A conferir", pendentes, (id) => !situacaoDe(id)],
+    alterados: ["Com lançamentos", nAlt, (id) => situacaoDe(id) === "lancado"],
+    "sem-alteracao": ["Sem alteração", nSem, (id) => situacaoDe(id) === "sem-alteracao"],
+  };
+  const ver = o.ver && o.ver in FILTROS ? o.ver : "todos";
+  const visiveis = linhas.filter((l) => FILTROS[ver][2](l.item.funcionario.id));
   const pode = permissoes(emp.papel).lancarFolha && !fechada;
   const podeFechar = permissoes(emp.papel).fecharFolha && !fechada;
   const base = `/e/${emp.id}/folha/${folha.id}`;
@@ -150,15 +175,40 @@ ${
 <div class="acoes" style="margin-top:0"><a class="botao" href="${base}/holerites" target="_blank">${icone("lista")} ${e13 ? "Recibos para imprimir" : "Holerites para imprimir"}</a></div>
 <h2>Funcionários</h2>
 ${
-  linhas.length
-    ? html`<ul class="lista">${linhas.map(({ item, lancs }) => {
+  total && !fechada
+    ? html`<div class="progresso" role="group" aria-label="Conferência da folha">
+<p class="progresso__t"><strong>${nConf} de ${total}</strong> conferidos${pendentes ? html` · faltam ${pendentes}` : " · tudo conferido"}</p>
+<div class="progresso__barra" aria-hidden="true"><span style="width:${Math.round((nConf / total) * 100)}%"></span></div>
+<p class="mini">Marque cada funcionário: <strong>Sem alteração</strong> quando não houve hora extra, falta ou outro lançamento no mês, ou salve os lançamentos. Nada é copiado do mês anterior.</p>
+</div>
+<nav class="abas" aria-label="Filtrar funcionários">${Object.entries(FILTROS).map(
+        ([k, [rot, n]]) => html`<a class="aba" href="${base}?ver=${k}" ${k === ver ? raw('aria-current="page"') : ""}>${rot} <span class="aba__n">${n}</span></a>`,
+      )}</nav>`
+    : ""
+}
+${
+  visiveis.length
+    ? html`<ul class="lista">${visiveis.map(({ item, lancs }) => {
         const f = item.funcionario;
         const r = item.resultado;
         const v = valoresLanc(lancs);
+        const st = situacaoDe(f.id);
+        const selo = fechada
+          ? ""
+          : st === "lancado"
+            ? html`<span class="selo selo--verde">Conferido</span> `
+            : st === "sem-alteracao"
+              ? html`<span class="selo selo--verde">Sem alteração</span> `
+              : html`<span class="selo selo--amarelo">A conferir</span> `;
         return html`<li><details ${o.aberto === f.id ? raw("open") : ""} id="f-${f.id}"><summary class="item">
-<span class="item__t"><span class="item__n">${f.nome}</span><span class="item__s">${f.cargo ?? "Sem cargo"}${e13 ? ` · ${item.dias}/12 avos` : item.dias < 30 ? ` · ${item.dias} dias` : ""}${lancs.length ? html` · <strong>${resumoLancs(lancs)}</strong>` : ""}</span></span>
+<span class="item__t"><span class="item__n">${f.nome}</span><span class="item__s">${selo}${f.cargo ?? "Sem cargo"}${e13 ? ` · ${item.dias}/12 avos` : item.dias < 30 ? ` · ${item.dias} dias` : ""}${lancs.length ? html` · <strong>${resumoLancs(lancs)}</strong>` : ""}</span></span>
 <span class="item__v">${moeda(r.liquido)}</span></summary>
 <div style="padding:0 1rem 1rem">
+${
+  pode && st
+    ? html`<form method="post" action="${base}/conferir/${f.id}" class="inline"><input type="hidden" name="situacao" value="desfazer"><input type="hidden" name="ver" value="${ver}"><button class="link-perigo" type="submit">Desmarcar conferência</button></form>`
+    : ""
+}
 ${linhasHolerite(r.linhas)}
 <p class="mini">Vencimentos ${moeda(r.totalVencimentos)} · Descontos ${moeda(r.totalDescontos)} · FGTS ${moeda(r.fgts)}</p>
 ${item.avisos.map((a) => html`<p class="mini">• ${a}</p>`)}
@@ -194,10 +244,22 @@ ${campo("desconto_valor", "Valor do desconto", v, undefined, { modo: "decimal", 
     : ""
 }
 <p class="mini"><a href="${base}/holerites?f=${f.id}" target="_blank">Ver ${e13 ? "recibo" : "holerite"} de ${f.nome.split(" ")[0]}</a></p>
-</div></details></li>`;
+</div></details>${
+          pode && !st && !lancs.length
+            ? html`<div class="item__acao"><form method="post" action="${base}/conferir/${f.id}" class="inline"><input type="hidden" name="situacao" value="sem-alteracao"><input type="hidden" name="ver" value="${ver}"><button class="botao botao--sec botao--peq" type="submit">${icone("ok")} Sem alteração</button></form></div>`
+            : pode && !st && lancs.length
+              ? html`<div class="item__acao"><form method="post" action="${base}/conferir/${f.id}" class="inline"><input type="hidden" name="situacao" value="lancado"><input type="hidden" name="ver" value="${ver}"><button class="botao botao--sec botao--peq" type="submit">${icone("ok")} Confirmar lançamentos</button></form></div>`
+              : ""
+        }</li>`;
       })}</ul>`
-    : html`<div class="lista"><p class="vazio">Nenhum funcionário com vínculo neste mês.</p></div>`
+    : html`<div class="lista"><p class="vazio">${linhas.length ? "Nenhum funcionário neste filtro." : "Nenhum funcionário com vínculo neste mês."}</p></div>`
 }
+${
+  pode && restantesSem > 1
+    ? html`<form method="post" action="${base}/conferir-restantes" data-confirma="Marcar ${restantesSem} funcionários sem lançamentos como sem alteração? Use só se você conferiu que nenhum teve hora extra, falta ou outro lançamento."><button class="botao botao--sec" type="submit">Marcar os ${restantesSem} sem lançamentos como sem alteração</button></form>`
+    : ""
+}
+${total && (nConf || fechada) ? html`<p><a class="botao botao--sec" href="${base}/alteracoes">${icone("lista")} Resumo das alterações para o contador</a></p>` : ""}
 ${!e13 && o.socios?.length ? html`<h2>Pró-labore</h2><ul class="lista">${o.socios.map((s) => html`<li><div class="item"><span class="item__t"><span class="item__n">${s.nome}</span><span class="item__s">Sócio</span></span><span class="item__v">${moeda(s.liquido)}</span></div></li>`)}</ul>` : ""}
 ${quadroResumo(resumo, emp.regime)}
 ${
@@ -212,7 +274,7 @@ ${o.podeExportar ? html`<p><a class="botao botao--sec" href="${base}/planilha.cs
 ${
   podeFechar
     ? html`<div class="acoes">
-<form method="post" action="${base}/fechar" data-confirma="Fechar a folha? Depois de fechada, os valores não podem mais ser alterados."><button class="botao" type="submit">Fechar a folha</button></form>
+<form method="post" action="${base}/fechar" data-confirma="${pendentes ? `Ainda ${pendentes === 1 ? "falta 1 funcionário" : `faltam ${pendentes} funcionários`} a conferir. Fechar mesmo assim? Depois de fechada, os valores não podem mais ser alterados.` : "Fechar a folha? Depois de fechada, os valores não podem mais ser alterados."}"><button class="botao" type="submit">Fechar a folha</button></form>
 <form method="post" action="${base}/excluir" data-confirma="Excluir este rascunho e os lançamentos?"><button class="botao botao--perigo" type="submit">Excluir rascunho</button></form></div>
 <p class="mini">Feche a folha depois de pagar. Os valores ficam guardados como foram pagos, mesmo que o cadastro mude depois.</p>`
     : ""
@@ -283,4 +345,49 @@ ${docs.map((d) =>
     : html`<div class="pagina">${via(emp, d, "Via da empresa")}<div class="corte">corte aqui</div>${via(emp, d, "Via do funcionário")}</div>`,
 )}
 </body></html>`;
+}
+
+// Resumo das alterações do mês, para mandar ao contador ---------------------------
+
+export function telaAlteracoes(
+  u: Usuario,
+  emp: Empresa,
+  folha: { id: string; tipo: string; competencia: string; situacao: string },
+  linhas: LinhaFolhaTela[],
+  conferencia: Map<string, SituacaoConferencia>,
+) {
+  const base = `/e/${emp.id}/folha/${folha.id}`;
+  const comLanc = linhas.filter((l) => l.lancs.length);
+  const sem = linhas.filter((l) => !l.lancs.length && conferencia.get(l.item.funcionario.id) === "sem-alteracao");
+  const pend = linhas.filter((l) => !l.lancs.length && !conferencia.get(l.item.funcionario.id));
+  const textoLanc = (lancs: Lancamento[]) => resumoLancs(lancs).replace(/\u00a0/g, " ");
+  const texto = [
+    `${tituloFolha(folha)} · ${nomeEmpresa(emp)}`,
+    "",
+    comLanc.length ? "Lançamentos do mês:" : "Nenhum lançamento no mês.",
+    ...comLanc.map((l) => `- ${l.item.funcionario.nome}: ${textoLanc(l.lancs)}`),
+    ...(sem.length ? ["", `Sem alteração (${sem.length}): ${sem.map((l) => l.item.funcionario.nome).join(", ")}`] : []),
+    ...(pend.length ? ["", `Ainda não conferidos (${pend.length}): ${pend.map((l) => l.item.funcionario.nome).join(", ")}`] : []),
+  ].join("\n");
+  return layout(
+    "Resumo das alterações",
+    html`${migalha(base, tituloFolha(folha))}<h1>Resumo das alterações</h1>
+<p class="mini">Só o que mudou no mês: horas extras, faltas, comissões e outros lançamentos. Copie e mande para o contador.</p>
+${pend.length ? html`<p class="aviso">Ainda ${pend.length === 1 ? "falta 1 funcionário" : `faltam ${pend.length} funcionários`} a conferir.</p>` : ""}
+<h2>Com lançamentos <span class="aba__n">${comLanc.length}</span></h2>
+${
+  comLanc.length
+    ? html`<ul class="lista">${comLanc.map((l) => html`<li><div class="item"><span class="item__t"><span class="item__n">${l.item.funcionario.nome}</span><span class="item__s">${resumoLancs(l.lancs)}</span></span></div></li>`)}</ul>`
+    : html`<div class="lista"><p class="vazio">Nenhum lançamento neste mês.</p></div>`
+}
+${sem.length ? html`<h2>Sem alteração <span class="aba__n">${sem.length}</span></h2><p>${sem.map((l) => l.item.funcionario.nome).join(", ")}</p>` : ""}
+${pend.length ? html`<h2>A conferir <span class="aba__n">${pend.length}</span></h2><p>${pend.map((l) => l.item.funcionario.nome).join(", ")}</p>` : ""}
+<h2>Texto para enviar</h2>
+<textarea id="txt-alt" class="texto-copiar" rows="${Math.min(16, texto.split("\n").length + 1)}" readonly>${texto}</textarea>
+<div class="acoes"><button class="botao" type="button" id="copiar-alt">Copiar texto</button>
+<a class="botao botao--sec" href="https://wa.me/?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener">Enviar pelo WhatsApp</a></div>
+<p class="mini" id="copiado" role="status" hidden>Texto copiado.</p>
+<script>${raw(`(function(){var b=document.getElementById("copiar-alt"),t=document.getElementById("txt-alt"),ok=document.getElementById("copiado");b.addEventListener("click",function(){t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).catch(function(){document.execCommand("copy")}).then(function(){ok.hidden=false})})})();`)}</script>`,
+    { usuario: u },
+  );
 }

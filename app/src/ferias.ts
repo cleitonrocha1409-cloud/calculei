@@ -96,10 +96,18 @@ export interface PedidoFerias {
   salario: number;
   media: number;
   dependentesIR: number;
+  /** Data em que o funcionário foi (ou será) avisado por escrito (CLT, art. 135). */
+  avisoEm?: string;
 }
 
 /** Confere o pedido contra a CLT. Devolve erros (impedem) e avisos (só alertam). */
-export function conferirPedido(p: PedidoFerias, periodo: Periodo, escala: string): { erros: Record<string, string>; avisos: string[] } {
+export function conferirPedido(
+  p: PedidoFerias,
+  periodo: Periodo,
+  escala: string,
+  /** Feriados estaduais e municipais da empresa (data → nome). */
+  feriadosLocais: Map<string, string> = new Map(),
+): { erros: Record<string, string>; avisos: string[] } {
   const erros: Record<string, string> = {};
   const avisos: string[] = [];
   const vendidos = p.vender ? 10 : 0;
@@ -118,10 +126,18 @@ export function conferirPedido(p: PedidoFerias, periodo: Periodo, escala: string
   const feriados = new Set([...feriadosNacionais(ano), ...feriadosNacionais(ano + 1)]);
   const repouso = (s: string) => {
     const w = d(s).getUTCDay();
-    return w === 0 || (escala === "5x2" && w === 6) || feriados.has(s);
+    return w === 0 || (escala === "5x2" && w === 6) || feriados.has(s) || feriadosLocais.has(s);
   };
-  if (repouso(somar(p.inicioGozo, 1)) || repouso(somar(p.inicioGozo, 2)))
-    avisos.push("As férias não podem começar nos 2 dias que antecedem feriado ou o repouso semanal (CLT, art. 134, § 3º). Confira a data de início.");
+  const proximos = [somar(p.inicioGozo, 1), somar(p.inicioGozo, 2)];
+  if (proximos.some(repouso)) {
+    const local = proximos.find((x) => feriadosLocais.has(x) && !feriados.has(x));
+    avisos.push(
+      `As férias não podem começar nos 2 dias que antecedem feriado ou o repouso semanal (CLT, art. 134, § 3º).${local ? ` ${local.slice(8)}/${local.slice(5, 7)} é feriado local (${feriadosLocais.get(local)}).` : ""} Confira a data de início.`,
+    );
+  }
+  // Aviso por escrito com pelo menos 30 dias de antecedência (art. 135).
+  if (p.avisoEm && p.avisoEm > somar(p.inicioGozo, -30))
+    avisos.push(`O funcionário precisa ser avisado por escrito com pelo menos 30 dias de antecedência (CLT, art. 135). Para começar em ${p.inicioGozo.slice(8)}/${p.inicioGozo.slice(5, 7)}, o aviso deveria ser dado até ${somar(p.inicioGozo, -30).split("-").reverse().join("/")}.`);
   if (p.pagamento && p.pagamento > somar(p.inicioGozo, -2))
     // A dobra do art. 137 vale para férias concedidas fora do período concessivo, não para o atraso no pagamento:
     // o STF declarou inconstitucional a Súmula 450 do TST (ADPF 501, 2022). O atraso continua sendo infração.

@@ -40,6 +40,7 @@ const ICONES = {
   chave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
   lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  ok: '<path d="m5 12 5 5 9-10"/>',
   voltar: '<path d="m15 18-6-6 6-6"/>',
   socio: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   casa: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -154,12 +155,15 @@ textarea{resize:vertical}
 .aba{padding:.6rem .85rem;text-decoration:none;color:var(--tinta-2);font-weight:650;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .aba[aria-current=page]{color:var(--azul);border-bottom-color:var(--azul)}.aba__n{font-size:.8rem;background:#e7eaee;color:var(--tinta-2);border-radius:99px;padding:.05rem .45rem;margin-left:.15rem}
 .aba[aria-current=page] .aba__n{background:var(--azul-c);color:var(--azul)}
+.progresso{background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:.8rem 1rem;margin:.4rem 0 .6rem}.progresso__t{margin:0 0 .4rem}
+.progresso__barra{height:8px;background:#e7eaee;border-radius:99px;overflow:hidden}.progresso__barra span{display:block;height:100%;background:var(--verde,#1d7a46);border-radius:99px}
+.texto-copiar{width:100%;font:inherit;font-size:.9rem;padding:.6rem;border:1px solid #c9ced6;border-radius:8px;background:#fafbfc}
 .busca{position:relative;display:block;margin:0 0 .8rem}.busca .ic{position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:var(--tinta-2)}.busca input{margin:0;padding-left:2.4rem}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .tabela-func{display:none}.num{text-align:right;white-space:nowrap}
 .tabela th{font-size:.8rem;color:var(--tinta-2);font-weight:700;background:#f6f8fb}.tabela tbody tr:hover{background:#f9fafc}.tabela td a{font-weight:650}
 @media(min-width:760px){.tabela-func{display:block;border:1px solid var(--linha);border-radius:var(--raio);overflow:hidden}.tabela-func .tabela td,.tabela-func .tabela th{padding:.65rem .9rem}.lista-func{display:none}}
-.item__acao{padding:0 1rem .8rem;display:flex;gap:1rem;align-items:center}.inline{display:inline}.link-perigo{background:none;border:0;padding:0;font:inherit;color:var(--vermelho);text-decoration:underline;cursor:pointer}.txt-erro{color:var(--vermelho)}
+.item__acao{padding:0 1rem .8rem;display:flex;gap:1rem;align-items:center}.inline{display:inline}.ciencia{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}.ciencia input{font:inherit;padding:.3rem .4rem;border:1px solid #c9ced6;border-radius:6px}.item__acao{flex-wrap:wrap}.link-perigo{background:none;border:0;padding:0;font:inherit;color:var(--vermelho);text-decoration:underline;cursor:pointer}.txt-erro{color:var(--vermelho)}
 details.secao>summary{list-style:none;color:var(--tinta)}details.secao>summary::-webkit-details-marker{display:none}details.secao>summary h2{display:inline-flex;align-items:center;gap:.4rem}details.secao>summary h2::before{content:"";width:.55rem;height:.55rem;border-right:2px solid var(--tinta-2);border-bottom:2px solid var(--tinta-2);transform:rotate(-45deg);margin-right:.35rem;transition:transform .15s}details.secao[open]>summary h2::before{transform:rotate(45deg)}
 section[id]{scroll-margin-top:72px}
 .totais{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:1rem 0}.total{background:var(--papel);border:1px solid var(--linha);border-radius:var(--raio);padding:.75rem .9rem;display:grid;gap:.15rem}.total span{font-size:.82rem;color:var(--tinta-2);font-weight:600}.total strong{font-size:1.15rem;font-variant-numeric:tabular-nums}
@@ -469,10 +473,17 @@ const ESCALAS_OP: [string, string][] = [
   ["outra", "Outra"],
 ];
 
-export function telaFormFuncionario(u: Usuario, emp: Empresa, v: Valores, e: Erros, o: { acao: string; novo: boolean; voltar: string }) {
+/** Aviso do MEI: um único empregado, com salário mínimo ou piso da categoria (LC 123/2006, art. 18-C). */
+export function avisoMei(ativos: number): string {
+  return ativos >= 1
+    ? "Atenção: o MEI pode ter só um empregado (LC 123/2006, art. 18-C). Registrar um segundo faz a empresa sair do MEI e passar a recolher pelo Simples Nacional ou outro regime. Fale com o contador antes de contratar."
+    : "No MEI, o único empregado deve receber o salário mínimo ou o piso da categoria (LC 123/2006, art. 18-C). Salário acima disso tira a empresa do MEI.";
+}
+
+export function telaFormFuncionario(u: Usuario, emp: Empresa, v: Valores, e: Erros, o: { acao: string; novo: boolean; voltar: string; aviso?: string }) {
   return layout(
     o.novo ? "Novo funcionário" : "Editar funcionário",
-    html`${migalha(o.voltar, "Voltar")}<h1>${o.novo ? "Novo funcionário" : "Editar funcionário"}</h1>${resumoErros(e)}
+    html`${migalha(o.voltar, "Voltar")}<h1>${o.novo ? "Novo funcionário" : "Editar funcionário"}</h1>${o.aviso ? html`<p class="aviso" role="note">${o.aviso}</p>` : ""}${resumoErros(e)}
 <form class="f" method="post" action="${o.acao}"><div class="grade">
 ${campo("nome", "Nome completo", v, e, { obrig: true, cheia: true, auto: "off" })}
 ${campo("cpf", "CPF", v, e, { obrig: true, mascara: "cpf", modo: "numeric", auto: "off" })}

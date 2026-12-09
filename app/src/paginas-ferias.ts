@@ -12,6 +12,7 @@ const feriadosProximos = () => {
   return [a, a + 1, a + 2].flatMap(feriadosNacionais);
 };
 import { campo, dataBR, icone, layout, migalha, moeda, resumoErros } from "./paginas";
+import { mascararCNPJ } from "../../src/lib/ui/documentos";
 
 type Valores = Record<string, string | number | null | undefined>;
 
@@ -36,6 +37,8 @@ export interface RegistroTela {
   abono_dias: number;
   liquido: number;
   pagamento: string | null;
+  aviso_em: string | null;
+  ciencia_em: string | null;
 }
 
 const somarDias = (iso: string, n: number) => {
@@ -88,6 +91,13 @@ export function telaFerias(u: Usuario, emp: Empresa, linhas: LinhaFerias[], regi
       ? html`<form method="post" action="${b}/ferias/${id}/excluir" data-confirma="Excluir este registro de férias?" class="inline"><button class="link-perigo" type="submit">Excluir</button></form>`
       : "";
   const recibo = (id: string) => html`<a href="${b}/ferias/${id}/recibo" target="_blank">Recibo</a> ${excluir(id)}`;
+  const docsProgramada = (r: RegistroTela) => html`<a href="${b}/ferias/${r.id}/aviso" target="_blank">Aviso</a> · <a href="${b}/ferias/${r.id}/recibo" target="_blank">Recibo</a> ${excluir(r.id)}`;
+  const ciencia = (r: RegistroTela) =>
+    r.ciencia_em
+      ? html`<span class="selo selo--verde">Ciência ${dataBR(r.ciencia_em)}</span>`
+      : pode
+        ? html`<form method="post" action="${b}/ferias/${r.id}/ciencia" class="ciencia"><label><span class="sr">Data da ciência</span><input type="date" name="data" value="${hoje}" max="${hoje}" required></label><button class="botao botao--sec botao--peq" type="submit">Registrar ciência</button></form>`
+        : html`<span class="selo selo--amarelo">Ciência pendente</span>`;
   const periodoCurto = (p: Periodo) => `${dataBR(p.inicio)} a ${dataBR(p.fim)}`;
   const selo = (p: Periodo) => html`<span class="selo ${SELO[p.situacao][1]}">${SELO[p.situacao][0]}</span>`;
   const emFerias = (r: { gozo_inicio: string | null; fim: string }) => r.gozo_inicio! <= hoje && r.fim >= hoje;
@@ -130,20 +140,21 @@ ${precisam.some((l) => l.principal!.situacao === "vencida") ? html`<p class="min
 
 <section id="programadas"><h2>Programadas e em andamento</h2>
 ${tabela(
-  ["Funcionário", "Férias", "Dias", "Pagar até", "Líquido", ""],
+  ["Funcionário", "Férias", "Dias", "Pagar até", "Líquido", "Ciência do aviso", ""],
   programadas.map((r) => {
     const nome = html`${r.nome}${emFerias(r) ? html` <span class="selo selo--verde">Em férias</span>` : ""}`;
     return {
       busca: busca(r.nome),
-      celulas: [nome, `${dataBR(r.gozo_inicio)} a ${dataBR(r.fim)}`, diasTexto(r), r.pagamento ? dataBR(r.pagamento) : "—", moeda(r.liquido), recibo(r.id)],
+      celulas: [nome, `${dataBR(r.gozo_inicio)} a ${dataBR(r.fim)}`, diasTexto(r), r.pagamento ? dataBR(r.pagamento) : "—", moeda(r.liquido), ciencia(r), docsProgramada(r)],
       titulo: nome,
       sub: `${dataBR(r.gozo_inicio)} a ${dataBR(r.fim)} · ${diasTexto(r)} dias${r.pagamento ? ` · pagar até ${dataBR(r.pagamento)}` : ""}`,
       lado: moeda(r.liquido),
-      acao: recibo(r.id),
+      acao: html`${ciencia(r)} ${docsProgramada(r)}`,
     };
   }),
   "Nenhuma férias programada.",
 )}
+${programadas.some((r) => !r.ciencia_em) ? html`<p class="mini">Imprima o aviso, peça a assinatura do funcionário e registre a data da ciência. O aviso deve ser dado com pelo menos 30 dias de antecedência (CLT, art. 135).</p>` : ""}
 </section>
 
 <section id="aquisicao"><details class="secao"><summary><h2>Em aquisição <span class="aba__n">${tranquilos.length}</span></h2></summary>
@@ -199,6 +210,7 @@ export function telaNovaFerias(
 ${campo("inicio", "Início das férias", v, erros, { tipo: "date", obrig: true })}
 ${campo("dias", "Dias de descanso", { ...v, dias: v.dias ?? 30 }, erros, { modo: "numeric", obrig: true })}
 ${campo("pagamento", "Data do pagamento", v, erros, { tipo: "date", dica: "(2 dias úteis antes do início; preenchida sozinha)" })}
+${campo("aviso", "Data do aviso ao funcionário", v, erros, { tipo: "date", dica: "(pelo menos 30 dias antes do início)" })}
 ${campo("media", "Média de variáveis", v, erros, { modo: "decimal", dica: "(R$ por mês; vem das folhas fechadas)" })}
 <label class="marcar cheia"><input type="checkbox" name="vender" value="1" ${v.vender ? raw("checked") : ""}> Vender 10 dias (abono pecuniário)</label>
 ${erros?.vender ? html`<span class="erro">${erros.vender}</span>` : ""}
@@ -224,4 +236,56 @@ function antes(s){var t=new Date(s+"T12:00:00Z").getTime(),n=0,x;while(n<2){t-=8
 i.addEventListener("change",function(){if(!mexeu&&/^\\d{4}-\\d{2}-\\d{2}$/.test(i.value))p.value=antes(i.value)})})();`)}</script>`,
     { usuario: u },
   );
+}
+
+export interface DadosAviso {
+  nome: string;
+  cargo: string | null;
+  aquisitivo_inicio: string;
+  aquisitivo_fim: string;
+  gozo_inicio: string;
+  dias: number;
+  abono_dias: number;
+  pagamento: string | null;
+  aviso_em: string | null;
+  ciencia_em: string | null;
+}
+
+/** Aviso de férias para imprimir e colher a assinatura do funcionário (CLT, art. 135). */
+export function telaAvisoFerias(emp: Empresa, a: DadosAviso, cidade: string) {
+  const fim = somarDias(a.gozo_inicio, a.dias - 1);
+  const retorno = somarDias(a.gozo_inicio, a.dias);
+  const data = a.aviso_em ?? new Date().toISOString().slice(0, 10);
+  const via = (rotulo: string) => html`<section class="via"><p class="rot">${rotulo}</p>
+<h1>Aviso de férias</h1>
+<p><strong>${emp.razao_social}</strong>, CNPJ ${mascararCNPJ(emp.cnpj)}</p>
+<p>Ao(à) funcionário(a) <strong>${a.nome}</strong>${a.cargo ? `, ${a.cargo}` : ""}.</p>
+<p>Comunicamos, nos termos do art. 135 da CLT, que suas férias referentes ao período aquisitivo de ${dataBR(a.aquisitivo_inicio)} a ${dataBR(a.aquisitivo_fim)} serão concedidas conforme abaixo:</p>
+<table><tbody>
+<tr><th>Início</th><td>${dataBR(a.gozo_inicio)}</td></tr>
+<tr><th>Término</th><td>${dataBR(fim)}</td></tr>
+<tr><th>Dias de descanso</th><td>${a.dias}</td></tr>
+${a.abono_dias ? html`<tr><th>Dias vendidos (abono)</th><td>${a.abono_dias}</td></tr>` : ""}
+<tr><th>Retorno ao trabalho</th><td>${dataBR(retorno)}</td></tr>
+${a.pagamento ? html`<tr><th>Pagamento até</th><td>${dataBR(a.pagamento)}</td></tr>` : ""}
+</tbody></table>
+<p>${cidade}${cidade ? ", " : ""}${dataBR(data)}.</p>
+<div class="ass"><div class="linha">${emp.razao_social}</div><div class="linha">Ciente em ____/____/______<br>${a.nome}</div></div></section>`;
+  return html`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Aviso de férias · ${a.nome}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9edf1;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111}
+.barra{position:sticky;top:0;background:#1f3b7a;color:#fff;padding:.6rem 1rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.barra button{background:#ffe27a;color:#1f3b7a;border:0;border-radius:8px;padding:.6rem 1rem;font:inherit;font-weight:700;cursor:pointer}
+.pagina{background:#fff;width:210mm;min-height:297mm;margin:1rem auto;padding:12mm 14mm;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.via{border:1px solid #333;padding:6mm;margin-bottom:6mm;page-break-inside:avoid}.rot{margin:0;font-size:11px;color:#555;text-align:right}
+h1{font-size:18px;margin:0 0 3mm}table{border-collapse:collapse;margin:2mm 0}th,td{border:1px solid #999;padding:1mm 3mm;text-align:left}th{background:#f1f3f5;font-weight:600}
+.ass{display:flex;justify-content:space-between;gap:1rem;margin-top:12mm}.ass .linha{border-top:1px solid #333;min-width:70mm;text-align:center;padding-top:1mm;font-size:12px}
+.corte{border-top:1px dashed #666;margin:0 0 6mm;text-align:center;font-size:10px;color:#666}
+@media screen and (max-width:820px){.pagina{width:auto;min-height:0;margin:.5rem;padding:4mm}.ass{flex-direction:column;gap:12mm}}
+@media print{@page{size:A4;margin:10mm}body{background:#fff}.barra{display:none}.pagina{margin:0;padding:0;box-shadow:none;width:auto;min-height:0}}
+</style></head><body>
+<div class="barra"><button type="button" onclick="print()">Imprimir ou salvar PDF</button><span>Duas vias: uma fica com a empresa, assinada pelo funcionário.</span></div>
+<div class="pagina">${via("Via da empresa")}<div class="corte">corte aqui</div>${via("Via do funcionário")}</div>
+</body></html>`;
 }

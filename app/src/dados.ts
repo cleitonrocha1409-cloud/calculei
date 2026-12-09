@@ -609,6 +609,7 @@ export async function itensDaFolhaFechada(env: Env, folhaId: string): Promise<It
 }
 
 export async function excluirFolhaRascunho(env: Env, empresaId: string, folhaId: string): Promise<boolean> {
+  await env.APP.prepare("DELETE FROM folha_conferencia WHERE folha_id IN (SELECT id FROM folhas WHERE id = ? AND empresa_id = ? AND situacao = 'rascunho')").bind(folhaId, empresaId).run();
   const r = await env.APP.prepare("DELETE FROM folhas WHERE id = ? AND empresa_id = ? AND situacao = 'rascunho' RETURNING id").bind(folhaId, empresaId).first();
   return !!r;
 }
@@ -628,6 +629,8 @@ export interface FeriasRegistro {
   adianta_13: number;
   situacao: string;
   recibo: string | null;
+  aviso_em: string | null;
+  ciencia_em: string | null;
   criado_em: string;
 }
 
@@ -643,15 +646,46 @@ export async function feriasDaEmpresa(env: Env, empresaId: string): Promise<Feri
 
 export async function registrarFerias(
   env: Env,
-  r: { funcionario_id: string; aquisitivo_inicio: string; aquisitivo_fim: string; gozo_inicio: string; dias: number; abono_dias: number; adianta_13: number; recibo: unknown },
+  r: { funcionario_id: string; aquisitivo_inicio: string; aquisitivo_fim: string; gozo_inicio: string; dias: number; abono_dias: number; adianta_13: number; recibo: unknown; aviso_em?: string | null },
 ): Promise<string> {
   const id = novoId();
   await env.APP.prepare(
-    "INSERT INTO ferias (id, funcionario_id, aquisitivo_inicio, aquisitivo_fim, gozo_inicio, dias, abono_dias, adianta_13, situacao, recibo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paga', ?)",
+    "INSERT INTO ferias (id, funcionario_id, aquisitivo_inicio, aquisitivo_fim, gozo_inicio, dias, abono_dias, adianta_13, situacao, recibo, aviso_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paga', ?, ?)",
   )
-    .bind(id, r.funcionario_id, r.aquisitivo_inicio, r.aquisitivo_fim, r.gozo_inicio, r.dias, r.abono_dias, r.adianta_13, JSON.stringify(r.recibo))
+    .bind(id, r.funcionario_id, r.aquisitivo_inicio, r.aquisitivo_fim, r.gozo_inicio, r.dias, r.abono_dias, r.adianta_13, JSON.stringify(r.recibo), r.aviso_em ?? null)
     .run();
   return id;
+}
+
+/** Registra (ou apaga, com data null) a ciência do funcionário no aviso de férias. */
+export async function registrarCienciaFerias(env: Env, empresaId: string, id: string, data: string | null): Promise<boolean> {
+  const r = await env.APP.prepare(
+    "UPDATE ferias SET ciencia_em = ? WHERE id = ? AND funcionario_id IN (SELECT id FROM funcionarios WHERE empresa_id = ?) RETURNING id",
+  )
+    .bind(data, id, empresaId)
+    .first();
+  return !!r;
+}
+
+// Conferência da folha ---------------------------------------------------------
+
+export type SituacaoConferencia = "sem-alteracao" | "lancado";
+
+export async function conferenciasDaFolha(env: Env, folhaId: string): Promise<Map<string, SituacaoConferencia>> {
+  const r = await env.APP.prepare("SELECT funcionario_id, situacao FROM folha_conferencia WHERE folha_id = ?").bind(folhaId).all<{ funcionario_id: string; situacao: SituacaoConferencia }>();
+  return new Map(r.results.map((x) => [x.funcionario_id, x.situacao]));
+}
+
+export async function marcarConferido(env: Env, folhaId: string, funcionarioId: string, situacao: SituacaoConferencia | null, usuarioId: string) {
+  if (!situacao) {
+    await env.APP.prepare("DELETE FROM folha_conferencia WHERE folha_id = ? AND funcionario_id = ?").bind(folhaId, funcionarioId).run();
+    return;
+  }
+  await env.APP.prepare(
+    "INSERT INTO folha_conferencia (folha_id, funcionario_id, situacao, usuario_id) VALUES (?, ?, ?, ?) ON CONFLICT (folha_id, funcionario_id) DO UPDATE SET situacao = excluded.situacao, usuario_id = excluded.usuario_id, conferido_em = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+  )
+    .bind(folhaId, funcionarioId, situacao, usuarioId)
+    .run();
 }
 
 export async function excluirFerias(env: Env, empresaId: string, id: string): Promise<boolean> {
@@ -777,6 +811,7 @@ export async function excluirEmpresa(env: Env, empresaId: string) {
   const ids = (await env.APP.prepare("SELECT id FROM funcionarios WHERE empresa_id = ?").bind(empresaId).all<{ id: string }>()).results.map((x) => x.id);
   const ops = [
     env.APP.prepare("DELETE FROM lancamentos WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
+    env.APP.prepare("DELETE FROM folha_conferencia WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
     env.APP.prepare("DELETE FROM folha_itens WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
     env.APP.prepare("DELETE FROM folhas WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("DELETE FROM ferias WHERE funcionario_id IN (SELECT id FROM funcionarios WHERE empresa_id = ?)").bind(empresaId),
