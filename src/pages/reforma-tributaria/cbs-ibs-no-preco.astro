@@ -6,7 +6,7 @@ const ref = (REFORMA.cbsReferencia2027 * 100).toFixed(1).replace(".", ",");
 const perguntas = [
   {
     p: "Qual é a alíquota da CBS em 2027?",
-    r: `O TCU calculou a alíquota de referência em ${ref}% em 28/10/2026. O Senado fixa o valor definitivo até 15/12/2026; se não votar, vale o cálculo do TCU. Em 2027 e 2028, a CBS é cobrada com 0,1 ponto a menos, porque o IBS entra com 0,1%.`,
+    r: `O Senado aprovou em 09/12/2026 a alíquota de referência de ${ref}% para 2027 (o TCU havia calculado 11,3%). Para 2028, ela será recalculada com a arrecadação do primeiro ano. Em 2027 e 2028, a CBS é cobrada com 0,1 ponto a menos, porque o IBS entra com 0,1%.`,
   },
   {
     p: "O que é a CBS?",
@@ -30,9 +30,9 @@ const perguntas = [
 <CalcPagina
   selo="Alíquotas de transição da Lei Complementar 214/2025"
   titulo="CBS e IBS no preço: simulador da reforma tributária 2026 a 2028"
-  descricao={`Calcule quanto de CBS e IBS vai no preço de produtos e serviços em 2026, 2027 e 2028, com a alíquota de referência de ${ref}% proposta pelo TCU e as reduções da reforma.`}
+  descricao={`Calcule quanto de CBS e IBS vai no preço de produtos e serviços em 2026, 2027 e 2028, com a alíquota de referência de ${ref}% aprovada pelo Senado e as reduções da reforma.`}
   h1="CBS e IBS no preço"
-  apoio="Em 2026, a CBS (0,9%) e o IBS (0,1%) são só um teste e não aumentam o que você paga. A cobrança da CBS começa em 2027, com alíquota de referência estimada pelo TCU em 11,3%. Veja quanto cada imposto pesa no preço do seu produto ou serviço."
+  apoio="Em 2026, a CBS (0,9%) e o IBS (0,1%) são só um teste e não aumentam o que você paga. A cobrança da CBS começa em 2027, com alíquota de referência de 10,5%, aprovada pelo Senado. Veja quanto cada imposto pesa no preço do seu produto ou serviço."
   categoria="reforma-tributaria"
   caminho="/reforma-tributaria/cbs-ibs-no-preco/"
   nomeApp="Simulador de CBS e IBS"
@@ -82,8 +82,8 @@ const perguntas = [
     </div>
     <h3>CBS e IBS são cobrados "por fora"</h3>
     <p>
-      Diferente do ICMS e do PIS/Cofins de hoje, que entram na própria base de cálculo, CBS e IBS são calculados sobre o valor sem eles. Por isso, R$ 100 com CBS de 11,2% e IBS de 0,1% resultam em preço final
-      de R$ 111,30, e os tributos representam 10,15% desse preço.
+      Diferente do ICMS e do PIS/Cofins de hoje, que entram na própria base de cálculo, CBS e IBS são calculados sobre o valor sem eles. Por isso, R$ 100 com CBS de 10,4% e IBS de 0,1% resultam em preço final
+      de R$ 110,50, e os tributos representam 9,50% desse preço.
     </p>
     <p>
       Esta simulação mostra o tributo destacado na venda. Empresas do regime regular descontam os créditos de CBS e IBS pagos nas compras, então o valor recolhido ao governo é menor. Os anos de 2029 em
