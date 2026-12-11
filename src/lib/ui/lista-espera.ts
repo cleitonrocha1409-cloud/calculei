@@ -168,6 +168,14 @@ const OPCOES_PORTE: [string, string][] = [
   ["11-20", "11 a 20"],
   ["21+", "Mais de 20"],
 ];
+const OPCOES_INTERESSE: [string, string][] = [
+  ["holerite", "Holerite todo mês"],
+  ["ferias-13", "Férias e 13º"],
+  ["escalas", "Escalas"],
+  ["ponto", "Ponto pelo celular"],
+  ["rescisao", "Rescisão"],
+  ["contador", "Envio ao contador"],
+];
 
 export function porteRespondido(): boolean {
   try {
@@ -179,7 +187,7 @@ export function porteRespondido(): boolean {
 
 /**
  * Perguntas de um toque, logo depois da inscrição: quem é a pessoa (dono, contador, funcionário ou outro)
- * e, para o dono, quantos funcionários tem a empresa.
+ * e, para o dono, quantos funcionários tem a empresa, o que mais faria diferença e, se quiser, o WhatsApp.
  * Desenha os botões em `alvo`, salva na mesma inscrição e chama `aoTerminar` ao responder ou pular.
  */
 export function perguntarPorte(alvo: HTMLElement, aoTerminar?: () => void, textoPular = "Pular") {
@@ -193,12 +201,16 @@ export function perguntarPorte(alvo: HTMLElement, aoTerminar?: () => void, texto
     if (!alvo.dataset.respondeu) alvo.hidden = true;
   });
   const gtag = (...a: unknown[]) => (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.(...a);
-  const concluir = (valor: string) => {
+  // Guarda que a pessoa já respondeu (não pergunta de novo em outra página) e some com as outras perguntas da página.
+  const marcar = (valor: string) => {
     try {
       localStorage.setItem(PORTE, valor);
     } catch {}
     alvo.dataset.respondeu = "1";
     document.dispatchEvent(new CustomEvent("lista-espera:porte"));
+  };
+  const concluir = (valor: string) => {
+    marcar(valor);
     alvo.innerHTML = `<p class="porte__obrigado">Obrigado!</p>`;
     setTimeout(() => aoTerminar?.(), 500);
   };
@@ -233,8 +245,57 @@ export function perguntarPorte(alvo: HTMLElement, aoTerminar?: () => void, texto
     desenhar("Quantos funcionários tem a empresa?", OPCOES_PORTE, async (funcionarios) => {
       await inscrever({ email: emailInscrito(), consentimento: true, funcionarios }, "porte");
       gtag("event", "lista_espera_porte", { porte: funcionarios });
-      concluir(funcionarios);
+      marcar(funcionarios);
+      // 3º toque: o que mais ajudaria. Depois, o WhatsApp (opcional).
+      desenhar("O que mais faria diferença para você?", OPCOES_INTERESSE, async (interesse) => {
+        await inscrever({ email: emailInscrito(), consentimento: true, interesses: [interesse] }, "interesse");
+        gtag("event", "lista_espera_interesse", { interesse });
+        pedirWhatsApp();
+      });
     });
   });
+
+  function pedirWhatsApp() {
+    alvo.innerHTML = `<p class="porte__pergunta">Quer o aviso de lançamento também no WhatsApp?</p>
+      <div class="porte__whats">
+        <input type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="(11) 90000-0000" aria-label="WhatsApp com DDD" />
+        <button type="button" class="porte__whats-enviar">Enviar</button>
+      </div>
+      <button type="button" class="porte__pular">${textoPular}</button>
+      <p class="porte__erro" role="alert" hidden></p>`;
+    const campo = alvo.querySelector<HTMLInputElement>("input")!;
+    const enviar = alvo.querySelector<HTMLButtonElement>(".porte__whats-enviar")!;
+    const erro = alvo.querySelector<HTMLElement>(".porte__erro")!;
+    alvo.querySelector<HTMLButtonElement>(".porte__pular")!.onclick = () => {
+      alvo.hidden = true;
+      aoTerminar?.();
+    };
+    const mandar = async () => {
+      erro.hidden = true;
+      if (campo.value.replace(/\D/g, "").length < 10) {
+        erro.textContent = "Digite o número com DDD, ou toque em pular.";
+        erro.hidden = false;
+        return;
+      }
+      enviar.disabled = true;
+      try {
+        await inscrever({ email: emailInscrito(), consentimento: true, whatsapp: campo.value }, "whatsapp");
+        gtag("event", "lista_espera_whatsapp");
+        alvo.innerHTML = `<p class="porte__obrigado">Obrigado!</p>`;
+        setTimeout(() => aoTerminar?.(), 500);
+      } catch (e) {
+        erro.textContent = (e as Error).message;
+        erro.hidden = false;
+        enviar.disabled = false;
+      }
+    };
+    enviar.onclick = mandar;
+    campo.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        mandar();
+      }
+    };
+  }
   return true;
 }

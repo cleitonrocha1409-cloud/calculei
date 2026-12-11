@@ -135,6 +135,31 @@ a {
   cursor: pointer;
   padding: 0.2rem 0;
 }
+.porte__whats {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.porte__whats input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1.5px solid var(--linha);
+  border-radius: 8px;
+  font: 500 1rem var(--texto);
+}
+.porte__whats-enviar {
+  border: 0;
+  background: var(--carteira);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0.5rem 1.1rem;
+  font: 600 0.92rem var(--texto);
+  cursor: pointer;
+}
+.porte__whats-enviar:disabled {
+  opacity: 0.6;
+}
 .porte__obrigado {
   font-weight: 700;
   margin: 0.4rem 0 0;
