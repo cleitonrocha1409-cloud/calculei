@@ -23,7 +23,7 @@ export const AJUDA: Tema[] = [
         id: "o-que-e",
         p: "O que o Cálculo em Dia Empresas faz?",
         r: [
-          "Guarda os funcionários da sua empresa e calcula a folha do mês, holerites, férias, 13º, encargos, FGTS e guias com vencimento. Também monta escalas, imprime a folha de ponto preenchida e mostra o impacto do fim da escala 6x1 na sua equipe.",
+          "Guarda os funcionários da sua empresa e calcula a folha do mês, holerites, férias, 13º, rescisões, encargos, FGTS e guias com vencimento. Também monta escalas, imprime a folha de ponto preenchida e mostra o impacto do fim da escala 6x1 na sua equipe.",
           "Ele não envia nada ao eSocial nem à Receita: os cálculos e documentos ficam prontos para você ou o seu contador usarem.",
         ],
       },
@@ -78,6 +78,15 @@ export const AJUDA: Tema[] = [
         ],
       },
       {
+        id: "rescisao",
+        p: "O app calcula a rescisão?",
+        r: [
+          "Sim. No cadastro do funcionário, toque em Calcular rescisão e desligar. O app usa o salário e os adicionais do cadastro, as férias registradas, a média de horas extras e comissões das folhas fechadas e a 1ª parcela do 13º já paga.",
+          "O resultado mostra cada verba com a conta, o FGTS (depósito, multa e saque), o prazo de pagamento e as guias. O prazo é de 10 dias corridos depois do último dia trabalhado (CLT, art. 477, § 6º); se cair em dia sem expediente bancário, o app antecipa para o dia útil anterior.",
+          "Ao confirmar, o desligamento é registrado, o funcionário sai da folha do mês, e o pagamento e as guias entram em Pagamentos previstos e nos lembretes por e-mail. O demonstrativo pode ser impresso para assinatura; o desligamento ainda precisa ser enviado ao eSocial.",
+        ],
+      },
+      {
         id: "13-ferias",
         p: "O sistema calcula 13º e férias?",
         r: [
@@ -96,7 +105,7 @@ export const AJUDA: Tema[] = [
         id: "pagamentos-previstos",
         p: "Como sei quanto vou pagar nos próximos dias e meses?",
         r: [
-          "Abra Pagamentos previstos, no menu da empresa. A tela junta salários, adiantamentos, pró-labore, FGTS, INSS e IRRF, 13º e férias programadas dos próximos 90 dias, com o total dos próximos 7 e 30 dias e a agenda por semana ou por mês.",
+          "Abra Pagamentos previstos, no menu da empresa. A tela junta salários, adiantamentos, pró-labore, FGTS, INSS e IRRF, 13º, férias programadas e rescisões dos próximos 90 dias, com o total dos próximos 7 e 30 dias e a agenda por semana ou por mês.",
           "Folhas fechadas e férias registradas entram com o valor calculado. Os meses sem folha são estimados com os salários de hoje, sem horas extras ou faltas. O DAS entra com a data; informe o valor médio em \"Ajustar a previsão\" para ele entrar nos totais. Lá também dá para mudar o dia do adiantamento e dizer se os salários são pagos no próprio mês ou no seguinte, o que define o vencimento do IRRF.",
           "Ao pagar, toque em \"Marcar como pago\": o valor sai dos totais a pagar. O que venceu nos últimos 30 dias sem ser marcado aparece em \"Vencidos sem marcação\".",
         ],

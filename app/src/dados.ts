@@ -812,6 +812,7 @@ export async function excluirEmpresa(env: Env, empresaId: string) {
   const ops = [
     env.APP.prepare("DELETE FROM lancamentos WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
     env.APP.prepare("DELETE FROM folha_conferencia WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
+    env.APP.prepare("DELETE FROM rescisoes WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("DELETE FROM folha_itens WHERE folha_id IN (SELECT id FROM folhas WHERE empresa_id = ?)").bind(empresaId),
     env.APP.prepare("DELETE FROM folhas WHERE empresa_id = ?").bind(empresaId),
     env.APP.prepare("DELETE FROM ferias WHERE funcionario_id IN (SELECT id FROM funcionarios WHERE empresa_id = ?)").bind(empresaId),
@@ -830,4 +831,71 @@ export async function excluirEmpresa(env: Env, empresaId: string) {
   ];
   await env.APP.batch(ops);
   return ids.length;
+}
+
+// Rescisões ----------------------------------------------------------------------
+
+export interface RescisaoRegistro {
+  id: string;
+  funcionario_id: string;
+  desligamento: string;
+  motivo: string;
+  pagamento: string;
+  liquido: number;
+  calculo: string;
+  criado_em: string;
+}
+
+/** Grava (ou refaz) a rescisão e registra o desligamento no cadastro, numa só operação. */
+export async function salvarRescisao(
+  env: Env,
+  empresaId: string,
+  funcionarioId: string,
+  r: { desligamento: string; motivo: string; pagamento: string; liquido: number; calculo: unknown },
+): Promise<string> {
+  const atual = await env.APP.prepare("SELECT id FROM rescisoes WHERE funcionario_id = ? AND empresa_id = ?").bind(funcionarioId, empresaId).first<{ id: string }>();
+  const id = atual?.id ?? novoId();
+  await env.APP.batch([
+    env.APP.prepare(
+      `INSERT INTO rescisoes (id, funcionario_id, empresa_id, desligamento, motivo, pagamento, liquido, calculo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (funcionario_id) DO UPDATE SET desligamento = excluded.desligamento, motivo = excluded.motivo, pagamento = excluded.pagamento,
+         liquido = excluded.liquido, calculo = excluded.calculo, criado_em = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`,
+    ).bind(id, funcionarioId, empresaId, r.desligamento, r.motivo, r.pagamento, r.liquido, JSON.stringify(r.calculo)),
+    env.APP.prepare("UPDATE funcionarios SET desligamento = ?, motivo_desligamento = ?, atualizado_em = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ? AND empresa_id = ?").bind(
+      r.desligamento,
+      r.motivo,
+      funcionarioId,
+      empresaId,
+    ),
+  ]);
+  return id;
+}
+
+export async function rescisaoDoFuncionario(env: Env, empresaId: string, funcionarioId: string): Promise<RescisaoRegistro | null> {
+  return env.APP.prepare("SELECT * FROM rescisoes WHERE funcionario_id = ? AND empresa_id = ?").bind(funcionarioId, empresaId).first<RescisaoRegistro>();
+}
+
+/** Rescisões da empresa com desligamento a partir de uma data (AAAA-MM-DD). */
+export async function rescisoesDaEmpresa(env: Env, empresaId: string, desde = "0000-00-00"): Promise<(RescisaoRegistro & { nome: string })[]> {
+  const r = await env.APP.prepare(
+    "SELECT r.*, f.nome FROM rescisoes r JOIN funcionarios f ON f.id = r.funcionario_id WHERE r.empresa_id = ? AND r.desligamento >= ? ORDER BY r.desligamento",
+  )
+    .bind(empresaId, desde)
+    .all<RescisaoRegistro & { nome: string }>();
+  return r.results;
+}
+
+export async function excluirRescisao(env: Env, empresaId: string, funcionarioId: string) {
+  const r = await env.APP.prepare("DELETE FROM rescisoes WHERE funcionario_id = ? AND empresa_id = ? RETURNING id").bind(funcionarioId, empresaId).first<{ id: string }>();
+  if (r) await env.APP.prepare("DELETE FROM lembretes WHERE empresa_id = ? AND referencia LIKE ?").bind(empresaId, `resc-${r.id}|%`).run();
+}
+
+/** Desligados sem rescisão calculada, a partir de uma data. */
+export async function desligadosSemRescisao(env: Env, empresaId: string, desde: string): Promise<{ id: string; nome: string; desligamento: string }[]> {
+  const r = await env.APP.prepare(
+    "SELECT f.id, f.nome, f.desligamento FROM funcionarios f LEFT JOIN rescisoes r ON r.funcionario_id = f.id WHERE f.empresa_id = ? AND f.desligamento >= ? AND r.id IS NULL ORDER BY f.desligamento",
+  )
+    .bind(empresaId, desde)
+    .all<{ id: string; nome: string; desligamento: string }>();
+  return r.results;
 }

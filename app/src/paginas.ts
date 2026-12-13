@@ -19,6 +19,7 @@ import {
   arquivada,
 } from "./dados";
 import { UFS } from "./validacao";
+import { MOTIVOS_DESLIGAMENTO } from "./rescisao";
 import { contexto } from "./contexto";
 
 type H = HtmlEscapedString | Promise<HtmlEscapedString>;
@@ -157,6 +158,10 @@ textarea{resize:vertical}
 .aba[aria-current=page] .aba__n{background:var(--azul-c);color:var(--azul)}
 .progresso{background:#fff;border:1px solid #e1e5ea;border-radius:12px;padding:.8rem 1rem;margin:.4rem 0 .6rem}.progresso__t{margin:0 0 .4rem}
 .progresso__barra{height:8px;background:#e7eaee;border-radius:99px;overflow:hidden}.progresso__barra span{display:block;height:100%;background:var(--verde,#1d7a46);border-radius:99px}
+.memoria{display:block;color:#5b6573;font-size:.78rem;margin-top:.15rem}.verbas{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e1e5ea;border-radius:12px;overflow:hidden}.verbas th{text-align:left;font-size:.85rem;color:#5b6573;padding:.5rem .8rem;background:#f6f8fa}.verbas td{padding:.55rem .8rem;border-top:1px solid #edf0f3;vertical-align:top}.verbas .num{text-align:right;white-space:nowrap}.verbas tr.soma td{font-weight:700;background:#f6f8fa}.verbas tr.soma--liq td{font-size:1.05rem;background:#eef3ff}
+.lista--quebra .item__n{white-space:normal;overflow:visible;text-overflow:clip}
+.destaque-resc{margin:.6rem 0}.resc-liq{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin:0 0 .3rem}.resc-liq strong{font-size:1.5rem}.resc-prazo{margin:0}
+.avisos{background:#fff8e1;border:1px solid #f1dc9c;border-radius:10px;padding:.7rem 1rem .7rem 2rem;margin:.8rem 0}.avisos li{margin:.2rem 0}
 .texto-copiar{width:100%;font:inherit;font-size:.9rem;padding:.6rem;border:1px solid #c9ced6;border-radius:8px;background:#fafbfc}
 .busca{position:relative;display:block;margin:0 0 .8rem}.busca .ic{position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:var(--tinta-2)}.busca input{margin:0;padding-left:2.4rem}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -511,7 +516,22 @@ ${marcar("periculosidade", "Recebe periculosidade (30%)", v)}
   );
 }
 
-export function telaFuncionario(u: Usuario, emp: Empresa, f: Funcionario, salarios: Salario[], o: { aviso?: string; erros?: Erros; v?: Valores } = {}) {
+/** Página do funcionário: quadro da rescisão já salva. */
+export function quadroRescisao(empId: string, fid: string, r: { liquido: number; pagamento: string; motivo: string }, pode: boolean, hoje: string) {
+  const b = `/e/${empId}/funcionarios/${fid}`;
+  const atrasada = r.pagamento < hoje;
+  return html`<div class="cartao"><p><strong>${(MOTIVOS_DESLIGAMENTO.find(([k]) => k === r.motivo)?.[1] ?? r.motivo)}</strong> · líquido ${moeda(r.liquido)}</p>
+<p>${atrasada ? html`<span class="selo selo--amarelo">Prazo venceu</span> ` : ""}Pagar até <strong>${dataBR(r.pagamento)}</strong></p>
+<div class="acoes"><a class="botao" href="${b}/rescisao/recibo" target="_blank">Demonstrativo para imprimir</a>${pode ? html`<a class="botao botao--sec" href="${b}/rescisao">Ver ou refazer o cálculo</a>` : ""}</div></div>`;
+}
+
+export function telaFuncionario(
+  u: Usuario,
+  emp: Empresa,
+  f: Funcionario,
+  salarios: Salario[],
+  o: { aviso?: string; erros?: Erros; v?: Valores; rescisao?: { liquido: number; pagamento: string; motivo: string } | null } = {},
+) {
   const p = permissoes(emp.papel);
   const atual = salarios.find((s) => s.vigencia <= new Date().toISOString().slice(0, 10)) ?? salarios[salarios.length - 1];
   const hoje = new Date().toISOString().slice(0, 10);
@@ -546,16 +566,24 @@ ${escolha("motivo", "Motivo", [["reajuste", "Reajuste"], ["promocao", "Promoçã
     : ""
 }
 ${
-  p.editarPessoas
-    ? f.desligamento
-      ? html`<h2>Desligamento</h2><form method="post" action="/e/${emp.id}/funcionarios/${f.id}/reativar" data-confirma="Reativar este funcionário?">
-<button class="botao botao--sec" type="submit">Desfazer desligamento</button></form>`
-      : html`<h2>Desligamento</h2><details><summary>Registrar desligamento</summary>
-<form class="f" method="post" action="/e/${emp.id}/funcionarios/${f.id}/desligar" data-confirma="Confirmar o desligamento?"><div class="grade">
-${campo("data", "Data do desligamento", { data: hoje }, undefined, { obrig: true, tipo: "date" })}
-${escolha("motivo", "Motivo", [["sem-justa-causa", "Dispensa sem justa causa"], ["pedido", "Pedido de demissão"], ["justa-causa", "Justa causa"], ["acordo", "Acordo (art. 484-A)"], ["fim-contrato", "Fim de contrato"], ["outro", "Outro"]], {})}
-</div><button class="botao botao--perigo" type="submit">Desligar</button></form>
-<p class="mini">Para calcular as verbas, use a <a href="https://calculoemdia.com.br/trabalhista/calculadora-de-rescisao/">calculadora de rescisão</a>.</p></details>`
+  p.editarPessoas || o.rescisao
+    ? html`<h2>Desligamento</h2>${
+        o.rescisao
+          ? quadroRescisao(emp.id, f.id, o.rescisao, p.editarPessoas, hoje)
+          : f.desligamento
+            ? html`<p class="aviso">Desligado em ${dataBR(f.desligamento)}, sem rescisão calculada.</p>${p.editarPessoas ? html`<div class="acoes"><a class="botao" href="/e/${emp.id}/funcionarios/${f.id}/rescisao">Calcular a rescisão</a></div>` : ""}`
+            : html`<p class="mini">O app calcula as verbas, o prazo de pagamento (10 dias, CLT art. 477) e as guias, e registra o desligamento ao confirmar.</p>
+<div class="acoes"><a class="botao botao--perigo" href="/e/${emp.id}/funcionarios/${f.id}/rescisao">Calcular rescisão e desligar</a></div>
+<details><summary>Só registrar a data, sem calcular</summary>
+<form class="f" method="post" action="/e/${emp.id}/funcionarios/${f.id}/desligar" data-confirma="Registrar o desligamento sem calcular a rescisão?"><div class="grade">
+${campo("data", "Último dia trabalhado", { data: hoje }, undefined, { obrig: true, tipo: "date" })}
+${escolha("motivo", "Motivo", MOTIVOS_DESLIGAMENTO.map(([k, t]) => [k, t]), {})}
+</div><button class="botao botao--sec" type="submit">Registrar desligamento</button></form></details>`
+      }${
+        f.desligamento && p.editarPessoas
+          ? html`<form method="post" action="/e/${emp.id}/funcionarios/${f.id}/reativar" data-confirma="Desfazer o desligamento? A rescisão calculada e os lembretes dela serão apagados."><button class="link-perigo" type="submit">Desfazer desligamento</button></form>`
+          : ""
+      }`
     : ""
 }`,
     { usuario: u },

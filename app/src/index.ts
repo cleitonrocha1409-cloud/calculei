@@ -19,7 +19,9 @@ import {
   usuarioDaSessao,
 } from "./acesso";
 import { chaves } from "./cripto";
-import { agendarGuias, rodarLembretes } from "./lembretes";
+import { agendarGuias, agendarRescisao, rodarLembretes } from "./lembretes";
+import * as tr from "./paginas-rescisao";
+import { type CalculoRescisao, type DadosRescisao, type FuncionarioRescisao, calcularRescisaoApp, ehMotivo, feriasVencidasNaSaida } from "./rescisao";
 import * as db from "./dados";
 import { contexto } from "./contexto";
 import * as t from "./paginas";
@@ -208,7 +210,7 @@ const AVISOS: Record<string, string> = {
   "funcionario-mei": "Funcionário cadastrado. Atenção: o MEI pode ter só um empregado (LC 123/2006, art. 18-C). Com dois, a empresa sai do MEI. Fale com o contador.",
   editado: "Dados salvos.",
   salario: "Novo salário registrado.",
-  desligado: "Desligamento registrado.",
+  desligado: "Desligamento registrado. Calcule a rescisão para saber o valor e o prazo de pagamento.",
   reativado: "Funcionário reativado.",
   socio: "Sócio salvo.",
 };
@@ -219,7 +221,16 @@ const negar = (c: Context<{ Bindings: Env; Variables: Vars }, any>) => c.html(t.
 app.get("/e/:id", async (c) => {
   const emp = c.get("empresa");
   if (db.arquivada(emp)) return c.html(t.telaArquivada(c.get("usuario"), emp));
-  const [fer, folhas, prog, equipe] = await Promise.all([dadosFerias(c.env, emp), db.listarFolhas(c.env, emp.id), db.progresso(c.env, emp.id), db.funcionariosJornada(c.env, emp.id)]);
+  const hojeI = hojeBR();
+  const [fer, folhas, prog, equipe, rescs, semResc, feitos] = await Promise.all([
+    dadosFerias(c.env, emp),
+    db.listarFolhas(c.env, emp.id),
+    db.progresso(c.env, emp.id),
+    db.funcionariosJornada(c.env, emp.id),
+    db.rescisoesDaEmpresa(c.env, emp.id, somarDiasISO(hojeI, -60)),
+    db.desligadosSemRescisao(c.env, emp.id, somarDiasISO(hojeI, -30)),
+    db.pagamentosFeitos(c.env, emp.id),
+  ]);
   const conta = (s: string) => fer.linhas.filter((l) => l.principal?.situacao === s).length;
   return c.html(
     telaInicio(
@@ -233,6 +244,10 @@ app.get("/e/:id", async (c) => {
         ferias: { vencidas: conta("vencida"), atencao: conta("atencao"), aProgramar: conta("a-programar") },
         proximas: proximasFerias(fer),
         prog,
+        rescisoes: {
+          aPagar: rescs.filter((r) => !feitos.has(`rescisao:${r.id}`) && r.pagamento >= somarDiasISO(hojeI, -30)).map((r) => ({ fid: r.funcionario_id, nome: r.nome, pagamento: r.pagamento })),
+          semCalculo: semResc.map((x) => ({ fid: x.id, nome: x.nome })),
+        },
       },
       aviso(c),
     ),
@@ -311,7 +326,7 @@ app.get("/e/:id/funcionarios/:fid", async (c) => {
   if (!f) return c.html(t.telaNaoEncontrado(u), 404);
   if (db.permissoes(emp.papel).verSensivel)
     await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "ver", entidade: "funcionário", entidade_id: f.id, detalhe: f.nome, ip_hash: c.get("ip") });
-  return c.html(t.telaFuncionario(u, emp, f, await db.historicoSalarios(c.env, f.id), { aviso: aviso(c) }));
+  return c.html(t.telaFuncionario(u, emp, f, await db.historicoSalarios(c.env, f.id), { aviso: aviso(c), rescisao: await db.rescisaoDoFuncionario(c.env, emp.id, f.id) }));
 });
 
 const valoresDoFuncionario = (f: db.Funcionario) => {
@@ -357,7 +372,7 @@ app.post("/e/:id/funcionarios/:fid/salario", async (c) => {
   if (!f) return c.html(t.telaNaoEncontrado(u), 404);
   const v = await campos(c);
   const r = validarSalario(v, f.admissao);
-  if (r.erros) return c.html(t.telaFuncionario(u, emp, f, await db.historicoSalarios(c.env, f.id), { erros: r.erros, v }), 400);
+  if (r.erros) return c.html(t.telaFuncionario(u, emp, f, await db.historicoSalarios(c.env, f.id), { erros: r.erros, v, rescisao: await db.rescisaoDoFuncionario(c.env, emp.id, f.id) }), 400);
   await db.novoSalario(c.env, f.id, r.dados, u.id);
   await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "salário", entidade_id: f.id, detalhe: `${f.nome}: ${r.dados.valor} desde ${r.dados.vigencia}`, ip_hash: c.get("ip") });
   return c.redirect(`/e/${emp.id}/funcionarios/${f.id}?ok=salario`, 303);
@@ -382,9 +397,164 @@ app.post("/e/:id/funcionarios/:fid/reativar", async (c) => {
   if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
   if ((await db.contarAtivos(c.env, emp.id)) >= db.PLANOS[emp.plano].limite) return c.html(t.telaLimitePlano(u, emp));
   const fid = c.req.param("fid");
+  await db.excluirRescisao(c.env, emp.id, fid);
   await db.desligar(c.env, emp.id, fid, null, null);
   await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "alterar", entidade: "funcionário", entidade_id: fid, detalhe: "reativado", ip_hash: c.get("ip") });
   return c.redirect(`/e/${emp.id}/funcionarios/${fid}?ok=reativado`, 303);
+});
+
+
+// Rescisão ---------------------------------------------------------------------
+
+/** Dados do funcionário e do app para a rescisão: salário na data, férias vencidas, médias e 13º já pago. */
+async function baseRescisao(env: Env, emp: db.Empresa, fid: string, desligamento: string) {
+  const f = await db.obterFuncionario(env, null, emp.id, fid);
+  if (!f) return null;
+  const [sal, regs] = await Promise.all([db.historicoSalarios(env, f.id), db.feriasDaEmpresa(env, emp.id)]);
+  const vigente = sal.find((s) => s.vigencia <= desligamento) ?? sal[sal.length - 1];
+  const func: FuncionarioRescisao = {
+    nome: f.nome,
+    cargo: f.cargo,
+    admissao: f.admissao,
+    tipo_salario: f.tipo_salario,
+    salario: vigente?.valor ?? 0,
+    jornada_semanal: f.jornada_semanal,
+    dependentes_ir: f.dependentes_ir,
+    insalubridade: f.insalubridade,
+    periculosidade: f.periculosidade,
+  };
+  const ps = periodos(f.admissao, desligamento, regs.filter((r) => r.funcionario_id === f.id), desligamento);
+  return { f, func, ferias: feriasVencidasNaSaida(ps, desligamento) };
+}
+
+const dataValida = (s: string | undefined) => (/^\d{4}-\d{2}-\d{2}$/.test(s ?? "") ? s! : "");
+const valorBR = (n: number) => (n ? n.toFixed(2).replace(".", ",") : "");
+
+async function sugestoesRescisao(env: Env, emp: db.Empresa, f: db.Funcionario, func: FuncionarioRescisao, desligamento: string) {
+  const comp = desligamento.slice(0, 7);
+  const ano = Number(comp.slice(0, 4));
+  const de = `${ano - 1}${comp.slice(4)}`;
+  const [m, primeiras, folhas] = await Promise.all([
+    db.mediaVariaveis(env, emp.id, f.id, de, mesAnterior(comp)),
+    db.primeiraParcelaPaga(env, emp.id, ano),
+    db.listarFolhas(env, emp.id),
+  ]);
+  const salario = func.tipo_salario === "hora" ? func.salario * func.jornada_semanal * 5 : func.salario;
+  const dia = Number(desligamento.slice(8));
+  const adiant = f.adiantamento_pct > 0 && dia >= (emp.dia_adiantamento ?? 20) ? (salario * f.adiantamento_pct) / 100 : 0;
+  const avisos: string[] = [];
+  const folhaMes = folhas.find((x) => x.tipo === "mensal" && x.competencia === comp && x.situacao === "rascunho");
+  if (folhaMes) {
+    const lancs = (await db.lancamentosDaFolha(env, folhaMes.id)).get(f.id) ?? [];
+    if (lancs.some((l) => ["he50", "he100", "noturnas", "comissoes", "provento"].includes(l.rubrica)))
+      avisos.push("Há horas extras, comissões ou outros valores lançados na folha deste mês para este funcionário: some esses valores em “Horas extras, comissões e outros valores do mês”.");
+  }
+  const fechadaMes = folhas.find((x) => x.tipo === "mensal" && x.competencia === comp && x.situacao === "fechada");
+  if (fechadaMes && (await db.itensDaFolhaFechada(env, fechadaMes.id)).some((i) => i.funcionario_id === f.id))
+    avisos.push("A folha deste mês já foi fechada com este funcionário: o salário do mês já foi pago nela. Informe o líquido pago em “Outros descontos” para não pagar duas vezes.");
+  if (folhas.some((x) => x.tipo === "13-2" && x.competencia.startsWith(String(ano)) && x.situacao === "fechada"))
+    avisos.push("A 2ª parcela do 13º deste ano já foi paga: informe o total já pago de 13º no campo da 1ª parcela.");
+  return {
+    v: {
+      media: m.meses ? valorBR(m.soma / m.meses) : "",
+      adiantamento: valorBR(adiant),
+      adiantamento13: valorBR(primeiras.get(f.id) ?? 0),
+    },
+    avisos,
+  };
+}
+
+function lerRescisao(v: Record<string, string | undefined>, admissao: string): { dados?: DadosRescisao; erros?: Record<string, string> } {
+  const erros: Record<string, string> = {};
+  const desligamento = dataValida(v.desligamento);
+  if (!desligamento) erros.desligamento = "Informe o último dia trabalhado.";
+  else if (desligamento < admissao) erros.desligamento = "A data precisa ser depois da admissão.";
+  const motivo = ehMotivo(v.motivo) ? v.motivo : null;
+  if (!motivo) erros.motivo = "Escolha o motivo.";
+  const val = (k: string) => {
+    const n = numero(v[k]);
+    if (n !== null && n !== undefined && (Number.isNaN(n) || n < 0)) erros[k] = "Valor inválido.";
+    return Math.max(0, n ?? 0);
+  };
+  const saldo = (v.saldo_fgts ?? "").trim() ? val("saldo_fgts") : undefined;
+  const dados = {
+    motivo: motivo!,
+    desligamento,
+    aviso: (v.aviso as DadosRescisao["aviso"]) || undefined,
+    media: val("media"),
+    extrasMes: val("extras"),
+    adiantamentoMes: val("adiantamento"),
+    adiantamento13: val("adiantamento13"),
+    saldoFgts: saldo,
+    outrosDescontos: val("outros_desc"),
+  };
+  return Object.keys(erros).length ? { erros } : { dados };
+}
+
+app.get("/e/:id/funcionarios/:fid/rescisao", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const fid = c.req.param("fid");
+  const salva = await db.rescisaoDoFuncionario(c.env, emp.id, fid);
+  if (salva) {
+    const s = JSON.parse(salva.calculo) as tr.RescisaoSalva;
+    const f = await db.obterFuncionario(c.env, null, emp.id, fid);
+    if (!f) return c.html(t.telaNaoEncontrado(u), 404);
+    const d = s.calculo.dados;
+    const v = { desligamento: d.desligamento, motivo: d.motivo, aviso: d.aviso, media: valorBR(d.media), extras: valorBR(d.extrasMes), adiantamento: valorBR(d.adiantamentoMes), adiantamento13: valorBR(d.adiantamento13), saldo_fgts: d.saldoFgts !== undefined ? valorBR(d.saldoFgts) || "0" : "", outros_desc: valorBR(d.outrosDescontos) };
+    const ok = c.req.query("ok") === "salva" ? "Rescisão salva e desligamento registrado. Os prazos entraram nos pagamentos previstos e nos lembretes." : undefined;
+    return c.html(tr.telaRescisao(u, emp, f, v, undefined, s.calculo, { ferias: s.ferias ?? [], salvo: true, aviso: ok }));
+  }
+  const f0 = await db.obterFuncionario(c.env, null, emp.id, fid);
+  if (!f0) return c.html(t.telaNaoEncontrado(u), 404);
+  const desligamento = f0.desligamento ?? hojeBR();
+  const b = await baseRescisao(c.env, emp, fid, desligamento);
+  if (!b) return c.html(t.telaNaoEncontrado(u), 404);
+  const sug = await sugestoesRescisao(c.env, emp, b.f, b.func, desligamento);
+  const v = { desligamento, motivo: ehMotivo(f0.motivo_desligamento) ? f0.motivo_desligamento : "sem-justa-causa", ...sug.v };
+  return c.html(tr.telaRescisao(u, emp, b.f, v, undefined, null, { ferias: b.ferias, aviso: sug.avisos.join(" ") || undefined }));
+});
+
+app.post("/e/:id/funcionarios/:fid/rescisao", async (c) => {
+  const emp = c.get("empresa");
+  const u = c.get("usuario");
+  if (!db.permissoes(emp.papel).editarPessoas) return negar(c);
+  const fid = c.req.param("fid");
+  const v = await campos(c);
+  const f0 = await db.obterFuncionario(c.env, null, emp.id, fid);
+  if (!f0) return c.html(t.telaNaoEncontrado(u), 404);
+  const lido = lerRescisao(v, f0.admissao);
+  const b = await baseRescisao(c.env, emp, fid, lido.dados?.desligamento || f0.desligamento || hojeBR());
+  if (!b) return c.html(t.telaNaoEncontrado(u), 404);
+  if (!lido.dados) return c.html(tr.telaRescisao(u, emp, b.f, v, lido.erros, null, { ferias: b.ferias }), 400);
+  let calc: CalculoRescisao;
+  try {
+    calc = calcularRescisaoApp(b.func, emp, lido.dados, b.ferias);
+  } catch (e) {
+    return c.html(tr.telaRescisao(u, emp, b.f, v, { desligamento: (e as Error).message }, null, { ferias: b.ferias }), 400);
+  }
+  const vMostrar = { ...v, aviso: calc.dados.aviso ?? v.aviso };
+  const existente = await db.rescisaoDoFuncionario(c.env, emp.id, fid);
+  if (v.acao !== "salvar") return c.html(tr.telaRescisao(u, emp, b.f, vMostrar, undefined, calc, { ferias: b.ferias, salvo: !!existente }));
+  const rid = await db.salvarRescisao(c.env, emp.id, fid, {
+    desligamento: calc.dados.desligamento,
+    motivo: calc.dados.motivo,
+    pagamento: calc.pagamento,
+    liquido: calc.resultado.liquido,
+    calculo: { funcionario: b.func, calculo: calc, ferias: b.ferias } satisfies tr.RescisaoSalva,
+  });
+  await agendarRescisao(c.env, emp.id, rid, b.func.nome, calc.pagamento, calc.resultado.liquido, calc.guias);
+  await auditar(c.env, { empresa_id: emp.id, usuario_id: u.id, acao: "desligar", entidade: "funcionário", entidade_id: fid, detalhe: `${b.func.nome}: rescisão ${existente ? "refeita" : "calculada"}, pagar até ${calc.pagamento}`, ip_hash: c.get("ip") });
+  return c.redirect(`/e/${emp.id}/funcionarios/${fid}/rescisao?ok=salva`, 303);
+});
+
+app.get("/e/:id/funcionarios/:fid/rescisao/recibo", async (c) => {
+  const emp = c.get("empresa");
+  if (!db.permissoes(emp.papel).verSensivel) return negar(c);
+  const r = await db.rescisaoDoFuncionario(c.env, emp.id, c.req.param("fid"));
+  if (!r) return c.html(t.telaNaoEncontrado(c.get("usuario")), 404);
+  return c.html(tr.telaReciboRescisao(emp, JSON.parse(r.calculo) as tr.RescisaoSalva));
 });
 
 // Sócios
@@ -503,6 +673,8 @@ interface ResumoSalvo {
 }
 
 /** Monta a folha: em rascunho, calcula com o cadastro de hoje; fechada, lê o que foi congelado. */
+type Rescindido = { id: string; nome: string; liquido: number; pagamento: string };
+
 async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
   if (folha.situacao === "fechada") {
     const itens = (await db.itensDaFolhaFechada(env, folha.id)).map((i) => JSON.parse(i.resultado) as ItemSalvo);
@@ -512,6 +684,7 @@ async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
       linhas: itens.map((i) => ({ item: i as unknown as ItemFolha, lancs: [] })),
       resumo: salvo?.resumo ?? resumirFolha(emp, itens as unknown as ItemFolha[]),
       socios: salvo?.socios ?? [],
+      rescindidos: [] as Rescindido[],
     };
   }
   if (folha.tipo === "13-1" || folha.tipo === "13-2") {
@@ -531,13 +704,18 @@ async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
         const l = lancs.get(f.id) ?? [];
         return { item: calcularItem13(f, l, parcela as 1 | 2, ano, { media: medias.get(f.id), primeiraPaga: primeiras.get(f.id) }), lancs: l };
       });
-    return { linhas, resumo: resumirFolha(emp, linhas.map((x) => x.item)), socios: [] as { nome: string; recibo: DocumentoFolha }[] };
+    return { linhas, resumo: resumirFolha(emp, linhas.map((x) => x.item)), socios: [] as { nome: string; recibo: DocumentoFolha }[], rescindidos: [] as Rescindido[] };
   }
-  const [funcs, lancs, socios] = await Promise.all([
+  const [todos, lancs, socios, rescs] = await Promise.all([
     db.funcionariosDaCompetencia(env, emp.id, folha.competencia),
-    db.lancamentosDaFolha(env, folha.id),
+    folha.id ? db.lancamentosDaFolha(env, folha.id) : Promise.resolve(new Map<string, (Lancamento & { id: string })[]>()),
     db.listarSocios(env, emp.id),
+    db.rescisoesDaEmpresa(env, emp.id, `${folha.competencia}-01`),
   ]);
+  // Quem tem rescisão calculada com saída neste mês é pago no termo de rescisão, não na folha.
+  const rescindidos = rescs.filter((r) => r.desligamento.startsWith(folha.competencia));
+  const ids = new Set(rescindidos.map((r) => r.funcionario_id));
+  const funcs = todos.filter((f) => !ids.has(f.id));
   const linhas = funcs.map((f) => {
     const l = lancs.get(f.id) ?? [];
     return { item: calcularItem(f, l, folha.competencia), lancs: l };
@@ -548,6 +726,7 @@ async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
     linhas,
     resumo: resumirFolha(emp, linhas.map((x) => x.item), recibos),
     socios: recibos.map((r) => ({ nome: r.socio.nome, recibo: r.recibo })),
+    rescindidos: rescindidos.map((r) => ({ id: r.funcionario_id, nome: r.nome, liquido: r.liquido, pagamento: r.pagamento })),
   };
 }
 
@@ -599,6 +778,14 @@ app.get("/e/:id/pagamentos", async (c) => {
     const data = rec.entrada?.pagamento;
     if (!data) continue;
     pags.push({ chave: `ferias:${r.id}`, data, descricao: `Férias de ${rec.funcionario?.nome ?? "funcionário"} (líquido)`, valor: rec.documento?.liquido ?? 0, categoria: "ferias", origem: "calculado", href: `/e/${emp.id}/ferias/${r.id}/recibo` });
+  }
+  // Rescisões calculadas: líquido no prazo do art. 477 e as guias próprias.
+  for (const r of await db.rescisoesDaEmpresa(c.env, emp.id, somarDiasISO(hoje, -90))) {
+    const calc = (JSON.parse(r.calculo) as tr.RescisaoSalva).calculo;
+    const href = `/e/${emp.id}/funcionarios/${r.funcionario_id}/rescisao`;
+    pags.push({ chave: `rescisao:${r.id}`, data: r.pagamento, descricao: `Rescisão de ${r.nome} (líquido)`, valor: r.liquido, categoria: "salarios", origem: "calculado", href });
+    for (const g of calc.guias)
+      pags.push({ chave: `${g.codigo}:resc-${r.id}`, data: g.vencimento, descricao: `${g.nome} · ${r.nome}`, valor: g.valor, categoria: "encargos", origem: "calculado", href, portal: g.portal });
   }
   // Férias que precisam ser programadas: estimativa bruta (salário × dias/30 × 4/3), sem data.
   const sal = new Map(fer.funcs.map((f) => [f.id, f.tipo_salario === "hora" ? f.salario * f.jornada_semanal * 5 : f.salario]));
@@ -713,6 +900,7 @@ app.get("/e/:id/folha/:fid", async (c) => {
       podeExportar: db.permissoes(emp.papel).verSensivel,
       conferencia: await db.conferenciasDaFolha(c.env, folha.id),
       ver: c.req.query("ver"),
+      rescindidos: m.rescindidos,
     }),
   );
 });

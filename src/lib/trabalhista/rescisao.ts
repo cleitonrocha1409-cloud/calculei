@@ -56,6 +56,12 @@ export interface EntradaRescisao {
   dependentes?: number;
   saldoFGTS?: number; // vazio = estimar
   adiantamento13?: number;
+  /** Férias vencidas período a período (dias de saldo e se o concessivo já passou). Substitui periodosFeriasVencidas. */
+  feriasVencidasDetalhe?: { dias: number; dobro: boolean }[];
+  /** Outros valores do mês da saída que integram o salário (horas extras, comissões): têm INSS, IRRF e FGTS. */
+  proventosMes?: { rotulo: string; valor: number }[];
+  /** Outros descontos (adiantamento salarial já pago, vale-transporte etc.). */
+  outrosDescontos?: { rotulo: string; valor: number }[];
 }
 
 export interface Linha {
@@ -89,6 +95,10 @@ export interface ResultadoRescisao {
     avos13: number;
     avosFerias: number;
     remuneracao: number;
+    /** Bases para encargos: salário do mês (saldo + outros valores), 13º e aviso indenizado. */
+    baseMes: number;
+    base13: number;
+    baseAviso: number;
   };
   seguroDesemprego: boolean;
   alertas: string[];
@@ -130,15 +140,26 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
   const descontos: Linha[] = [];
 
   // Saldo de salário
+  // O saldo usa o salário fixo: as variáveis do mês da saída entram pelo valor real (proventosMes), não pela média.
   const diasSaldo = diasSaldoSalario(admissao, saida);
-  const saldoSalario = arred(diaria * diasSaldo);
+  const saldoSalario = arred((e.salario / 30) * diasSaldo);
   proventos.push({
     id: "saldo",
     rotulo: `Saldo de salário (${diasSaldo} dias)`,
     valor: saldoSalario,
-    memoria: `${formatarBRL(remuneracao)} ÷ 30 × ${diasSaldo} dias trabalhados no mês da saída`,
+    memoria: `${formatarBRL(e.salario)} ÷ 30 × ${diasSaldo} dias trabalhados no mês da saída`,
     base: "CLT, art. 462",
   });
+
+  // Outros valores do mês (horas extras, comissões): mesma natureza do saldo de salário.
+  let extrasMes = 0;
+  for (const [i, x] of (e.proventosMes ?? []).entries()) {
+    const valor = arred(Math.max(0, x.valor));
+    if (!(valor > 0)) continue;
+    extrasMes = arred(extrasMes + valor);
+    proventos.push({ id: `mes-${i}`, rotulo: x.rotulo, valor, memoria: "Valor do mês da saída informado no cálculo", base: "CLT, art. 457" });
+  }
+  const baseMes = arred(saldoSalario + extrasMes);
 
   // Aviso prévio indenizado
   let avisoIndenizado = 0;
@@ -186,8 +207,25 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
   }
 
   // Férias vencidas
-  const vencidas = Math.max(0, Math.min(2, Math.floor(e.periodosFeriasVencidas ?? 0)));
+  const detalhe = (e.feriasVencidasDetalhe ?? []).filter((x) => x.dias > 0);
+  const vencidas = detalhe.length ? 0 : Math.max(0, Math.min(2, Math.floor(e.periodosFeriasVencidas ?? 0)));
   let feriasVencidas = 0;
+  for (const [i, x] of detalhe.entries()) {
+    const dias = Math.min(30, x.dias);
+    const fator = x.dobro ? 2 : 1;
+    const ferias = arred(diaria * dias * fator);
+    const terco = arred(ferias / 3);
+    feriasVencidas += ferias + terco;
+    const n = detalhe.length > 1 ? ` ${i + 1}` : "";
+    proventos.push({
+      id: `ferias-vencidas-${i}`,
+      rotulo: `Férias vencidas${n} (${dias} dias${fator === 2 ? ", em dobro" : ""})`,
+      valor: ferias,
+      memoria: `${formatarBRL(remuneracao)} ÷ 30 × ${dias} dias${fator === 2 ? " × 2 (período concessivo já terminou)" : ""}`,
+      base: fator === 2 ? "CLT, arts. 137 e 146" : "CLT, art. 146",
+    });
+    proventos.push({ id: `terco-vencidas-${i}`, rotulo: `1/3 sobre férias vencidas${n}`, valor: terco, memoria: `${formatarBRL(ferias)} ÷ 3`, base: "Constituição, art. 7º, XVII" });
+  }
   if (vencidas > 0) {
     const fator = e.feriasVencidasEmDobro ? 2 : 1;
     const ferias = arred(remuneracao * vencidas * fator);
@@ -197,7 +235,7 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
       id: "ferias-vencidas",
       rotulo: `Férias vencidas (${vencidas} período${vencidas > 1 ? "s" : ""}${fator === 2 ? ", em dobro" : ""})`,
       valor: ferias,
-      memoria: `${formatarBRL(remuneracao)} × ${vencidas}${fator === 2 ? " × 2 (pagas fora do prazo)" : ""}`,
+      memoria: `${formatarBRL(remuneracao)} × ${vencidas}${fator === 2 ? " × 2 (período concessivo já terminou)" : ""}`,
       base: fator === 2 ? "CLT, arts. 137 e 146" : "CLT, art. 146",
     });
     proventos.push({
@@ -258,11 +296,11 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
 
   // Descontos: INSS e IRRF incidem sobre saldo de salário e 13º, cada um separado.
   // Aviso indenizado e férias indenizadas não têm INSS nem IR.
-  const inssSaldo = calcularINSS(saldoSalario);
+  const inssSaldo = calcularINSS(baseMes);
   if (inssSaldo > 0)
     descontos.push({
       id: "inss-saldo",
-      rotulo: "INSS sobre saldo de salário",
+      rotulo: extrasMes > 0 ? "INSS sobre o salário do mês" : "INSS sobre saldo de salário",
       valor: inssSaldo,
       memoria: "Tabela progressiva do INSS 2026 (7,5% a 14%)",
       base: "Portaria Interministerial MPS/MF nº 13/2026",
@@ -277,11 +315,11 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
       base: "Lei 8.212/1991, art. 28, § 7º",
     });
 
-  const irSaldo = calcularIRRF(saldoSalario, inssSaldo, dependentes, true);
+  const irSaldo = calcularIRRF(baseMes, inssSaldo, dependentes, true);
   if (irSaldo.imposto > 0)
     descontos.push({
       id: "ir-saldo",
-      rotulo: "IRRF sobre saldo de salário",
+      rotulo: extrasMes > 0 ? "IRRF sobre o salário do mês" : "IRRF sobre saldo de salário",
       valor: irSaldo.imposto,
       memoria: `Base ${formatarBRL(irSaldo.base)}${irSaldo.usouSimplificado ? " (desconto simplificado)" : ""}; imposto ${formatarBRL(irSaldo.impostoTabela)} − redução ${formatarBRL(irSaldo.reducao)}`,
       base: "Lei 15.270/2025",
@@ -316,13 +354,18 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
       memoria: "Valor informado por você",
     });
 
+  for (const [i, x] of (e.outrosDescontos ?? []).entries()) {
+    const valor = arred(Math.max(0, x.valor));
+    if (valor > 0) descontos.push({ id: `desc-${i}`, rotulo: x.rotulo, valor, memoria: "Valor informado no cálculo" });
+  }
+
   const totalProventos = arred(proventos.reduce((s, l) => s + l.valor, 0));
   const totalDescontos = arred(descontos.reduce((s, l) => s + l.valor, 0));
   const liquido = arred(totalProventos - totalDescontos);
   if (liquido < 0) alertas.push("Os descontos superam os valores a receber. Confira o aviso prévio e o adiantamento do 13º.");
 
   // FGTS
-  const depositoRescisao = arred(FGTS.aliquotaDeposito * (saldoSalario + avisoIndenizado + decimo));
+  const depositoRescisao = arred(FGTS.aliquotaDeposito * (baseMes + avisoIndenizado + decimo));
   const saldoInformado = e.saldoFGTS !== undefined && !Number.isNaN(e.saldoFGTS) && e.saldoFGTS >= 0;
   // Estimativa: 8% ao mês sobre a remuneração, incluindo 13º e 1/3 de férias (fator 13⅓ ÷ 12).
   const meses = Math.max(0, diasEntre(admissao, saida) / 30.4375);
@@ -365,6 +408,9 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
       avos13,
       avosFerias: avosF,
       remuneracao,
+      baseMes,
+      base13: decimo,
+      baseAviso: avisoIndenizado,
     },
     seguroDesemprego: tipo === "sem_justa_causa" || tipo === "rescisao_indireta",
     alertas,

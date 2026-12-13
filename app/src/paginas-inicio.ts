@@ -21,7 +21,11 @@ export interface ResumoInicio {
   ferias: { vencidas: number; atencao: number; aProgramar: number };
   proximas: ProximaFerias[];
   prog: { funcionarios: number; escalas: number; folhas: number; fechadas: number; membros: number };
+  /** Rescisões a pagar (não marcadas como pagas) e desligados recentes sem rescisão calculada. */
+  rescisoes?: { aPagar: { fid: string; nome: string; pagamento: string }[]; semCalculo: { fid: string; nome: string }[] };
 }
+
+const somarDias = (s: string, n: number) => new Date(new Date(`${s}T12:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Último dia útil (segunda a sexta) até a data. */
 const diaUtilAte = (iso: string) => {
@@ -46,6 +50,17 @@ function pendencias(emp: Empresa, r: ResumoInicio): Pendencia[] {
   const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
   if (emp.regime === "mei" && r.ativos > 1)
     out.push({ tom: "erro", texto: `MEI com ${r.ativos} empregados ativos: a lei permite só um (LC 123/2006, art. 18-C). Fale com o contador sobre a mudança de regime`, href: `${b}/dados`, acao: "Ver dados da empresa" });
+  for (const x of r.rescisoes?.aPagar ?? []) {
+    const atrasada = x.pagamento < r.hoje;
+    out.push({
+      tom: atrasada || x.pagamento <= somarDias(r.hoje, 3) ? "erro" : "alerta",
+      texto: atrasada ? `Rescisão de ${x.nome}: o prazo venceu em ${dataBR(x.pagamento)} (multa de um salário, CLT art. 477, § 8º)` : `Rescisão de ${x.nome}: pagar até ${dataBR(x.pagamento)}`,
+      href: `${b}/funcionarios/${x.fid}/rescisao`,
+      acao: "Ver rescisão",
+    });
+  }
+  for (const x of r.rescisoes?.semCalculo ?? [])
+    out.push({ tom: "alerta", texto: `${x.nome} foi desligado sem rescisão calculada`, href: `${b}/funcionarios/${x.fid}/rescisao`, acao: "Calcular rescisão" });
   if (r.ferias.vencidas)
     out.push({ tom: "erro", texto: html`${plural(r.ferias.vencidas, "funcionário com férias vencidas", "funcionários com férias vencidas")}: os dias fora do prazo são pagos em dobro`, href: `${b}/ferias`, acao: "Ver férias" });
   for (const f of r.proximas.filter((x) => x.pagamento && x.pagamento >= r.hoje && x.pagamento <= somar(r.hoje, 7)))

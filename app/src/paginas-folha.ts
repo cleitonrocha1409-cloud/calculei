@@ -137,6 +137,7 @@ export function telaFolha(
     podeExportar?: boolean;
     conferencia?: Map<string, SituacaoConferencia>;
     ver?: string;
+    rescindidos?: { id: string; nome: string; liquido: number; pagamento: string }[];
   } = {},
 ) {
   const fechada = folha.situacao === "fechada";
@@ -257,6 +258,14 @@ ${campo("desconto_valor", "Valor do desconto", v, undefined, { modo: "decimal", 
 ${
   pode && restantesSem > 1
     ? html`<form method="post" action="${base}/conferir-restantes" data-confirma="Marcar ${restantesSem} funcionários sem lançamentos como sem alteração? Use só se você conferiu que nenhum teve hora extra, falta ou outro lançamento."><button class="botao botao--sec" type="submit">Marcar os ${restantesSem} sem lançamentos como sem alteração</button></form>`
+    : ""
+}
+${
+  o.rescindidos?.length
+    ? html`<h2>Desligados no mês</h2><p class="mini">Recebem o mês no termo de rescisão, por isso não entram nesta folha. INSS, IRRF e FGTS deles têm guias próprias na rescisão.</p>
+<ul class="lista">${o.rescindidos.map(
+        (r) => html`<li><a class="item" href="/e/${emp.id}/funcionarios/${r.id}/rescisao"><span class="item__t"><span class="item__n">${r.nome}</span><span class="item__s">Rescisão · pagar até ${dataBR(r.pagamento)}</span></span><span class="item__v">${moeda(r.liquido)}</span></a></li>`,
+      )}</ul>`
     : ""
 }
 ${total && (nConf || fechada) ? html`<p><a class="botao botao--sec" href="${base}/alteracoes">${icone("lista")} Resumo das alterações para o contador</a></p>` : ""}

@@ -10,6 +10,29 @@ const br = (s: string) => s.split("-").reverse().join("/");
 const moeda = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
+/** Agenda (ou refaz) os lembretes de uma rescisão: pagamento das verbas e guias. */
+export async function agendarRescisao(env: Env, empresaId: string, rescisaoId: string, nome: string, pagamento: string, liquido: number, guias: Guia[]) {
+  const ref = `resc-${rescisaoId}`;
+  await env.APP.prepare("DELETE FROM lembretes WHERE empresa_id = ? AND referencia LIKE ? AND enviado_em IS NULL").bind(empresaId, `${ref}|%`).run();
+  const rotulo = `Rescisão de ${nome}`;
+  const itens: { codigo: string; nome: string; vencimento: string; valor: number | null }[] = [
+    { codigo: "rescisao", nome: "Pagamento das verbas rescisórias", vencimento: pagamento, valor: liquido },
+    ...guias,
+  ];
+  await env.APP.batch(
+    itens.map((g) =>
+      env.APP.prepare("INSERT INTO lembretes (id, empresa_id, tipo, referencia, vencimento, valor) VALUES (?, ?, ?, ?, ?, ?)").bind(
+        novoId(),
+        empresaId,
+        g.codigo,
+        `${ref}|${rotulo}|${g.nome}`,
+        g.vencimento,
+        g.valor,
+      ),
+    ),
+  );
+}
+
 /** Agenda os lembretes das guias de uma folha fechada. */
 export async function agendarGuias(env: Env, empresaId: string, folhaId: string, rotulo: string, guias: Guia[]) {
   const ops = guias.map((g) =>
@@ -58,9 +81,9 @@ export async function rodarLembretes(env: Env) {
     const ok = await enviarEmail(
       env,
       para,
-      `Guias vencendo: ${nome}`,
-      `Guias da folha de ${nome} que vencem nos próximos dias:\n\n${itens.map((i) => `- ${i.texto}`).join("\n")}\n\nhttps://app.calculoemdia.com.br/e/${empresaId}/folha${temFgts ? `\n\nGuia do FGTS: ${PORTAL_FGTS}` : ""}`,
-      `<p>Guias da folha de <strong>${esc(nome)}</strong> que vencem nos próximos dias:</p><ul>${itens.map((i) => `<li>${esc(i.texto)}</li>`).join("")}</ul><p><a href="https://app.calculoemdia.com.br/e/${empresaId}/folha">Abrir a folha</a>${temFgts ? ` · <a href="${PORTAL_FGTS}">Emitir a guia do FGTS no FGTS Digital</a>` : ""}</p>`,
+      `Pagamentos vencendo: ${nome}`,
+      `Guias e pagamentos de ${nome} que vencem nos próximos dias:\n\n${itens.map((i) => `- ${i.texto}`).join("\n")}\n\nhttps://app.calculoemdia.com.br/e/${empresaId}/folha${temFgts ? `\n\nGuia do FGTS: ${PORTAL_FGTS}` : ""}`,
+      `<p>Guias e pagamentos de <strong>${esc(nome)}</strong> que vencem nos próximos dias:</p><ul>${itens.map((i) => `<li>${esc(i.texto)}</li>`).join("")}</ul><p><a href="https://app.calculoemdia.com.br/e/${empresaId}/folha">Abrir a folha</a>${temFgts ? ` · <a href="${PORTAL_FGTS}">Emitir a guia do FGTS no FGTS Digital</a>` : ""}</p>`,
     );
     if (ok)
       await env.APP.batch(lista.map((g) => env.APP.prepare("UPDATE lembretes SET enviado_em = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?").bind(g.id)));

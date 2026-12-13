@@ -111,7 +111,7 @@ export function montarEntrada(f: FuncionarioFolha, lanc: Lancamento[], competenc
   }
   if (f.salarioMudouNoMes) avisos.push("O salário mudou dentro do mês: o cálculo usa o valor vigente no último dia.");
   if (f.desligamento && f.desligamento <= fimMes(competencia))
-    avisos.push("Desligado neste mês: as verbas rescisórias ficam fora da folha. Use a calculadora de rescisão.");
+    avisos.push("Desligado neste mês: calcule a rescisão no cadastro do funcionário. Depois de calculada, ele sai desta folha e o mês é pago no termo de rescisão.");
   if (f.escala === "12x36" || f.escala === "outra") avisos.push("Escala 12x36 ou outra: o DSR sobre variáveis usa domingos e feriados.");
 
   // Adiantamento: o lançado no mês; se não houver, o percentual do cadastro (pago no dia 20).
@@ -341,7 +341,8 @@ export function diaUtilPosterior(dataISO: string): string {
 
 /** Códigos das guias. A rotina de lembretes envia todos estes (não deixe um código novo fora daqui). */
 // "dctfweb" (INSS + IRRF somados) não é mais gerado; fica na lista para lembretes antigos.
-export const CODIGOS_GUIA = ["fgts", "inss", "irrf", "das", "inss13", "irrf13", "dctfweb"] as const;
+// "rescisao" é o pagamento das verbas rescisórias (prazo do art. 477, § 6º).
+export const CODIGOS_GUIA = ["fgts", "inss", "irrf", "das", "inss13", "irrf13", "rescisao", "dctfweb"] as const;
 export type PagamentoSalario = "mes-seguinte" | "mesmo-mes";
 
 /** Portal oficial onde a guia do FGTS (GFD) é emitida. O app não emite a guia: não há API pública. */
