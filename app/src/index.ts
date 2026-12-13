@@ -21,7 +21,7 @@ import {
 import { chaves } from "./cripto";
 import { agendarGuias, agendarRescisao, rodarLembretes } from "./lembretes";
 import * as tr from "./paginas-rescisao";
-import { type CalculoRescisao, type DadosRescisao, type FuncionarioRescisao, calcularRescisaoApp, ehMotivo, feriasVencidasNaSaida } from "./rescisao";
+import { type CalculoRescisao, type DadosRescisao, type FuncionarioRescisao, calcularRescisaoApp, ehMotivo, estimarSaldoFgts, feriasVencidasNaSaida } from "./rescisao";
 import * as db from "./dados";
 import { contexto } from "./contexto";
 import * as t from "./paginas";
@@ -410,7 +410,7 @@ app.post("/e/:id/funcionarios/:fid/reativar", async (c) => {
 async function baseRescisao(env: Env, emp: db.Empresa, fid: string, desligamento: string) {
   const f = await db.obterFuncionario(env, null, emp.id, fid);
   if (!f) return null;
-  const [sal, regs] = await Promise.all([db.historicoSalarios(env, f.id), db.feriasDaEmpresa(env, emp.id)]);
+  const [sal, regs, fgtsFolhas] = await Promise.all([db.historicoSalarios(env, f.id), db.feriasDaEmpresa(env, emp.id), db.fgtsDasFolhas(env, emp.id, f.id)]);
   const vigente = sal.find((s) => s.vigencia <= desligamento) ?? sal[sal.length - 1];
   const func: FuncionarioRescisao = {
     nome: f.nome,
@@ -424,7 +424,9 @@ async function baseRescisao(env: Env, emp: db.Empresa, fid: string, desligamento
     periculosidade: f.periculosidade,
   };
   const ps = periodos(f.admissao, desligamento, regs.filter((r) => r.funcionario_id === f.id), desligamento);
-  return { f, func, ferias: feriasVencidasNaSaida(ps, desligamento) };
+  const mult = f.tipo_salario === "hora" ? f.jornada_semanal * 5 : 1;
+  const saldoFgts = estimarSaldoFgts(f.admissao, desligamento, sal.map((x) => ({ vigencia: x.vigencia, valor: x.valor * mult })), fgtsFolhas);
+  return { f, func, ferias: feriasVencidasNaSaida(ps, desligamento), saldoFgts };
 }
 
 const dataValida = (s: string | undefined) => (/^\d{4}-\d{2}-\d{2}$/.test(s ?? "") ? s! : "");
@@ -530,7 +532,7 @@ app.post("/e/:id/funcionarios/:fid/rescisao", async (c) => {
   if (!lido.dados) return c.html(tr.telaRescisao(u, emp, b.f, v, lido.erros, null, { ferias: b.ferias }), 400);
   let calc: CalculoRescisao;
   try {
-    calc = calcularRescisaoApp(b.func, emp, lido.dados, b.ferias);
+    calc = calcularRescisaoApp(b.func, emp, lido.dados, b.ferias, b.saldoFgts);
   } catch (e) {
     return c.html(tr.telaRescisao(u, emp, b.f, v, { desligamento: (e as Error).message }, null, { ferias: b.ferias }), 400);
   }

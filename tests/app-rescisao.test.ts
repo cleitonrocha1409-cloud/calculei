@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { desligadosSemRescisao, excluirRescisao, rescisaoDoFuncionario, rescisoesDaEmpresa, salvarRescisao } from "../app/src/dados";
 import { periodos } from "../app/src/ferias";
 import { CODIGOS_GUIA } from "../app/src/folha";
-import { type FuncionarioRescisao, calcularRescisaoApp, feriasVencidasNaSaida, prazoRescisao } from "../app/src/rescisao";
+import { type FuncionarioRescisao, calcularRescisaoApp, estimarSaldoFgts, feriasVencidasNaSaida, prazoRescisao } from "../app/src/rescisao";
 import { calcularRescisao } from "../src/lib/trabalhista/rescisao";
 
 const func: FuncionarioRescisao = {
@@ -86,6 +86,48 @@ describe("cálculo da rescisão no app", () => {
     const c = calcularRescisaoApp(func, simples, { ...base, motivo: "sem-justa-causa", desligamento: "2026-10-31", aviso: "indenizado" }, v);
     const vencidas = c.resultado.proventos.filter((l) => l.id.startsWith("ferias-vencidas"));
     expect(vencidas.map((l) => l.valor)).toEqual([6000, 2000, 3000]);
+  });
+});
+
+describe("ponto de vista da empresa", () => {
+  it("aviso trabalhado sem justa causa: no máximo 30 dias trabalhados, o resto indenizado e projetado", () => {
+    // 3 anos completos: aviso de 39 dias; 30 trabalhados e 9 indenizados.
+    const c = calcularRescisaoApp(func, simples, { ...base, motivo: "sem-justa-causa", desligamento: "2026-12-14", aviso: "trabalhado" }, []);
+    const aviso = c.resultado.proventos.find((l) => l.id === "aviso")!;
+    expect(aviso.valor).toBe(900);
+    expect(c.resultado.info.dataProjetada).toBe("2026-12-23");
+    expect(c.avisos.join(" ")).toContain("art. 488");
+    // Pedido de demissão: aviso de 30 dias, nada a indenizar.
+    const p = calcularRescisaoApp(func, simples, { ...base, motivo: "pedido", desligamento: "2026-12-14", aviso: "trabalhado" }, []);
+    expect(p.resultado.proventos.some((l) => l.id === "aviso")).toBe(false);
+  });
+
+  it("custo total = líquido + guias; saldo estimado pela empresa entra na multa", () => {
+    const c = calcularRescisaoApp(func, simples, { ...base, motivo: "sem-justa-causa", desligamento: "2026-12-14", aviso: "indenizado" }, [], 8000);
+    expect(c.resultado.fgts.saldo).toBe(8000);
+    expect(c.resultado.fgts.saldoEstimado).toBe(true);
+    expect(c.resultado.fgts.multa).toBeCloseTo((8000 + c.resultado.fgts.depositoRescisao) * 0.4, 2);
+    const guias = c.guias.reduce((t, g) => t + (g.valor ?? 0), 0);
+    expect(c.custoTotal).toBeCloseTo(c.resultado.liquido + guias, 2);
+    expect(c.avisos.join(" ")).toContain("FGTS Digital");
+    const inf = calcularRescisaoApp(func, simples, { ...base, motivo: "sem-justa-causa", desligamento: "2026-12-14", aviso: "indenizado", saldoFgts: 5000 }, [], 8000);
+    expect(inf.resultado.fgts.saldo).toBe(5000);
+    expect(inf.resultado.fgts.saldoEstimado).toBe(false);
+  });
+
+  it("descontos de compensação acima de um mês geram alerta (art. 477, § 5º)", () => {
+    const c = calcularRescisaoApp(func, simples, { ...base, motivo: "pedido", desligamento: "2026-12-14", aviso: "nao_cumprido", adiantamentoMes: 1200, adiantamento13: 1500 }, []);
+    expect(c.avisos.join(" ")).toContain("477, § 5º");
+  });
+
+  it("estimativa do saldo do FGTS: folhas fechadas pelo valor real e os outros meses pelo salário da época", () => {
+    const salarios = [
+      { vigencia: "2026-01-01", valor: 3000 },
+      { vigencia: "2026-03-01", valor: 3600 },
+    ];
+    // jan e fev sem folha (3000 × 8% × 40/36 cada); março com folha fechada (FGTS 288); abril sem folha (3600); saída em maio.
+    const v = estimarSaldoFgts("2026-01-01", "2026-05-10", salarios, [{ competencia: "2026-03", tipo: "mensal", fgts: 288 }]);
+    expect(v).toBeCloseTo(2 * 3000 * 0.08 * (40 / 36) + 288 + 3600 * 0.08 * (40 / 36), 1);
   });
 });
 

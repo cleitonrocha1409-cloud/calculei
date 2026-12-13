@@ -134,6 +134,10 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
   // Dias de aviso indenizado que projetam o contrato (OJ 82 da SDI-1 do TST).
   let diasIndenizados = 0;
   if (aviso === "indenizado") diasIndenizados = diasAviso; // No acordo, a projeção do aviso é integral; só o valor cai pela metade.
+  // Aviso trabalhado na dispensa sem justa causa: o empregado cumpre no máximo 30 dias; os dias proporcionais
+  // (Lei 12.506/2011) que passam disso são indenizados (Nota Técnica MTE 184/2012; jurisprudência do TST).
+  const excedenteTrabalhado = aviso === "trabalhado" && tipo === "sem_justa_causa" ? Math.max(0, diasAviso - 30) : 0;
+  if (excedenteTrabalhado) diasIndenizados = excedenteTrabalhado;
   const projetada = somarDias(saida, diasIndenizados);
 
   const proventos: Linha[] = [];
@@ -163,6 +167,16 @@ export function calcularRescisao(e: EntradaRescisao): ResultadoRescisao {
 
   // Aviso prévio indenizado
   let avisoIndenizado = 0;
+  if (excedenteTrabalhado > 0) {
+    avisoIndenizado = arred(diaria * excedenteTrabalhado);
+    proventos.push({
+      id: "aviso",
+      rotulo: `Aviso prévio indenizado, dias além dos 30 trabalhados (${excedenteTrabalhado} dias)`,
+      valor: avisoIndenizado,
+      memoria: `30 dias + 3 dias × ${anos} ano(s) completo(s) = ${diasAviso} dias; 30 trabalhados e ${excedenteTrabalhado} indenizados. ${formatarBRL(remuneracao)} ÷ 30 × ${excedenteTrabalhado}`,
+      base: "Lei 12.506/2011; Nota Técnica MTE 184/2012",
+    });
+  }
   if (aviso === "indenizado" && diasIndenizados > 0) {
     // No acordo, paga-se metade do valor do aviso (art. 484-A, I, a): 39 dias → 19,5 dias de salário.
     const diasPagos = tipo === "acordo" ? diasAviso / 2 : diasIndenizados;

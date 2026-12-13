@@ -899,3 +899,14 @@ export async function desligadosSemRescisao(env: Env, empresaId: string, desde: 
     .all<{ id: string; nome: string; desligamento: string }>();
   return r.results;
 }
+
+/** FGTS calculado nas folhas fechadas do funcionário (mensal e 13º), por competência e tipo. */
+export async function fgtsDasFolhas(env: Env, empresaId: string, funcionarioId: string): Promise<{ competencia: string; tipo: string; fgts: number }[]> {
+  const r = await env.APP.prepare(
+    `SELECT f.competencia, f.tipo, i.resultado FROM folha_itens i JOIN folhas f ON f.id = i.folha_id
+     WHERE f.empresa_id = ? AND i.funcionario_id = ? AND f.situacao = 'fechada'`,
+  )
+    .bind(empresaId, funcionarioId)
+    .all<{ competencia: string; tipo: string; resultado: string }>();
+  return r.results.map((x) => ({ competencia: x.competencia, tipo: x.tipo, fgts: Number((JSON.parse(x.resultado) as { resultado?: { fgts?: number } }).resultado?.fgts ?? 0) }));
+}

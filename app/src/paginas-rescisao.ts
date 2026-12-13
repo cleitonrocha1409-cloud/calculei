@@ -32,14 +32,16 @@ function resumoCalculo(c: CalculoRescisao) {
   const r = c.resultado;
   const fg = r.fgts;
   return html`<div class="cartao destaque-resc">
-<p class="resc-liq"><span>Líquido da rescisão</span><strong>${moeda(r.liquido)}</strong></p>
+<p class="resc-liq"><span>Líquido a pagar ao funcionário</span><strong>${moeda(r.liquido)}</strong></p>
+<p class="resc-liq resc-custo"><span>Custo total para a empresa</span><strong>${moeda(c.custoTotal)}</strong></p>
+<p class="mini">Líquido ao funcionário + FGTS com multa + INSS${c.inssPatronal ? " (funcionário e empresa)" : ""} + IRRF retido. Adiantamentos já pagos não entram de novo.</p>
 <p class="resc-prazo">Pagar e entregar os documentos até <strong>${dataBR(c.pagamento)}</strong> <small>(10 dias corridos após o último dia trabalhado; antecipado se cair em dia sem expediente bancário — CLT, art. 477, § 6º)</small></p>
 </div>
 ${tabelaVerbas(c)}
 <h3>FGTS</h3>
 <dl class="dados">
 <dt>Depósito sobre a rescisão</dt><dd>${moeda(fg.depositoRescisao)}</dd>
-<dt>Saldo ${fg.saldoEstimado ? "estimado" : "informado"}</dt><dd>${moeda(fg.saldo)}</dd>
+<dt>Saldo para fins rescisórios ${fg.saldoEstimado ? "(estimado)" : "(informado)"}</dt><dd>${moeda(fg.saldo)}</dd>
 ${fg.multa ? html`<dt>Multa de ${Math.round(fg.percentualMulta * 100)}%</dt><dd>${moeda(fg.multa)}</dd>` : ""}
 <dt>Saque pelo funcionário</dt><dd>${fg.saque === "nao" ? "Não pode sacar" : fg.saque === "80%" ? `80% do saldo + multa (${moeda(fg.valorSaque)})` : `Saldo${fg.multa ? " + multa" : ""} (${moeda(fg.valorSaque)})`}</dd>
 <dt>Seguro-desemprego</dt><dd>${r.seguroDesemprego ? "Tem direito, se cumprir os requisitos" : "Não tem direito"}</dd>
@@ -76,7 +78,7 @@ ${campo("media", "Média mensal de horas extras e comissões", v, erros, { modo:
 ${campo("extras", "Horas extras, comissões e outros valores do mês", v, erros, { modo: "decimal", dica: "(o que seria lançado na folha deste mês)" })}
 ${campo("adiantamento", "Adiantamento salarial já pago no mês", v, erros, { modo: "decimal" })}
 ${campo("adiantamento13", "1ª parcela do 13º já paga neste ano", v, erros, { modo: "decimal" })}
-${campo("saldo_fgts", "Saldo do FGTS para fins rescisórios", v, erros, { modo: "decimal", dica: "(no FGTS Digital; vazio: estimado)" })}
+${campo("saldo_fgts", "Saldo do FGTS para fins rescisórios", v, erros, { modo: "decimal", dica: "(consulte no FGTS Digital; vazio: o app estima pelas folhas e salários)" })}
 ${campo("outros_desc", "Outros descontos", v, erros, { modo: "decimal", dica: "(vale-transporte, faltas etc.)" })}
 </div>
 <p class="mini">Férias vencidas que entram no cálculo: ${

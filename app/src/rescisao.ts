@@ -97,6 +97,37 @@ export interface EmpresaRescisao {
   terceiros: number | null;
 }
 
+/**
+ * Saldo do FGTS para fins rescisórios estimado pela empresa: o FGTS das folhas fechadas no app e,
+ * nos meses sem folha fechada, 8% do salário vigente no mês com o reflexo de 13º e 1/3 de férias (× 40/36).
+ * Vai até o mês anterior ao desligamento (o mês da saída entra no depósito rescisório).
+ */
+export function estimarSaldoFgts(
+  admissao: string,
+  desligamento: string,
+  salarios: { vigencia: string; valor: number }[],
+  folhas: { competencia: string; tipo: string; fgts: number }[],
+): number {
+  const fimComp = desligamento.slice(0, 7);
+  const ordem = [...salarios].sort((a, b) => a.vigencia.localeCompare(b.vigencia));
+  const salarioEm = (dia: string) => [...ordem].reverse().find((x) => x.vigencia <= dia)?.valor ?? ordem[0]?.valor ?? 0;
+  const comFolha = new Set(folhas.filter((f) => f.tipo === "mensal").map((f) => f.competencia));
+  let total = folhas.filter((f) => f.competencia < fimComp).reduce((t, f) => t + f.fgts, 0);
+  for (let comp = admissao.slice(0, 7); comp < fimComp; ) {
+    if (!comFolha.has(comp)) {
+      const [a, m] = comp.split("-").map(Number);
+      const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+      // Mês comercial de 30 dias; no mês da admissão, só os dias a partir dela.
+      const ini = comp === admissao.slice(0, 7) ? Number(admissao.slice(8)) : 1;
+      const dias = ini === 1 ? 30 : Math.max(1, Math.min(30, 31 - ini));
+      total += 0.08 * salarioEm(`${comp}-${String(ultimo).padStart(2, "0")}`) * (dias / 30) * (40 / 36);
+    }
+    const [a, m] = comp.split("-").map(Number);
+    comp = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
+  }
+  return arred(total);
+}
+
 export interface CalculoRescisao {
   dados: DadosRescisao;
   /** Remuneração fixa usada: salário + adicionais. */
@@ -107,6 +138,8 @@ export interface CalculoRescisao {
   guias: Guia[];
   /** Encargo patronal sobre a rescisão (zero no Simples, que paga no DAS). */
   inssPatronal: number;
+  /** Quanto sai do caixa da empresa: líquido + guias (FGTS com multa, INSS e IRRF). */
+  custoTotal: number;
   avisos: string[];
 }
 
@@ -117,7 +150,14 @@ export function feriasVencidasNaSaida(ps: Periodo[], desligamento: string): { di
 
 const meses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-export function calcularRescisaoApp(f: FuncionarioRescisao, emp: EmpresaRescisao, d: DadosRescisao, ferias: { dias: number; dobro: boolean }[]): CalculoRescisao {
+export function calcularRescisaoApp(
+  f: FuncionarioRescisao,
+  emp: EmpresaRescisao,
+  d: DadosRescisao,
+  ferias: { dias: number; dobro: boolean }[],
+  /** Saldo do FGTS estimado pela empresa (folhas e histórico de salário), usado quando o saldo não é informado. */
+  saldoEstimado?: number,
+): CalculoRescisao {
   const salario = f.tipo_salario === "hora" ? arred(f.salario * f.jornada_semanal * 5) : f.salario;
   const peric = f.periculosidade ? arred(salario * 0.3) : 0;
   const insal = [10, 20, 40].includes(f.insalubridade) ? arred((SALARIO_MINIMO_2026 * f.insalubridade) / 100) : 0;
@@ -133,7 +173,7 @@ export function calcularRescisaoApp(f: FuncionarioRescisao, emp: EmpresaRescisao
     aviso,
     feriasVencidasDetalhe: ferias,
     dependentes: f.dependentes_ir,
-    saldoFGTS: d.saldoFgts,
+    saldoFGTS: d.saldoFgts ?? saldoEstimado,
     adiantamento13: d.adiantamento13,
     proventosMes: d.extrasMes > 0 ? [{ rotulo: "Horas extras, comissões e outros valores do mês", valor: d.extrasMes }] : [],
     outrosDescontos: [
@@ -142,7 +182,25 @@ export function calcularRescisaoApp(f: FuncionarioRescisao, emp: EmpresaRescisao
     ],
   };
   const resultado = calcularRescisao(entrada);
-  const avisos = [...resultado.alertas];
+  if (d.saldoFgts === undefined) resultado.fgts.saldoEstimado = true;
+  // Textos do ponto de vista da empresa.
+  for (const l of resultado.descontos) {
+    if (l.id === "adiantamento-13") l.memoria = "1ª parcela do 13º já paga neste ano";
+    if (l.id === "aviso-desconto") l.memoria += " (o funcionário pediu demissão e não cumpriu o aviso)";
+  }
+  const avisos = resultado.alertas
+    .filter((a) => !a.startsWith("O saldo do FGTS foi estimado"))
+    .map((a) => (a.startsWith("Os descontos superam") ? "Os descontos superam as verbas e o líquido ficou negativo: confira o aviso prévio e os adiantamentos." : a));
+  if (d.saldoFgts === undefined)
+    avisos.push(
+      saldoEstimado !== undefined
+        ? "Saldo do FGTS estimado pelas folhas fechadas no app e pelo histórico de salário. A multa é calculada sobre o saldo para fins rescisórios: confira o valor no FGTS Digital e informe no campo antes de pagar."
+        : "Saldo do FGTS estimado pelo salário atual. Confira o saldo para fins rescisórios no FGTS Digital e informe no campo antes de pagar.",
+    );
+  // Compensações na rescisão não podem passar de um mês de remuneração (CLT, art. 477, § 5º).
+  const compensacoes = arred(resultado.descontos.filter((l) => !l.id.startsWith("inss") && !l.id.startsWith("ir-")).reduce((t, l) => t + l.valor, 0));
+  if (compensacoes > resultado.info.remuneracao)
+    avisos.push(`Os descontos que não são INSS nem IRRF somam ${compensacoes.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}, mais que um mês de remuneração. A compensação na rescisão é limitada a um mês (CLT, art. 477, § 5º): fale com o contador sobre o restante.`);
 
   if (d.motivo === "fim-contrato") {
     // Término do contrato por prazo: o FGTS é sacado (Lei 8.036/1990, art. 20, IX), sem multa e sem aviso prévio.
@@ -150,7 +208,13 @@ export function calcularRescisaoApp(f: FuncionarioRescisao, emp: EmpresaRescisao
     resultado.fgts.valorSaque = arred(resultado.fgts.saldo + resultado.fgts.depositoRescisao);
     avisos.push("Fim do contrato por prazo (experiência ou determinado): sem aviso prévio e sem multa do FGTS; o funcionário saca o FGTS. Se o contrato foi encerrado antes do prazo, o cálculo é outro (arts. 479 e 480 da CLT): fale com o contador.");
   }
-  if (aviso === "trabalhado") avisos.push("Aviso trabalhado: informe como desligamento o último dia do aviso. O prazo de pagamento conta a partir dele.");
+  if (aviso === "trabalhado") {
+    avisos.push("Aviso trabalhado: informe como desligamento o último dia do aviso; o prazo de pagamento conta a partir dele. Durante o aviso dado pela empresa, o funcionário escolhe entre sair 2 horas mais cedo por dia ou faltar 7 dias corridos, sem desconto (CLT, art. 488).");
+    if (d.motivo === "sem-justa-causa" && resultado.info.diasAviso > 30)
+      avisos.push(`O aviso é de ${resultado.info.diasAviso} dias: o funcionário trabalha no máximo 30 e os ${resultado.info.diasAviso - 30} dias restantes são pagos como indenizados (Nota Técnica MTE 184/2012 e jurisprudência do TST).`);
+  }
+  if (d.motivo === "sem-justa-causa" || d.motivo === "rescisao-indireta")
+    avisos.push("Antes de dispensar, confira estabilidades (gestante, acidente de trabalho, CIPA, pré-aposentadoria da convenção) e a data-base da categoria: dispensa sem justa causa nos 30 dias antes da data-base, contando a projeção do aviso, gera indenização de um salário (Lei 7.238/1984, art. 9º; Súmula 314 do TST).");
   if (Number(d.desligamento.slice(8)) <= 9)
     avisos.push("Desligamento entre os dias 1 e 9: o FGTS do mês anterior, se ainda não foi recolhido, também vence no prazo da rescisão.");
 
@@ -198,5 +262,6 @@ export function calcularRescisaoApp(f: FuncionarioRescisao, emp: EmpresaRescisao
       valor: irrf,
       detalhe: `Imposto retido nas verbas. Segue o mês do pagamento (${meses[pm - 1]}) e entra no DARF da DCTFWeb desse mês.`,
     });
-  return { dados: { ...d, aviso }, remuneracaoFixa, resultado, pagamento, guias, inssPatronal, avisos };
+  const custoTotal = arred(resultado.liquido + guias.reduce((t, g) => t + (g.valor ?? 0), 0));
+  return { dados: { ...d, aviso }, remuneracaoFixa, resultado, pagamento, guias, inssPatronal, custoTotal, avisos };
 }
