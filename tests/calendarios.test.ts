@@ -10,6 +10,7 @@ const diaUtil = (iso: string) => {
 describe("tabelas oficiais", () => {
   const todas = [
     ...Object.values(CALENDARIOS.inss[2026]).flat(),
+    ...Object.values(CALENDARIOS.inss[2027]).flat(),
     ...Object.values(CALENDARIOS.bolsa[2026]).flat(),
     ...Object.values(CALENDARIOS.pis[2026]),
     ...Object.values(CALENDARIOS.pis[2027]),
@@ -19,7 +20,7 @@ describe("tabelas oficiais", () => {
     expect(todas.filter((d) => !diaUtil(d) && d !== "2026-02-16")).toEqual([]);
   });
   it("cada mês tem 10 datas em ordem crescente", () => {
-    for (const t of [CALENDARIOS.inss[2026], CALENDARIOS.bolsa[2026]])
+    for (const t of [CALENDARIOS.inss[2026], CALENDARIOS.inss[2027], CALENDARIOS.bolsa[2026]])
       for (const datas of Object.values(t)) {
         expect(datas).toHaveLength(10);
         expect([...datas].sort()).toEqual(datas);

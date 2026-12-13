@@ -3,9 +3,9 @@ import CalcPagina from "../../components/CalcPagina.astro";
 import { CALENDARIOS } from "../../data/calendarios";
 import { dataCurta, MESES } from "../../lib/calendario/pagamentos";
 
-const tabela = CALENDARIOS.inss[2026];
+const tabela = CALENDARIOS.inss[2027];
 const finais = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
-const curta = (d: string) => dataCurta(d, false) + (d.startsWith("2027") ? "/27" : "");
+const curta = (d: string) => dataCurta(d, false) + (d.startsWith("2028") ? "/28" : "");
 
 const perguntas = [
   {
@@ -21,8 +21,8 @@ const perguntas = [
     r: "Sim. Aposentadorias, pensões, auxílios e o BPC seguem a mesma tabela, pelo final do benefício e pela faixa de valor.",
   },
   {
-    p: "Quando sai o calendário do INSS de 2027?",
-    r: "O de 2026 foi divulgado em 17 de dezembro de 2025. O de 2027 deve sair em meados de dezembro de 2026, e esta página é atualizada assim que ele for publicado.",
+    p: "O calendário do INSS de 2027 já saiu?",
+    r: "Já saiu: o INSS divulgou o calendário de 2027 em 8 de dezembro de 2026. Quem ganha até 1 salário mínimo recebe o benefício de janeiro de 25/01 a 05/02/2027; quem ganha mais, de 01/02 a 05/02. As tabelas abaixo e o resultado acima já usam as datas de 2027.",
   },
   {
     p: "O 13º do INSS ainda vai ser pago em 2026?",
@@ -32,13 +32,13 @@ const perguntas = [
 ---
 
 <CalcPagina
-  titulo="Calendário do INSS 2026: datas de pagamento pelo final do benefício"
-  descricao="Veja quando cai a aposentadoria, pensão ou BPC do INSS pelo final do cartão de benefício. Próximo pagamento, tabela de 2026 e lembrete na agenda do celular."
+  titulo="Calendário do INSS 2027: datas de pagamento pelo final do benefício"
+  descricao="Veja quando cai a aposentadoria, pensão ou BPC do INSS pelo final do cartão de benefício. Próximo pagamento, tabela de 2027 e lembrete na agenda do celular."
   h1="Calendário de pagamento do INSS"
   apoio="O INSS paga quem ganha até 1 salário mínimo nos últimos 5 dias úteis do mês e os demais nos 5 primeiros dias úteis do mês seguinte, pelo final do benefício. Escolha o seu final e coloque as datas na agenda do celular."
   categoria="calendarios"
   caminho="/calendarios/calendario-inss/"
-  nomeApp="Calendário de pagamento do INSS 2026"
+  nomeApp="Calendário de pagamento do INSS 2027"
   perguntas={perguntas}
 >
   <Fragment slot="form">
@@ -60,7 +60,7 @@ const perguntas = [
 
   <Fragment slot="conteudo">
     <p>Datas mês a mês: <a href="/calendarios/inss-novembro-2026/">INSS de novembro de 2026</a> e <a href="/calendarios/inss-dezembro-2026/">INSS de dezembro de 2026</a>.</p>
-    <h2>Tabela do INSS 2026: até 1 salário mínimo</h2>
+    <h2>Tabela do INSS 2027: até 1 salário mínimo</h2>
     <p>O mês da linha é o mês de competência. Os primeiros finais recebem no fim do próprio mês; os últimos, no começo do mês seguinte.</p>
     <div class="tabela-rolagem">
       <table class="calendario-tabela">
@@ -72,7 +72,7 @@ const perguntas = [
         </tbody>
       </table>
     </div>
-    <h2>Tabela do INSS 2026: acima de 1 salário mínimo</h2>
+    <h2>Tabela do INSS 2027: acima de 1 salário mínimo</h2>
     <div class="tabela-rolagem">
       <table class="calendario-tabela">
         <thead><tr><th scope="col">Mês</th><th scope="col">1 e 6</th><th scope="col">2 e 7</th><th scope="col">3 e 8</th><th scope="col">4 e 9</th><th scope="col">5 e 0</th></tr></thead>

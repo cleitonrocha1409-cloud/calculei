@@ -1,5 +1,5 @@
 // Calendários oficiais de pagamento. Atualizar uma vez por ano, quando o governo publica o do ano seguinte.
-// Datas conferidas em 12/11/2026: nenhuma cai em fim de semana ou feriado nacional (ver tests/calendarios.test.ts).
+// Datas conferidas em 13/12/2026: nenhuma cai em fim de semana ou feriado nacional (ver tests/calendarios.test.ts).
 
 /** Mês de competência (1–12) → dias de pagamento por final 1,2,…,9,0. Dia < 10 = mês seguinte. */
 type Tabela = Record<number, number[]>;
@@ -39,6 +39,23 @@ const INSS_2026_PISO: Tabela = {
   12: [22, 23, 28, 29, 30, 4, 5, 6, 7, 8],
 };
 
+// INSS 2027, benefícios de até 1 salário mínimo. Índice 0 = final 1 … índice 9 = final 0.
+// Fonte: calendário de 2027 divulgado pelo INSS em 8/12/2026 (Agência Brasil). Dezembro paga de 23/12/2027 a 7/1/2028.
+const INSS_2027_PISO: Tabela = {
+  1: [25, 26, 27, 28, 29, 1, 2, 3, 4, 5],
+  2: [22, 23, 24, 25, 26, 1, 2, 3, 4, 5],
+  3: [24, 25, 29, 30, 31, 1, 2, 5, 6, 7],
+  4: [26, 27, 28, 29, 30, 3, 4, 5, 6, 7],
+  5: [24, 25, 26, 28, 31, 1, 2, 3, 4, 7],
+  6: [24, 25, 28, 29, 30, 1, 2, 5, 6, 7],
+  7: [26, 27, 28, 29, 30, 2, 3, 4, 5, 6],
+  8: [25, 26, 27, 30, 31, 1, 2, 3, 6, 8],
+  9: [24, 27, 28, 29, 30, 1, 4, 5, 6, 7],
+  10: [25, 26, 27, 28, 29, 1, 3, 4, 5, 8],
+  11: [24, 25, 26, 29, 30, 1, 2, 3, 6, 7],
+  12: [23, 27, 28, 29, 30, 3, 4, 5, 6, 7],
+};
+
 // Bolsa Família 2026, por final do NIS (índice 0 = final 1). Fonte: calendário do MDS; out–dez revisados em 12/11/2026.
 const BOLSA_2026: Tabela = {
   1: [19, 20, 21, 22, 23, 26, 27, 28, 29, 30],
@@ -57,10 +74,11 @@ const BOLSA_2026: Tabela = {
 };
 
 export const CALENDARIOS = {
-  atualizadoEm: "2026-11-12",
+  atualizadoEm: "2026-12-13",
   inss: {
     2026: expandir(2026, INSS_2026_PISO),
-    fonte: "Tabela de Pagamento de Benefícios 2026, INSS",
+    2027: expandir(2027, INSS_2027_PISO),
+    fonte: "Tabelas de Pagamento de Benefícios 2026 e 2027, INSS",
     fonteUrl: "https://www.gov.br/inss/pt-br",
   },
   bolsa: {
@@ -79,8 +97,10 @@ export const CALENDARIOS = {
   },
 };
 
-/** Feriados nacionais usados para conferir as datas (2026 e início de 2027). */
+/** Feriados nacionais usados para conferir as datas (2026, 2027 e início de 2028). Inclui Carnaval e Corpus Christi. */
 export const FERIADOS = [
   "2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21", "2026-05-01", "2026-06-04", "2026-09-07",
-  "2026-10-12", "2026-11-02", "2026-11-15", "2026-11-20", "2026-12-25", "2027-01-01",
+  "2026-10-12", "2026-11-02", "2026-11-15", "2026-11-20", "2026-12-25",
+  "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-26", "2027-04-21", "2027-05-01", "2027-05-27", "2027-09-07",
+  "2027-10-12", "2027-11-02", "2027-11-15", "2027-11-20", "2027-12-25", "2028-01-01",
 ];
