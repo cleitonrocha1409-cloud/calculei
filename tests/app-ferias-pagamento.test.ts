@@ -15,3 +15,14 @@ describe("data de pagamento das férias: 2 dias úteis antes do início", () => 
     expect(pagamentoFerias("2027-04-22")).toBe("2027-04-19");
   });
 });
+
+describe("data de pagamento gravada fora de lugar", () => {
+  it("data velha (preenchida antes de mudar o início) volta para a regra dos 2 dias úteis", async () => {
+    const { pagamentoDasFerias } = await import("../app/src/ferias");
+    // Caso real do cadastro de teste: início 06/01/2027 com pagamento 05/12/2026.
+    expect(pagamentoDasFerias("2027-01-06", "2026-12-05")).toBe("2027-01-04");
+    // Data escolhida pela empresa, dentro do razoável, é mantida.
+    expect(pagamentoDasFerias("2027-01-06", "2026-12-30")).toBe("2026-12-30");
+    expect(pagamentoDasFerias("2027-01-06", null)).toBe("2027-01-04");
+  });
+});

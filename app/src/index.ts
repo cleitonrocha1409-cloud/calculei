@@ -41,7 +41,7 @@ import { type FolhaPrevista, type Pagamento, mesAnterior, mesSeguinte, pagamento
 import { simularTransicao } from "./simulador6x1";
 import { type EnvCobranca, type EventoAsaas, ErroCobranca, assinar, cancelar, ehPlanoPago, encerrarCanceladas, linkDaFatura, sincronizarValores, tokenValido, tratarEvento, ultimasFaturas } from "./cobranca";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
-import { conferirPedido, documentoFerias, pagamentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
+import { conferirPedido, documentoFerias, pagamentoDasFerias, pagamentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
 import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
 import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
 import { numeroControle } from "../../src/lib/ui/documentos";
@@ -777,7 +777,7 @@ app.get("/e/:id/pagamentos", async (c) => {
   for (const r of fer.regs) {
     if (!r.recibo) continue;
     const rec = JSON.parse(r.recibo) as { documento?: { liquido?: number }; entrada?: { pagamento?: string }; funcionario?: { nome?: string } };
-    const data = rec.entrada?.pagamento;
+    const data = r.gozo_inicio ? pagamentoDasFerias(r.gozo_inicio, rec.entrada?.pagamento) : rec.entrada?.pagamento;
     if (!data) continue;
     pags.push({ chave: `ferias:${r.id}`, data, descricao: `Férias de ${rec.funcionario?.nome ?? "funcionário"} (líquido)`, valor: rec.documento?.liquido ?? 0, categoria: "ferias", origem: "calculado", href: `/e/${emp.id}/ferias/${r.id}/recibo` });
   }
@@ -1198,7 +1198,7 @@ function proximasFerias(x: Awaited<ReturnType<typeof dadosFerias>>) {
     .filter((r) => r.gozo_inicio && r.dias)
     .map((r) => {
       const entrada = r.recibo ? (JSON.parse(r.recibo) as { entrada?: { pagamento?: string } }).entrada : undefined;
-      return { id: r.id, nome: nomes.get(r.funcionario_id) ?? "Ex-funcionário", inicio: r.gozo_inicio!, fim: somarDiasISO(r.gozo_inicio!, r.dias! - 1), pagamento: entrada?.pagamento ?? null };
+      return { id: r.id, nome: nomes.get(r.funcionario_id) ?? "Ex-funcionário", inicio: r.gozo_inicio!, fim: somarDiasISO(r.gozo_inicio!, r.dias! - 1), pagamento: pagamentoDasFerias(r.gozo_inicio!, entrada?.pagamento) };
     })
     .filter((r) => r.fim >= x.hoje)
     .sort((a, b) => a.inicio.localeCompare(b.inicio));
@@ -1211,7 +1211,7 @@ app.get("/e/:id/ferias", async (c) => {
   const registros = regs.map((r) => {
     const doc = r.recibo ? (JSON.parse(r.recibo) as { documento: DocumentoFolha }).documento : null;
     const entrada = r.recibo ? (JSON.parse(r.recibo) as { entrada?: { pagamento?: string } }).entrada : undefined;
-    return { id: r.id, nome: nomes.get(r.funcionario_id) ?? "Ex-funcionário", gozo_inicio: r.gozo_inicio, dias: r.dias, abono_dias: r.abono_dias, liquido: doc?.liquido ?? 0, pagamento: entrada?.pagamento ?? null, aviso_em: r.aviso_em, ciencia_em: r.ciencia_em };
+    return { id: r.id, nome: nomes.get(r.funcionario_id) ?? "Ex-funcionário", gozo_inicio: r.gozo_inicio, dias: r.dias, abono_dias: r.abono_dias, liquido: doc?.liquido ?? 0, pagamento: r.gozo_inicio ? pagamentoDasFerias(r.gozo_inicio, entrada?.pagamento) : null, aviso_em: r.aviso_em, ciencia_em: r.ciencia_em };
   });
   const aviso = c.req.query("ok") === "ciencia" ? "Ciência registrada." : c.req.query("ok") === "registrada" ? "Férias registradas. Elas aparecem em Programadas, com a data de pagamento e o recibo." : undefined;
   return c.html(tfe.telaFerias(c.get("usuario"), emp, linhas, registros, hoje, aviso));
@@ -1252,7 +1252,14 @@ app.post("/e/:id/ferias/novo", async (c) => {
   const erros: Record<string, string> = {};
   const inicio = /^\d{4}-\d{2}-\d{2}$/.test(v.inicio ?? "") ? v.inicio! : "";
   if (!inicio) erros.inicio = "Informe o início das férias.";
-  const pagamento = /^\d{4}-\d{2}-\d{2}$/.test(v.pagamento ?? "") ? v.pagamento! : inicio ? pagamentoFerias(inicio) : "";
+  // A data só é a digitada quando a pessoa mexeu no campo; senão, sai da regra a partir do início (evita data velha
+  // quando o início muda depois de a data ter sido preenchida).
+  const manual = v.pagamento_auto === "0" && /^\d{4}-\d{2}-\d{2}$/.test(v.pagamento ?? "");
+  const pagamento = manual ? v.pagamento! : inicio ? pagamentoFerias(inicio) : "";
+  if (manual && inicio && pagamento < somarDiasISO(inicio, -30))
+    erros.pagamento = `A data de pagamento está a mais de 30 dias do início das férias. O prazo é até 2 dias antes do início (CLT, art. 145): para começar em ${inicio.split("-").reverse().join("/")}, pague até ${pagamentoFerias(inicio).split("-").reverse().join("/")}.`;
+  v.pagamento = pagamento;
+  v.pagamento_auto = manual ? "0" : "1";
   const pedido = {
     aquisitivoInicio: periodo.inicio,
     inicioGozo: inicio,
@@ -1327,7 +1334,7 @@ app.get("/e/:id/ferias/:rid/aviso", async (c) => {
         gozo_inicio: r.gozo_inicio,
         dias: r.dias,
         abono_dias: r.abono_dias,
-        pagamento: salvo.entrada?.pagamento ?? null,
+        pagamento: pagamentoDasFerias(r.gozo_inicio, salvo.entrada?.pagamento),
         aviso_em: r.aviso_em,
         ciencia_em: r.ciencia_em,
       },

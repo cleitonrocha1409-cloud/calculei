@@ -210,6 +210,7 @@ export function telaNovaFerias(
 ${campo("inicio", "Início das férias", v, erros, { tipo: "date", obrig: true })}
 ${campo("dias", "Dias de descanso", { ...v, dias: v.dias ?? 30 }, erros, { modo: "numeric", obrig: true })}
 ${campo("pagamento", "Data do pagamento", v, erros, { tipo: "date", dica: "(2 dias úteis antes do início; preenchida sozinha)" })}
+<input type="hidden" name="pagamento_auto" value="${v.pagamento_auto === "0" ? "0" : "1"}">
 ${campo("aviso", "Data do aviso ao funcionário", v, erros, { tipo: "date", dica: "(pelo menos 30 dias antes do início)" })}
 ${campo("media", "Média de variáveis", v, erros, { modo: "decimal", dica: "(R$ por mês; vem das folhas fechadas)" })}
 <label class="marcar cheia"><input type="checkbox" name="vender" value="1" ${v.vender ? raw("checked") : ""}> Vender 10 dias (abono pecuniário)</label>
@@ -230,10 +231,10 @@ ${[...previa.avisos, ...previa.doc.avisos].map((a) => html`<p class="mini">• $
 }
 <p class="mini">${icone("lista")} Depois de registrar, as férias entram no controle e o recibo fica disponível para imprimir.</p>
 <script>${raw(`(function(){var F=${JSON.stringify(feriadosProximos())},i=document.querySelector('input[name="inicio"]'),p=document.querySelector('input[name="pagamento"]');if(!i||!p)return;
-var mexeu=false;p.addEventListener("input",function(){mexeu=true});
+var a=document.querySelector('input[name="pagamento_auto"]'),mexeu=!!a&&a.value==="0";p.addEventListener("input",function(){mexeu=true;if(a)a.value="0"});
 function util(s){var w=new Date(s+"T12:00:00Z").getUTCDay();return w!==0&&w!==6&&F.indexOf(s)<0}
 function antes(s){var t=new Date(s+"T12:00:00Z").getTime(),n=0,x;while(n<2){t-=864e5;x=new Date(t).toISOString().slice(0,10);if(util(x))n++}return x}
-i.addEventListener("change",function(){if(!mexeu&&/^\\d{4}-\\d{2}-\\d{2}$/.test(i.value))p.value=antes(i.value)})})();`)}</script>`,
+function atual(){if(!mexeu&&/^\\d{4}-\\d{2}-\\d{2}$/.test(i.value))p.value=antes(i.value)}i.addEventListener("change",atual);i.addEventListener("input",atual)})();`)}</script>`,
     { usuario: u },
   );
 }

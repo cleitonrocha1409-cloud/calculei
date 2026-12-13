@@ -86,6 +86,14 @@ export function pagamentoFerias(inicio: string): string {
   return x;
 }
 
+/**
+ * Data de pagamento gravada, com proteção contra data velha: uma data a mais de 30 dias antes do início
+ * só aparece quando o início mudou depois de a data ser preenchida. Nesse caso vale a regra (2 dias úteis antes).
+ */
+export function pagamentoDasFerias(inicio: string, salvo: string | null | undefined): string {
+  return salvo && salvo >= somar(inicio, -30) ? salvo : pagamentoFerias(inicio);
+}
+
 export interface PedidoFerias {
   aquisitivoInicio: string;
   inicioGozo: string;
