@@ -16,6 +16,29 @@ export function medir(evento: string, params: Record<string, string | number> = 
   if (g) g("event", evento, { pagina: location.pathname, ...params });
 }
 
+// Marcas de campanha (anúncios, UTMs). Ficam na URL quando a calculadora reescreve o endereço,
+// para o Analytics atribuir a visita ao anúncio certo; saem do link que a pessoa compartilha.
+const CAMPANHA = /^(utm_[a-z_]+|gclid|gbraid|wbraid|gad_source|gad_campaignid|fbclid|msclkid)$/;
+
+/** Junta às chaves da calculadora as marcas de campanha que vieram no endereço. */
+export function comCampanha(p: URLSearchParams): URLSearchParams {
+  for (const [k, v] of new URLSearchParams(location.search)) if (CAMPANHA.test(k) && !p.has(k)) p.set(k, v);
+  return p;
+}
+
+/** Troca o endereço só quando ele muda (cada troca pode contar como página vista). */
+export function trocarURL(p: URLSearchParams) {
+  const nova = p.toString() ? `${location.pathname}?${p}` : location.pathname;
+  if (nova !== location.pathname + location.search) history.replaceState(null, "", nova);
+}
+
+/** Endereço da página sem as marcas de campanha, para compartilhar. */
+export function linkLimpo(): string {
+  const u = new URL(location.href);
+  for (const k of [...u.searchParams.keys()]) if (CAMPANHA.test(k)) u.searchParams.delete(k);
+  return u.toString();
+}
+
 // "Cálculo feito" conta uma vez por visita à página, depois que a pessoa mexe no formulário
 // (resultado de exemplo ou de link compartilhado não conta).
 let interagiu = false;
@@ -104,7 +127,7 @@ export function mostrar(html: string | null, opcoes: { vazio?: string; erro?: st
     medir("calculo");
   }
   if (ok && opcoes.compartilhar) {
-    $<HTMLAnchorElement>("whats").href = `https://wa.me/?text=${encodeURIComponent(textoWhatsApp(opcoes.compartilhar, location.href))}`;
+    $<HTMLAnchorElement>("whats").href = `https://wa.me/?text=${encodeURIComponent(textoWhatsApp(opcoes.compartilhar, linkLimpo()))}`;
   }
 }
 
@@ -120,7 +143,7 @@ export function ligarAcoes() {
     const b = $<HTMLButtonElement>("copiar");
     medir("compartilhar", { metodo: "link" });
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText(linkLimpo());
       b.textContent = "Link copiado";
     } catch {
       b.textContent = "Copie o endereço da página";
@@ -143,7 +166,7 @@ export function estadoURL(form: HTMLFormElement, campos: Record<string, string>)
         if (el.checked) p.set(k, "1");
       } else if (el.value && el.value !== "0") p.set(k, el.value);
     }
-    history.replaceState(null, "", p.toString() ? `${location.pathname}?${p}` : location.pathname);
+    trocarURL(comCampanha(p));
   };
   const ler = () => {
     const p = new URLSearchParams(location.search);

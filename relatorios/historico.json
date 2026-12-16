@@ -175,5 +175,71 @@
         "situacao": "aguardando publicação oficial (não encontrada em 01/12/2026)"
       }
     ]
+  },
+  {
+    "data": "2026-12-16",
+    "tipo": "previa",
+    "periodo": {
+      "inicio": "2026-12-01",
+      "fim": "2026-12-15"
+    },
+    "observacao": "GA4 e Search Console sem dados: as contas saíram do Windsor.ai (plano gratuito permite 1 conta, ocupada pelo Google Ads) e o Supermetrics não tem login. Meta da quinzena (base): 14.516 visitas.",
+    "metas_quinzena": {
+      "conservador": 4839,
+      "base": 14516,
+      "otimista": 29032
+    },
+    "ga4": null,
+    "search_console": null,
+    "adsense": null,
+    "google_ads": {
+      "lista_empresas_dez26": {
+        "cliques": 573,
+        "impressoes": 3213,
+        "custo": 579.52,
+        "conversoes": 64
+      },
+      "rescisao": {
+        "cliques": 0,
+        "custo": 0
+      },
+      "total_custo": 579.52
+    },
+    "lista_espera": {
+      "total_sem_teste": 89,
+      "novos_na_quinzena": 86,
+      "custo_por_inscrito_ads": 6.74,
+      "origem": {
+        "gerador-de-holerite (google-lista-6x1)": 81,
+        "escala-de-trabalho": 3,
+        "recibo-de-13": 1,
+        "meta-teste-dez26": 1
+      },
+      "perfil_quinzena": {
+        "nao_informado": 66,
+        "funcionario": 8,
+        "dono": 6,
+        "contador": 3,
+        "outro": 2
+      }
+    },
+    "melhorias": [
+      "Página mensal: Calendário INSS janeiro 2027 (/calendarios/inss-janeiro-2027/)",
+      "Medição GA4 (aprovado em 01/12): rescisão e demais calculadoras mantêm gclid/UTMs na URL, só trocam o endereço quando muda, rescisão passa a enviar 'calculo' e 'compartilhar'; links compartilhados sem marcas de campanha"
+    ],
+    "aprovacao_pendente": [],
+    "aprovado": [
+      {
+        "item": "Corrigir a medição do GA4",
+        "em": "2026-12-01",
+        "resposta": "Aprovo 1",
+        "situacao": "código publicado em 16/12; falta desligar no GA4 as mudanças de página pelo histórico"
+      },
+      {
+        "item": "Calendários mensais de janeiro/2027 (INSS e Bolsa Família)",
+        "em": "2026-11-16",
+        "situacao": "INSS publicado em 16/12; Bolsa Família 2027 ainda sem calendário oficial do MDS"
+      }
+    ]
   }
 ]

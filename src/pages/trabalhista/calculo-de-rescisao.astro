@@ -231,7 +231,7 @@ import DoBlog from "../../components/blog/DoBlog.astro";
   import { calcularRescisao, compararTipos, AVISOS, TIPOS, ErroEntrada, type TipoRescisao, type Aviso } from "../../lib/trabalhista/rescisao";
   import { formatarBRL, lerValor } from "../../lib/dinheiro";
   import { formatarData, lerData, paraISO } from "../../lib/datas";
-  import { textoWhatsApp } from "../../lib/ui/calc-ui";
+  import { textoWhatsApp, medir, comCampanha, trocarURL, linkLimpo } from "../../lib/ui/calc-ui";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const form = $<HTMLFormElement>("form");
@@ -284,7 +284,7 @@ import DoBlog from "../../components/blog/DoBlog.astro";
     const av = form.querySelector<HTMLInputElement>("input[name=aviso]:checked")?.value;
     if (av) p.set("av", av);
     if ($<HTMLInputElement>("dobro").checked) p.set("fd", "1");
-    history.replaceState(null, "", `${location.pathname}?${p}`);
+    trocarURL(comCampanha(p));
   }
   function lerURL() {
     const p = new URLSearchParams(location.search);
@@ -352,7 +352,7 @@ import DoBlog from "../../components/blog/DoBlog.astro";
 
       const itens = [{ rotulo: "Rescisão líquida", valor: r.liquido }];
       if (f.valorSaque > 0) itens.push({ rotulo: "FGTS para sacar", valor: f.valorSaque }, { rotulo: "Total", valor: r.liquido + f.valorSaque });
-      const texto = textoWhatsApp({ titulo: "Simulei minha rescisão", detalhe: TIPOS[e.tipo], itens }, location.href);
+      const texto = textoWhatsApp({ titulo: "Simulei minha rescisão", detalhe: TIPOS[e.tipo], itens }, linkLimpo());
       $<HTMLAnchorElement>("whats").href = `https://wa.me/?text=${encodeURIComponent(texto)}`;
 
       const atual = e.tipo;
@@ -362,6 +362,11 @@ import DoBlog from "../../components/blog/DoBlog.astro";
         )
         .join("");
       comparar.hidden = false;
+      // "Cálculo feito": uma vez por visita, só depois que a pessoa mexe no formulário.
+      if (interagiu && !calculoMedido) {
+        calculoMedido = true;
+        medir("calculo");
+      }
     } catch (err) {
       const msg = err instanceof ErroEntrada ? err.message : "Não foi possível calcular com esses dados. Confira as datas e o salário.";
       holerite.innerHTML = `<p class="erro">${msg}</p>`;
@@ -369,6 +374,10 @@ import DoBlog from "../../components/blog/DoBlog.astro";
     }
   }
 
+  let interagiu = false;
+  let calculoMedido = false;
+  form.addEventListener("input", () => (interagiu = true), { capture: true });
+  form.addEventListener("change", () => (interagiu = true), { capture: true });
   form.addEventListener("input", (ev) => {
     if ((ev.target as HTMLInputElement).name === "tipo") montarAvisos();
     atualizar();
@@ -376,13 +385,18 @@ import DoBlog from "../../components/blog/DoBlog.astro";
   form.addEventListener("change", atualizar);
   form.addEventListener("submit", (ev) => ev.preventDefault());
 
-  $("pdf").addEventListener("click", () => window.print());
+  $("pdf").addEventListener("click", () => {
+    medir("compartilhar", { metodo: "pdf" });
+    window.print();
+  });
+  $("whats").addEventListener("click", () => medir("compartilhar", { metodo: "whatsapp" }));
   // No PDF, a memória de cálculo de cada linha aparece aberta.
   window.addEventListener("beforeprint", () => holerite.querySelectorAll("details").forEach((d) => (d.open = true)));
   $("copiar").addEventListener("click", async () => {
     const botao = $<HTMLButtonElement>("copiar");
+    medir("compartilhar", { metodo: "link" });
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText(linkLimpo());
       botao.textContent = "Link copiado";
     } catch {
       botao.textContent = "Copie o endereço da página";
