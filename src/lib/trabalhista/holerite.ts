@@ -46,6 +46,12 @@ export interface DadosHolerite {
   planoSaude?: number;
   outrosProventos?: LancamentoLivre[];
   outrosDescontos?: LancamentoLivre[];
+  /** Dias de vínculo no mês (admissão ou saída no meio dele), quando diferem dos trabalhados por causa de férias.
+   * O salário-família é pago pelos dias de vínculo, mesmo nas férias. Padrão: diasTrabalhados. */
+  diasContrato?: number;
+  /** Férias gozadas na competência, pagas no recibo de férias: entram na base do INSS (somadas ao salário, até o teto)
+   * e do FGTS do mês do gozo; o INSS já retido no recibo é abatido (Lei 8.212/1991, art. 28; IN RFB 2.110/2022). */
+  feriasNoMes?: { base: number; inssRetido: number; dias: number; fgtsExtra?: number };
 }
 
 export interface LinhaHolerite {
@@ -67,6 +73,8 @@ export interface ResultadoHolerite {
   baseIRRF: number;
   faixaIRRF: string;
   inss: number;
+  /** INSS do empregado devido na competência (holerite + o retido nas férias do mês). */
+  inssDevido: number;
   irrf: number;
   diasUteis: number;
   diasDescanso: number;
@@ -187,20 +195,33 @@ export function calcularHolerite(d: DadosHolerite): ResultadoHolerite {
 
   // Salário-família: pela remuneração do mês cheio, não proporcional aos dias (Portaria MPS/MF 13/2026).
   const filhos = Math.max(0, d.filhosSalarioFamilia ?? 0);
+  const diasVinculo = Math.min(30, Math.max(0, d.diasContrato ?? dias));
   if (filhos) {
     const remuneracaoMes = base + peric + insal + variaveis;
     if (remuneracaoMes <= SALARIO_FAMILIA_2026.limite) {
-      const cota = dias < 30 ? (SALARIO_FAMILIA_2026.cota / 30) * dias : SALARIO_FAMILIA_2026.cota;
+      const cota = diasVinculo < 30 ? (SALARIO_FAMILIA_2026.cota / 30) * diasVinculo : SALARIO_FAMILIA_2026.cota;
       venc("040", "Salário-família", `${filhos} ${filhos === 1 ? "filho" : "filhos"}`, cota * filhos, false);
     } else {
       avisos.push(`Sem salário-família: a remuneração passa do limite de ${fmtNum(SALARIO_FAMILIA_2026.limite)} em 2026.`);
     }
   }
 
-  // INSS e IRRF.
-  const inss = calcularINSS(baseIncide);
-  const aliqEfetiva = baseIncide > 0 ? (inss / baseIncide) * 100 : 0;
-  desc("201", "INSS", `${fmtNum(aliqEfetiva)}%`, inss);
+  // INSS e IRRF. Com férias no mês, o INSS é calculado sobre salário + férias (até o teto) e abate o retido no recibo.
+  const fm = d.feriasNoMes;
+  const baseFerias = arred(Math.max(0, fm?.base ?? 0));
+  const inssRetidoFerias = arred(Math.max(0, fm?.inssRetido ?? 0));
+  const inssDevido = calcularINSS(baseIncide + baseFerias);
+  let inss = arred(inssDevido - inssRetidoFerias);
+  if (inss < 0) {
+    venc("046", "Devolução de INSS retido a mais nas férias", "", -inss, false);
+    inss = 0;
+  }
+  const aliqEfetiva = baseIncide + baseFerias > 0 ? (inssDevido / (baseIncide + baseFerias)) * 100 : 0;
+  desc("201", fm ? "INSS (salário + férias − retido nas férias)" : "INSS", `${fmtNum(aliqEfetiva)}%`, inss);
+  if (fm && (baseFerias > 0 || inssRetidoFerias > 0))
+    avisos.push(
+      `Férias no mês (${fm.dias} ${fm.dias === 1 ? "dia" : "dias"}): pagas no recibo de férias. O INSS do mês soma salário e férias (base ${fmtNum(baseIncide + baseFerias)}, até o teto) e desconta R$ ${fmtNum(inssRetidoFerias)} já retidos no recibo; o FGTS das férias também entra neste mês.`,
+    );
   const pensao = arred(Math.max(0, d.pensao ?? 0));
   const ir = calcularIRRF(baseIncide, inss, Math.max(0, d.dependentesIR ?? 0), true, pensao);
   desc("202", "IRRF", ir.imposto > 0 ? `base ${fmtNum(ir.base)}` : "isento", ir.imposto);
@@ -230,12 +251,13 @@ export function calcularHolerite(d: DadosHolerite): ResultadoHolerite {
     totalVencimentos,
     totalDescontos,
     liquido,
-    baseINSS: baseIncide,
-    baseFGTS: baseIncide,
-    fgts: arred(baseIncide * FGTS.aliquotaDeposito),
+    baseINSS: arred(baseIncide + baseFerias),
+    baseFGTS: arred(baseIncide + baseFerias + Math.max(0, fm?.fgtsExtra ?? 0)),
+    fgts: arred((baseIncide + baseFerias + Math.max(0, fm?.fgtsExtra ?? 0)) * FGTS.aliquotaDeposito),
     baseIRRF: ir.base,
     faixaIRRF: ir.imposto > 0 ? `${fmtNum(IRRF_2026.faixas.find((f) => ir.base <= f.ate)!.aliquota * 100, 1)}%` : "isento",
     inss,
+    inssDevido,
     irrf: ir.imposto,
     diasUteis: uteis,
     diasDescanso: descanso,

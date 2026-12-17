@@ -41,8 +41,9 @@ import { type FolhaPrevista, type Pagamento, mesAnterior, mesSeguinte, pagamento
 import { simularTransicao } from "./simulador6x1";
 import { type EnvCobranca, type EventoAsaas, ErroCobranca, assinar, cancelar, ehPlanoPago, encerrarCanceladas, linkDaFatura, sincronizarValores, tokenValido, tratarEvento, ultimasFaturas } from "./cobranca";
 import { montarEscala } from "../../src/lib/trabalhista/escala";
+import { adiantamento13DasFerias, feriasNaCompetencia, irrfDasFerias } from "./ferias-folha";
 import { conferirPedido, documentoFerias, pagamentoDasFerias, pagamentoFerias, periodoPrincipal, periodos, somarDiasISO } from "./ferias";
-import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
+import { type FuncionarioFolha, type ItemFolha, type Lancamento, type ResumoFolha, type Rubrica, type TipoFolha, calcularItem, calcularItem13, competenciaDoTipo, diaUtilAnterior, guiasDaFolha, nomeCompetencia, reciboSocio, resumirFolha } from "./folha";
 import type { DocumentoFolha } from "../../src/lib/trabalhista/recibos";
 import { numeroControle } from "../../src/lib/ui/documentos";
 import { type Campos, PAPEIS, numero, validarDesligamento, validarEmail, validarEmpresa, validarFuncionario, validarSalario, validarSocio } from "./validacao";
@@ -436,11 +437,13 @@ async function sugestoesRescisao(env: Env, emp: db.Empresa, f: db.Funcionario, f
   const comp = desligamento.slice(0, 7);
   const ano = Number(comp.slice(0, 4));
   const de = `${ano - 1}${comp.slice(4)}`;
-  const [m, primeiras, folhas] = await Promise.all([
+  const [m, primeiras, folhas, regsFerias] = await Promise.all([
     db.mediaVariaveis(env, emp.id, f.id, de, mesAnterior(comp)),
     db.primeiraParcelaPaga(env, emp.id, ano),
     db.listarFolhas(env, emp.id),
+    db.feriasDaEmpresa(env, emp.id),
   ]);
+  const adiant13Ferias = adiantamento13DasFerias(regsFerias, ano).get(f.id) ?? 0;
   const salario = func.tipo_salario === "hora" ? func.salario * func.jornada_semanal * 5 : func.salario;
   const dia = Number(desligamento.slice(8));
   const adiant = f.adiantamento_pct > 0 && dia >= (emp.dia_adiantamento ?? 20) ? (salario * f.adiantamento_pct) / 100 : 0;
@@ -460,7 +463,7 @@ async function sugestoesRescisao(env: Env, emp: db.Empresa, f: db.Funcionario, f
     v: {
       media: m.meses ? valorBR(m.soma / m.meses) : "",
       adiantamento: valorBR(adiant),
-      adiantamento13: valorBR(primeiras.get(f.id) ?? 0),
+      adiantamento13: valorBR((primeiras.get(f.id) ?? 0) + adiant13Ferias),
     },
     avisos,
   };
@@ -693,26 +696,32 @@ async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
     const ano = Number(folha.competencia.slice(0, 4));
     const parcela = folha.tipo === "13-1" ? 1 : 2;
     const fimAno = `${ano}-12-31`;
-    const [funcs, lancs, medias, primeiras] = await Promise.all([
+    const [funcs, lancs, medias, primeiras, regsFerias] = await Promise.all([
       db.funcionariosDaCompetencia(env, emp.id, `${ano}-12`),
       db.lancamentosDaFolha(env, folha.id),
       db.variaveisDoAno(env, emp.id, ano),
       parcela === 2 ? db.primeiraParcelaPaga(env, emp.id, ano) : Promise.resolve(new Map<string, number>()),
+      db.feriasDaEmpresa(env, emp.id),
     ]);
+    const nasFerias = adiantamento13DasFerias(regsFerias, ano);
     // Quem foi desligado no ano recebe o 13º proporcional na rescisão.
     const linhas = funcs
       .filter((f) => !f.desligamento || f.desligamento > fimAno)
       .map((f) => {
         const l = lancs.get(f.id) ?? [];
-        return { item: calcularItem13(f, l, parcela as 1 | 2, ano, { media: medias.get(f.id), primeiraPaga: primeiras.get(f.id) }), lancs: l };
+        return {
+          item: calcularItem13(f, l, parcela as 1 | 2, ano, { media: medias.get(f.id), primeiraPaga: primeiras.get(f.id), adiantadoNasFerias: nasFerias.get(f.id) }),
+          lancs: l,
+        };
       });
     return { linhas, resumo: resumirFolha(emp, linhas.map((x) => x.item)), socios: [] as { nome: string; recibo: DocumentoFolha }[], rescindidos: [] as Rescindido[] };
   }
-  const [todos, lancs, socios, rescs] = await Promise.all([
+  const [todos, lancs, socios, rescs, regsFerias] = await Promise.all([
     db.funcionariosDaCompetencia(env, emp.id, folha.competencia),
     folha.id ? db.lancamentosDaFolha(env, folha.id) : Promise.resolve(new Map<string, (Lancamento & { id: string })[]>()),
     db.listarSocios(env, emp.id),
     db.rescisoesDaEmpresa(env, emp.id, `${folha.competencia}-01`),
+    db.feriasDaEmpresa(env, emp.id),
   ]);
   // Quem tem rescisão calculada com saída neste mês é pago no termo de rescisão, não na folha.
   const rescindidos = rescs.filter((r) => r.desligamento.startsWith(folha.competencia));
@@ -720,7 +729,7 @@ async function montarFolha(env: Env, emp: db.Empresa, folha: db.Folha) {
   const funcs = todos.filter((f) => !ids.has(f.id));
   const linhas = funcs.map((f) => {
     const l = lancs.get(f.id) ?? [];
-    return { item: calcularItem(f, l, folha.competencia), lancs: l };
+    return { item: calcularItem(f, l, folha.competencia, feriasNaCompetencia(regsFerias, f.id, folha.competencia)), lancs: l };
   });
   const ativos = socios.filter((s) => !s.saida || s.saida >= `${folha.competencia}-01`).filter((s) => s.pro_labore > 0);
   const recibos = ativos.map((s) => ({ socio: s, recibo: reciboSocio(s, folha.competencia) }));
@@ -780,6 +789,14 @@ app.get("/e/:id/pagamentos", async (c) => {
     const data = r.gozo_inicio ? pagamentoDasFerias(r.gozo_inicio, rec.entrada?.pagamento) : rec.entrada?.pagamento;
     if (!data) continue;
     pags.push({ chave: `ferias:${r.id}`, data, descricao: `Férias de ${rec.funcionario?.nome ?? "funcionário"} (líquido)`, valor: rec.documento?.liquido ?? 0, categoria: "ferias", origem: "calculado", href: `/e/${emp.id}/ferias/${r.id}/recibo` });
+    // IRRF das férias: tributado em separado no mês do pagamento; vence com a DCTFWeb desse mês (dia 20 seguinte).
+    // O INSS e o FGTS das férias entram na folha do mês do gozo.
+    const ir = irrfDasFerias(r);
+    if (ir) {
+      const [pa, pm] = ir.pagamento.slice(0, 7).split("-").map(Number);
+      const seguinte = pm === 12 ? `${pa + 1}-01` : `${pa}-${String(pm + 1).padStart(2, "0")}`;
+      pags.push({ chave: `irrf:ferias-${r.id}`, data: diaUtilAnterior(`${seguinte}-20`), descricao: `IRRF das férias · ${rec.funcionario?.nome ?? "funcionário"}`, valor: ir.valor, categoria: "encargos", origem: "calculado", href: `/e/${emp.id}/ferias/${r.id}/recibo` });
+    }
   }
   // Rescisões calculadas: líquido no prazo do art. 477 e as guias próprias.
   for (const r of await db.rescisoesDaEmpresa(c.env, emp.id, somarDiasISO(hoje, -90))) {

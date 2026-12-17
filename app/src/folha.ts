@@ -5,6 +5,7 @@ import { arred } from "../../src/lib/dinheiro";
 import { type DadosHolerite, type Escala, type ResultadoHolerite, calcularHolerite, feriadosNacionais as feriadosDoAno } from "../../src/lib/trabalhista/holerite";
 import { type DocumentoFolha, recibo13, reciboProLabore } from "../../src/lib/trabalhista/recibos";
 import { nomeCompetencia } from "../../src/lib/ui/documentos";
+import type { FeriasDoMes } from "./ferias-folha";
 
 /** Versão das tabelas de INSS, IRRF e FGTS usada no cálculo (guardada em cada folha). */
 export const VERSAO_TABELAS = "2026.1";
@@ -98,11 +99,18 @@ export interface ItemFolha {
 }
 
 /** Monta a entrada do motor de cálculo a partir do cadastro e dos lançamentos do mês. */
-export function montarEntrada(f: FuncionarioFolha, lanc: Lancamento[], competencia: string): { entrada: DadosHolerite; dias: number; avisos: string[] } {
+export function montarEntrada(
+  f: FuncionarioFolha,
+  lanc: Lancamento[],
+  competencia: string,
+  ferias?: FeriasDoMes,
+): { entrada: DadosHolerite; dias: number; avisos: string[] } {
   const avisos: string[] = [];
   const soma = (r: Rubrica, campo: "quantidade" | "valor") =>
     arred(lanc.filter((l) => l.rubrica === r).reduce((t, l) => t + Math.max(0, Number(l[campo] ?? 0)), 0));
-  const dias = diasNoMes(f.admissao, f.desligamento, competencia);
+  const diasContrato = diasNoMes(f.admissao, f.desligamento, competencia);
+  // Dias de férias saem do salário do mês: foram pagos antes, no recibo de férias (CLT, art. 145).
+  const dias = Math.max(0, diasContrato - (ferias?.dias ?? 0));
   const escala: Escala = f.escala === "5x2" ? "5x2" : "6x1";
   let salarioBase = f.salario;
   if (f.tipo_salario === "hora") {
@@ -133,6 +141,8 @@ export function montarEntrada(f: FuncionarioFolha, lanc: Lancamento[], competenc
     jornadaSemanal: f.jornada_semanal,
     escala,
     diasTrabalhados: dias,
+    diasContrato,
+    feriasNoMes: ferias,
     faltas: soma("faltas", "quantidade"),
     dsrDescontados: soma("dsr", "quantidade"),
     horasExtras50: soma("he50", "quantidade"),
@@ -157,8 +167,8 @@ export function montarEntrada(f: FuncionarioFolha, lanc: Lancamento[], competenc
   return { entrada, dias, avisos };
 }
 
-export function calcularItem(f: FuncionarioFolha, lanc: Lancamento[], competencia: string): ItemFolha {
-  const { entrada, dias, avisos } = montarEntrada(f, lanc, competencia);
+export function calcularItem(f: FuncionarioFolha, lanc: Lancamento[], competencia: string, ferias?: FeriasDoMes): ItemFolha {
+  const { entrada, dias, avisos } = montarEntrada(f, lanc, competencia, ferias);
   const resultado = calcularHolerite(entrada);
   return { funcionario: f, entrada, resultado, dias, avisos: [...avisos, ...resultado.avisos] };
 }
@@ -236,7 +246,8 @@ export function resumirFolha(emp: EmpresaEncargos, itens: ItemFolha[], socios: {
     totalDescontos: s((i) => i.resultado.totalDescontos),
     liquido: s((i) => i.resultado.liquido),
     baseINSS,
-    inssEmpregados: s((i) => i.resultado.inss),
+    // INSS devido na competência: o do holerite mais o retido no recibo das férias gozadas no mês.
+    inssEmpregados: s((i) => i.resultado.inssDevido ?? i.resultado.inss),
     irrf: s((i) => i.resultado.irrf),
     fgts,
     inssPatronal,
@@ -260,7 +271,7 @@ export function calcularItem13(
   lanc: Lancamento[],
   parcela: 1 | 2,
   ano: number,
-  padrao: { media?: { soma: number; meses: number }; primeiraPaga?: number } = {},
+  padrao: { media?: { soma: number; meses: number }; primeiraPaga?: number; adiantadoNasFerias?: number } = {},
 ): ItemFolha {
   const avisos: string[] = [];
   const salario = f.tipo_salario === "hora" ? arred(f.salario * f.jornada_semanal * 5) : f.salario;
@@ -273,15 +284,34 @@ export function calcularItem13(
     if (media > 0) avisos.push(`Média de variáveis calculada de ${padrao.media.meses} ${padrao.media.meses === 1 ? "folha fechada" : "folhas fechadas"} do ano (horas extras, adicional noturno, comissões e DSR).`);
   }
   const lPrim = lanc.find((l) => l.rubrica === "primeira13");
+  const nasFerias = arred(Math.max(0, padrao.adiantadoNasFerias ?? 0));
   let primeiraPaga: number | undefined;
   if (parcela === 2) {
     if (lPrim) primeiraPaga = Math.max(0, Number(lPrim.valor ?? 0));
     else if (padrao.primeiraPaga !== undefined) {
-      primeiraPaga = padrao.primeiraPaga;
-      avisos.push("1ª parcela descontada conforme a folha da 1ª parcela fechada no sistema.");
+      primeiraPaga = arred(padrao.primeiraPaga + nasFerias);
+      avisos.push(
+        nasFerias
+          ? `1ª parcela descontada: folha da 1ª parcela fechada no sistema mais ${nasFerias.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} adiantados nas férias.`
+          : "1ª parcela descontada conforme a folha da 1ª parcela fechada no sistema.",
+      );
+    } else if (nasFerias) {
+      // Sem folha da 1ª parcela: o que foi pago nas férias, completado até a metade (o que a folha de novembro pagaria).
+      const metade = recibo13({ parcela: 1, ano, salario, mediaVariaveis: media, admissao: f.admissao }).totalVencimentos;
+      primeiraPaga = Math.max(metade, nasFerias);
+      avisos.push(`Sem folha da 1ª parcela fechada no sistema: foi descontado o adiantamento das férias completado até a metade do 13º. Ajuste se pagou outro valor.`);
     } else avisos.push("Sem folha da 1ª parcela fechada no sistema: foi descontada a metade do 13º. Ajuste se pagou outro valor.");
   }
-  const doc = recibo13({ parcela, ano, salario, mediaVariaveis: media, admissao: f.admissao, dependentesIR: f.dependentes_ir, primeiraPaga });
+  const doc = recibo13({
+    parcela,
+    ano,
+    salario,
+    mediaVariaveis: media,
+    admissao: f.admissao,
+    dependentesIR: f.dependentes_ir,
+    primeiraPaga,
+    adiantadoNasFerias: parcela === 1 ? nasFerias : undefined,
+  });
   const total = doc.linhas.find((l) => l.codigo === "060" || l.codigo === "061")?.vencimento ?? 0;
   const avos = Number(doc.linhas[0]?.referencia.split("/")[0] ?? 0);
   const inss = doc.linhas.find((l) => l.codigo === "201")?.desconto ?? 0;
@@ -300,6 +330,7 @@ export function calcularItem13(
     baseIRRF: 0,
     faixaIRRF: "",
     inss,
+    inssDevido: inss,
     irrf,
     diasUteis: 0,
     diasDescanso: 0,

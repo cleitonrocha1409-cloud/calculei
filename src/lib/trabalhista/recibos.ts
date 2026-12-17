@@ -185,6 +185,8 @@ export interface DadosRecibo13 {
   dependentesIR?: number;
   /** 2ª parcela: valor efetivamente pago na 1ª (padrão: metade do 13º calculado). */
   primeiraPaga?: number;
+  /** 1ª parcela: valor já adiantado junto com as férias no ano (Lei 4.749/1965, art. 2º, § 2º), abatido da parcela. */
+  adiantadoNasFerias?: number;
 }
 
 export function recibo13(d: DadosRecibo13): DocumentoFolha {
@@ -200,19 +202,25 @@ export function recibo13(d: DadosRecibo13): DocumentoFolha {
   const avos = `${r.avos}/12`;
 
   if (d.parcela === 1) {
+    const jaAdiantado = arred(Math.max(0, d.adiantadoNasFerias ?? 0));
+    const parcela1 = arred(Math.max(0, r.primeira - jaAdiantado));
     return {
       titulo: "Recibo de 13º salário – 1ª parcela",
       referencia: `Referência: 13º salário de ${d.ano} · adiantamento`,
-      ...fechar([{ codigo: "060", descricao: "13º salário 1ª parcela", referencia: avos, vencimento: r.primeira }]),
+      ...fechar([{ codigo: "060", descricao: "13º salário 1ª parcela", referencia: avos, vencimento: parcela1 }]),
       bases: [
         { rotulo: "Remuneração", valor: num(remuneracao) },
         { rotulo: "13º integral", valor: num(r.total) },
-        { rotulo: "Base cálc. FGTS", valor: num(r.primeira) },
-        { rotulo: "FGTS", valor: num(arred(r.primeira * FGTS.aliquotaDeposito)) },
+        ...(jaAdiantado ? [{ rotulo: "Já pago nas férias", valor: num(jaAdiantado) }] : []),
+        { rotulo: "Base cálc. FGTS", valor: num(parcela1) },
+        { rotulo: "FGTS", valor: num(arred(parcela1 * FGTS.aliquotaDeposito)) },
         { rotulo: "Avos", valor: avos },
       ],
       declaracao: `Declaro ter recebido a importância líquida deste recibo, referente à 1ª parcela do 13º salário de ${d.ano}.`,
       avisos: [
+        ...(jaAdiantado
+          ? [`Já recebeu ${formatarBRL(jaAdiantado)} de adiantamento do 13º junto com as férias: ${parcela1 > 0 ? `falta pagar ${formatarBRL(parcela1)} da metade` : "a 1ª parcela já está paga"}.`]
+          : []),
         `A 1ª parcela deve ser paga até 30 de novembro, sem descontos de INSS e imposto de renda, que ficam para a 2ª parcela (Lei 4.749/1965).`,
         "O FGTS de 8% incide sobre a 1ª parcela e deve ser depositado no mês do pagamento.",
       ],
