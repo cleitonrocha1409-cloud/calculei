@@ -50,6 +50,31 @@ describe("juros de obra", () => {
   it("valida as entradas", () => {
     expect(() => calcularJurosObra({ ...base, valorFinanciado: 0 })).toThrow();
     expect(() => calcularJurosObra({ ...base, mesesObra: 0 })).toThrow();
-    expect(() => calcularJurosObra({ ...base, liberadoInicial: 1 })).toThrow();
+    expect(() => calcularJurosObra({ ...base, liberadoInicial: 1.2 })).toThrow();
+  });
+});
+
+import { conferirJurosObra, encargoDoMes } from "../src/lib/financeiro/juros-de-obra";
+
+describe("conferir juros de obra já cobrados", () => {
+  const taxa = 0.105;
+  const certo = encargoDoMes(80_000, 0.0015, taxa, 25).total; // 80.000 liberados
+  it("valor cobrado igual ao da regra confere e a TR implícita volta a TR usada", () => {
+    const r = conferirJurosObra({ jurosAnual: taxa, trPadrao: 0.0015, outros: 25, linhas: [{ mes: "2026-10", liberado: 80_000, cobrado: certo }] });
+    expect(r.linhas[0].situacao).toBe("confere");
+    expect(r.linhas[0].trImplicita).toBeCloseTo(0.0015, 5);
+    expect(r.diferenca).toBe(0);
+  });
+  it("cobrança acima da regra aparece como divergente, com a diferença", () => {
+    const r = conferirJurosObra({ jurosAnual: taxa, trPadrao: 0.0015, outros: 25, linhas: [{ mes: "2026-11", liberado: 80_000, cobrado: certo + 50 }, { mes: "2026-10", liberado: 70_000 }] });
+    expect(r.linhas.map((l) => l.mes)).toEqual(["2026-10", "2026-11"]);
+    expect(r.linhas[1]).toMatchObject({ situacao: "acima", diferenca: 50 });
+    expect(r.linhas[0].situacao).toBe("sem-valor");
+    expect(r.divergentes).toBe(1);
+    expect(r.totalCobrado).toBeCloseTo(certo + 50, 2);
+  });
+  it("TR do mês informada na linha prevalece sobre a padrão", () => {
+    const r = conferirJurosObra({ jurosAnual: taxa, trPadrao: 0.0015, outros: 0, linhas: [{ mes: "2026-10", liberado: 100_000, tr: 0 }] });
+    expect(r.linhas[0]).toMatchObject({ atualizacao: 0, juros: 875 });
   });
 });

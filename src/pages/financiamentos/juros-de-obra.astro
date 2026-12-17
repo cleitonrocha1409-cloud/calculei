@@ -23,6 +23,10 @@ const perguntas = [
     r: "Enquanto o imóvel não é entregue e o contrato não entra em amortização, os juros de obra continuam sendo cobrados, já sobre quase todo o valor. Informe os meses de atraso para ver quanto isso custa. O contrato de compra com a construtora pode prever multa por atraso além do prazo de tolerância; confira o seu.",
   },
   {
+    p: "Como conferir os juros de obra que o banco já cobrou?",
+    r: "Escolha \"Conferir o que já paguei\" e, para cada mês, informe o percentual da obra (ou o valor liberado) e o valor cobrado, que estão no extrato ou no aplicativo do banco. A calculadora refaz a conta pela regra da Caixa, mostra a diferença de cada mês e a TR que explicaria o valor cobrado. Depois, simula os meses que faltam até a entrega.",
+  },
+  {
     p: "Onde vejo o percentual da obra e a TR?",
     r: "O percentual de obra executada aparece no extrato ou no aplicativo do banco e nos relatórios da construtora. A TR é divulgada pelo Banco Central; em 2026 ficou entre cerca de 0,12% e 0,17% ao mês.",
   },
@@ -40,6 +44,13 @@ const perguntas = [
   perguntas={perguntas}
 >
   <Fragment slot="form">
+    <fieldset class="campo">
+      <legend>O que você quer fazer?</legend>
+      <div class="opcoes opcoes--linha">
+        <label><input type="radio" name="modo" value="simular" checked /> Simular do zero</label>
+        <label><input type="radio" name="modo" value="conferir" /> Conferir o que já paguei</label>
+      </div>
+    </fieldset>
     <div class="campo">
       <label for="valor">Valor financiado</label>
       <div class="moeda"><span aria-hidden="true">R$</span><input id="valor" inputmode="decimal" autocomplete="off" placeholder="250.000,00" /></div>
@@ -49,18 +60,38 @@ const perguntas = [
         <label for="juros">Juros ao ano (%)</label>
         <input id="juros" inputmode="decimal" autocomplete="off" placeholder="10,5" />
       </div>
-      <div class="campo">
+      <div class="campo" data-modo="simular">
         <label for="meses">Meses de obra</label>
         <input id="meses" type="number" min="1" max="72" inputmode="numeric" value="24" />
       </div>
+      <div class="campo" data-modo="conferir" hidden>
+        <label for="faltam">Meses até a entrega</label>
+        <input id="faltam" type="number" min="1" max="72" inputmode="numeric" value="12" />
+      </div>
     </div>
-    <div class="duas">
+
+    <section class="cobrancas" data-modo="conferir" hidden aria-labelledby="titulo-cobrancas">
+      <h2 id="titulo-cobrancas" class="cobrancas__titulo">Meses já cobrados</h2>
+      <p class="cobrancas__ajuda">Copie do extrato ou do aplicativo do banco. Deixe a TR em branco para usar a TR de “Mais opções”.</p>
       <div class="campo">
+        <label for="unidade">Informo o dinheiro liberado em</label>
+        <select id="unidade">
+          <option value="pct">% da obra</option>
+          <option value="rs">Reais liberados</option>
+        </select>
+      </div>
+      <div id="lista-cobrancas"></div>
+      <button type="button" class="cobrancas__mais" id="mais-mes">+ Adicionar mês</button>
+      <input type="hidden" id="linhas" />
+    </section>
+
+    <div class="duas">
+      <div class="campo" data-modo="simular">
         <label for="inicial">Obra já feita na assinatura (%)</label>
         <input id="inicial" inputmode="decimal" autocomplete="off" value="0" />
       </div>
       <div class="campo">
-        <label for="curva">Ritmo da obra</label>
+        <label for="curva">Ritmo da obra <span data-modo="conferir" hidden>daqui em diante</span></label>
         <select id="curva">
           <option value="linear">Constante</option>
           <option value="s">Lento no começo e no fim</option>
@@ -90,6 +121,28 @@ const perguntas = [
         </div>
       </div>
     </details>
+
+    <template id="modelo-mes">
+      <div class="cobranca">
+        <div class="campo">
+          <label>Mês</label>
+          <input type="month" data-c="mes" />
+        </div>
+        <div class="campo">
+          <label data-rotulo-liberado>Obra (%)</label>
+          <input inputmode="decimal" autocomplete="off" data-c="lib" placeholder="35" />
+        </div>
+        <div class="campo">
+          <label>TR do mês (%)</label>
+          <input inputmode="decimal" autocomplete="off" data-c="tr" placeholder="padrão" />
+        </div>
+        <div class="campo">
+          <label>Valor cobrado</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input inputmode="decimal" autocomplete="off" data-c="cob" placeholder="0,00" /></div>
+        </div>
+        <button type="button" class="cobranca__tirar" aria-label="Tirar este mês">×</button>
+      </div>
+    </template>
   </Fragment>
 
   <Fragment slot="conteudo">
@@ -104,6 +157,12 @@ const perguntas = [
       "Constante" supõe que a obra avança o mesmo tanto todo mês. "Lento no começo e no fim" segue o ritmo mais comum de um prédio: fundação devagar, estrutura e alvenaria rápidas, acabamento devagar.
       Se a obra já estava adiantada quando você assinou, informe o percentual executado: o banco libera essa parte logo na assinatura.
     </p>
+    <h3>Conferir os juros de obra já cobrados</h3>
+    <p>
+      Em “Conferir o que já paguei”, informe mês a mês o andamento da obra e o valor cobrado. A calculadora refaz cada cobrança pela mesma regra e mostra o que confere e o que ficou acima ou abaixo. Quando
+      há diferença, ela calcula a TR que explicaria o valor: se der uma TR entre 0% e 0,2% ao mês, a diferença costuma ser só a TR do dia de vencimento do seu contrato. Diferenças maiores pedem conferir o
+      saldo liberado, os seguros e a taxa do contrato, e falar com o banco. Com o último mês informado, ela projeta os meses que faltam até a entrega.
+    </p>
     <h3>Depois da obra</h3>
     <p>
       Com o imóvel entregue e o habite-se averbado, o contrato passa para a fase de amortização e as parcelas começam a abater a dívida. Para simular essa fase, use o
@@ -113,83 +172,325 @@ const perguntas = [
 </CalcPagina>
 
 <script>
-  import { $, destaqueHTML, infoHTML, ligarAcoes, mostrar, parHTML, rodapeHTML, tabelaHTML, topoHTML, estadoURL } from "../../lib/ui/calc-ui";
-  import { calcularJurosObra, ErroJurosObra, type Curva } from "../../lib/financeiro/juros-de-obra";
+  import { $, destaqueHTML, destaqueTextoHTML, infoHTML, ligarAcoes, mostrar, parHTML, rodapeHTML, tabelaHTML, topoHTML, estadoURL } from "../../lib/ui/calc-ui";
+  import { calcularJurosObra, conferirJurosObra, ErroJurosObra, type Curva, type LinhaCobrada } from "../../lib/financeiro/juros-de-obra";
   import { formatarBRL, lerValor } from "../../lib/dinheiro";
 
   const form = $<HTMLFormElement>("form");
-  const estado = estadoURL(form, { valor: "v", juros: "j", meses: "m", inicial: "i", curva: "c", tr: "t", atraso: "a", seguros: "s", tarifa: "f" });
+  const estado = estadoURL(form, {
+    modo: "o", valor: "v", juros: "j", meses: "m", faltam: "fa", inicial: "i", curva: "c", tr: "t", atraso: "a", seguros: "s", tarifa: "f", unidade: "u", linhas: "l",
+  });
   const pct = (x: number, casas = 0) => `${(x * 100).toFixed(casas).replace(".", ",")}%`;
   const num = (id: string) => lerValor($<HTMLInputElement>(id).value);
+  const lista = $("lista-cobrancas");
+  const modelo = $<HTMLTemplateElement>("modelo-mes");
+  const nomeMes = (m: string) => {
+    const [a, mm] = m.split("-");
+    return a && mm ? `${mm}/${a}` : "—";
+  };
+  const modoAtual = () => form.querySelector<HTMLInputElement>("input[name=modo]:checked")!.value;
+  const somarMes = (m: string, n: number) => {
+    const [a, mm] = m.split("-").map(Number);
+    const d = new Date(a, mm - 1 + n, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  };
+
+  // ---------- linhas dos meses cobrados ----------
+  function novaLinha(dados: Partial<Record<"mes" | "lib" | "tr" | "cob", string>> = {}) {
+    const no = modelo.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    const ultimo = [...lista.querySelectorAll<HTMLInputElement>("[data-c=mes]")].pop()?.value;
+    const hoje = new Date();
+    const padrao = ultimo ? somarMes(ultimo, 1) : `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+    for (const c of ["mes", "lib", "tr", "cob"] as const) {
+      const el = no.querySelector<HTMLInputElement>(`[data-c=${c}]`)!;
+      el.value = dados[c] ?? (c === "mes" ? padrao : "");
+    }
+    no.querySelectorAll("label").forEach((l, k) => {
+      const id = `cob-${Math.random().toString(36).slice(2, 8)}-${k}`;
+      const campo = l.parentElement!.querySelector("input")!;
+      campo.id = id;
+      l.htmlFor = id;
+    });
+    no.querySelector(".cobranca__tirar")!.addEventListener("click", () => {
+      no.remove();
+      atualizar();
+    });
+    lista.append(no);
+    rotularLiberado();
+    return no;
+  }
+  function rotularLiberado() {
+    const reais = $<HTMLSelectElement>("unidade").value === "rs";
+    lista.querySelectorAll<HTMLElement>("[data-rotulo-liberado]").forEach((l) => (l.textContent = reais ? "Liberado (R$)" : "Obra (%)"));
+    lista.querySelectorAll<HTMLInputElement>("[data-c=lib]").forEach((i) => (i.placeholder = reais ? "80.000,00" : "35"));
+  }
+  function serializar() {
+    $<HTMLInputElement>("linhas").value = [...lista.querySelectorAll<HTMLElement>(".cobranca")]
+      .map((no) => ["mes", "lib", "tr", "cob"].map((c) => no.querySelector<HTMLInputElement>(`[data-c=${c}]`)!.value.trim().replace(/[~_]/g, "")).join("~"))
+      .filter((t) => t.replace(/~/g, "").length > 7)
+      .join("_");
+  }
+  function restaurar() {
+    const t = $<HTMLInputElement>("linhas").value;
+    lista.replaceChildren();
+    if (!t) return;
+    for (const r of t.split("_")) {
+      const [mes, lib, tr, cob] = r.split("~");
+      novaLinha({ mes, lib, tr, cob });
+    }
+  }
+  function lerLinhas(valor: number): LinhaCobrada[] {
+    const reais = $<HTMLSelectElement>("unidade").value === "rs";
+    return [...lista.querySelectorAll<HTMLElement>(".cobranca")].map((no) => {
+      const v = (c: string) => no.querySelector<HTMLInputElement>(`[data-c=${c}]`)!.value.trim();
+      const lib = lerValor(v("lib"));
+      const tr = v("tr") ? lerValor(v("tr")) / 100 : undefined;
+      const cob = lerValor(v("cob"));
+      return { mes: v("mes"), liberado: lib > 0 ? (reais ? lib : (valor * Math.min(100, lib)) / 100) : 0, tr: Number.isFinite(tr) ? tr : undefined, cobrado: cob > 0 ? cob : undefined };
+    });
+  }
+
+  // ---------- resultados ----------
+  function simular(valor: number, juros: number) {
+    const mesesObra = Number($<HTMLInputElement>("meses").value) || 0;
+    const atraso = Number($<HTMLInputElement>("atraso").value) || 0;
+    const r = calcularJurosObra({
+      valorFinanciado: valor,
+      jurosAnual: juros / 100,
+      mesesObra,
+      liberadoInicial: Math.min(100, num("inicial") || 0) / 100,
+      curva: $<HTMLSelectElement>("curva").value as Curva,
+      trMensal: (num("tr") || 0) / 100,
+      seguros: num("seguros") || 0,
+      tarifa: num("tarifa") || 0,
+      mesesAtraso: atraso,
+    });
+    const linhas = r.meses.map((x) => [x.atraso ? `${x.mes} (atraso)` : String(x.mes), pct(x.percentual), formatarBRL(x.saldo), formatarBRL(x.juros + x.atualizacao), formatarBRL(x.total)]);
+    const alertas: string[] = [];
+    if (atraso > 0) alertas.push(`${atraso} ${atraso === 1 ? "mês" : "meses"} de atraso custam ${formatarBRL(r.custoAtraso)} a mais em juros de obra, sem abater nada da dívida.`);
+    const html =
+      topoHTML("Juros de obra", `${formatarBRL(valor)} financiados, ${mesesObra} meses de obra, ${pct(r.taxaMensal, 3)} ao mês`) +
+      destaqueHTML("Total na fase de obra", r.total) +
+      parHTML("1º mês", formatarBRL(r.primeira)) +
+      parHTML("Último mês da obra", formatarBRL(r.ultima)) +
+      parHTML("Média por mês", formatarBRL(r.media)) +
+      parHTML("Juros", formatarBRL(r.totalJuros)) +
+      parHTML("Atualização pela TR", formatarBRL(r.totalAtualizacao)) +
+      (r.totalOutros > 0 ? parHTML("Seguros e tarifa", formatarBRL(r.totalOutros)) : "") +
+      (atraso > 0 ? parHTML("Custo do atraso", formatarBRL(r.custoAtraso)) : "") +
+      `<details class="ano-a-ano"><summary>Ver mês a mês</summary>${tabelaHTML(["Mês", "Obra", "Liberado", "Juros + TR", "Total"], linhas)}</details>` +
+      infoHTML(
+        [
+          "Os juros de obra não abatem a dívida: o saldo devedor começa a cair só depois da entrega, na fase de amortização.",
+          `No último mês da obra, o encargo é de ${formatarBRL(r.ultima)}. Depois da entrega, entra a parcela do financiamento (SAC ou Price).`,
+        ],
+        alertas,
+      ) +
+      rodapeHTML("Regra da Caixa: TR sobre o saldo liberado e juros nominais (taxa anual ÷ 12) sobre o saldo atualizado. A liberação real segue a medição da obra; a TR muda todo mês.");
+    mostrar(html, {
+      barra: { rotulo: "Total na obra", valor: r.total },
+      compartilhar: {
+        titulo: "Simulei os juros de obra",
+        detalhe: `${formatarBRL(valor)} em ${mesesObra} meses de obra`,
+        itens: [
+          { rotulo: "Total na fase de obra", valor: r.total },
+          { rotulo: "1º mês", valor: r.primeira },
+          { rotulo: "Último mês", valor: r.ultima },
+        ],
+      },
+    });
+  }
+
+  function conferir(valor: number, juros: number) {
+    const trPadrao = (num("tr") || 0) / 100;
+    const outros = (num("seguros") || 0) + (num("tarifa") || 0);
+    const c = conferirJurosObra({ jurosAnual: juros / 100, trPadrao, outros, linhas: lerLinhas(valor) });
+    if (c.linhas.length === 0) return mostrar(null, { vazio: "Informe, para cada mês já cobrado, o andamento da obra e o valor cobrado." });
+    const ultimo = c.linhas[c.linhas.length - 1];
+    const fracao = Math.min(1, ultimo.liberado / valor);
+    const faltam = Number($<HTMLInputElement>("faltam").value) || 0;
+    const atraso = Number($<HTMLInputElement>("atraso").value) || 0;
+    const proj = calcularJurosObra({
+      valorFinanciado: valor,
+      jurosAnual: juros / 100,
+      mesesObra: faltam,
+      liberadoInicial: fracao,
+      curva: $<HTMLSelectElement>("curva").value as Curva,
+      trMensal: trPadrao,
+      seguros: num("seguros") || 0,
+      tarifa: num("tarifa") || 0,
+      mesesAtraso: atraso,
+    });
+
+    const marca = { confere: "confere", acima: "acima", abaixo: "abaixo", "sem-valor": "—" } as const;
+    const tabelaPassado = tabelaHTML(
+      ["Mês", "Obra", "Pela regra", "Cobrado", "Diferença"],
+      c.linhas.map((l) => [
+        nomeMes(l.mes),
+        pct(l.liberado / valor),
+        formatarBRL(l.esperado),
+        l.cobrado ? formatarBRL(l.cobrado) : "—",
+        l.situacao === "sem-valor" ? "—" : l.situacao === "confere" ? "confere" : `${l.diferenca > 0 ? "+" : "−"}${formatarBRL(Math.abs(l.diferenca))} (${marca[l.situacao]})`,
+      ]),
+    );
+    const tabelaFuturo = tabelaHTML(
+      ["Mês", "Obra", "Liberado", "Total"],
+      proj.meses.map((x) => [`${nomeMes(somarMes(ultimo.mes, x.mes))}${x.atraso ? " (atraso)" : ""}`, pct(x.percentual), formatarBRL(x.saldo), formatarBRL(x.total)]),
+    );
+
+    const alertas: string[] = [];
+    for (const l of c.linhas.filter((x) => x.situacao === "acima" || x.situacao === "abaixo")) {
+      const tri = l.trImplicita ?? NaN;
+      if (tri >= 0 && tri <= 0.002)
+        alertas.push(`${nomeMes(l.mes)}: a diferença some com TR de ${pct(tri, 4)} ao mês. Deve ser só a TR do dia de vencimento do seu contrato; informe a TR desse mês para conferir.`);
+      else
+        alertas.push(
+          `${nomeMes(l.mes)}: cobrado ${formatarBRL(Math.abs(l.diferenca))} ${l.diferenca > 0 ? "a mais" : "a menos"} do que a regra, e a TR não explica. Confira no extrato o saldo liberado desse mês, os seguros e a taxa do contrato.`,
+        );
+    }
+    if (atraso > 0) alertas.push(`${atraso} ${atraso === 1 ? "mês" : "meses"} de atraso custam ${formatarBRL(proj.custoAtraso)} a mais em juros de obra.`);
+
+    const veredito = c.conferidos === 0 ? "Informe os valores cobrados" : c.divergentes === 0 ? "Tudo confere" : `${c.divergentes} ${c.divergentes === 1 ? "mês" : "meses"} com diferença`;
+    const html =
+      topoHTML("Conferência dos juros de obra", `${formatarBRL(valor)} financiados, ${pct(juros / 1200, 3)} ao mês`) +
+      destaqueTextoHTML("Já cobrados", veredito) +
+      (c.conferidos > 0
+        ? parHTML("Total cobrado", formatarBRL(c.totalCobrado)) +
+          parHTML("Pela regra da Caixa", formatarBRL(c.totalEsperado)) +
+          parHTML("Diferença", `${c.diferenca > 0 ? "+" : c.diferenca < 0 ? "−" : ""}${formatarBRL(Math.abs(c.diferenca))}`)
+        : "") +
+      `<details class="ano-a-ano" open><summary>Mês a mês já cobrado</summary>${tabelaPassado}</details>` +
+      topoHTML("Daqui até a entrega", `Obra em ${pct(fracao)} em ${nomeMes(ultimo.mes)}, ${faltam} ${faltam === 1 ? "mês" : "meses"} até a entrega`) +
+      destaqueHTML("A pagar até a entrega", proj.total) +
+      parHTML("Próximo mês", formatarBRL(proj.primeira)) +
+      parHTML("Último mês da obra", formatarBRL(proj.ultima)) +
+      (atraso > 0 ? parHTML("Custo do atraso", formatarBRL(proj.custoAtraso)) : "") +
+      (c.conferidos > 0 ? parHTML("Fase de obra inteira (cobrado + a pagar)", formatarBRL(c.totalCobrado + proj.total)) : "") +
+      `<details class="ano-a-ano"><summary>Ver os próximos meses</summary>${tabelaFuturo}</details>` +
+      infoHTML(
+        [
+          "Confere quando a diferença fica em até R$ 1 ou 0,5% do mês: o seguro MIP muda com o saldo e a idade.",
+          "Os juros de obra não abatem a dívida: o saldo começa a cair só depois da entrega.",
+        ],
+        alertas,
+      ) +
+      rodapeHTML("Regra da Caixa: TR sobre o saldo liberado e juros nominais (taxa anual ÷ 12) sobre o saldo atualizado. Projeção com a TR e o ritmo informados; a liberação real segue a medição da obra.");
+    mostrar(html, {
+      barra: { rotulo: "A pagar até a entrega", valor: proj.total },
+      compartilhar: {
+        titulo: "Conferi meus juros de obra",
+        detalhe: veredito,
+        itens: [
+          { rotulo: "Total cobrado", valor: c.totalCobrado },
+          { rotulo: "Diferença", valor: c.diferenca },
+          { rotulo: "A pagar até a entrega", valor: proj.total },
+        ],
+      },
+    });
+  }
 
   function atualizar() {
+    const modo = modoAtual();
+    form.querySelectorAll<HTMLElement>("[data-modo]").forEach((el) => (el.hidden = el.dataset.modo !== modo));
+    if (modo === "conferir" && !lista.children.length) {
+      const h = new Date();
+      const atual = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}`;
+      for (let k = 3; k >= 1; k--) novaLinha({ mes: somarMes(atual, -k) });
+    }
+    rotularLiberado();
+    serializar();
     estado.salvar();
     const valor = num("valor");
     const juros = num("juros");
     if (!(valor > 0) || !(juros > 0)) return mostrar(null, { vazio: "Informe o valor financiado e a taxa de juros ao ano." });
-    const mesesObra = Number($<HTMLInputElement>("meses").value) || 0;
-    const atraso = Number($<HTMLInputElement>("atraso").value) || 0;
     try {
-      const r = calcularJurosObra({
-        valorFinanciado: valor,
-        jurosAnual: juros / 100,
-        mesesObra,
-        liberadoInicial: (num("inicial") || 0) / 100,
-        curva: $<HTMLSelectElement>("curva").value as Curva,
-        trMensal: (num("tr") || 0) / 100,
-        seguros: num("seguros") || 0,
-        tarifa: num("tarifa") || 0,
-        mesesAtraso: atraso,
-      });
-      const linhas = r.meses.map((x) => [
-        x.atraso ? `${x.mes} (atraso)` : String(x.mes),
-        pct(x.percentual),
-        formatarBRL(x.saldo),
-        formatarBRL(x.juros + x.atualizacao),
-        formatarBRL(x.total),
-      ]);
-      const alertas: string[] = [];
-      if (atraso > 0) alertas.push(`${atraso} ${atraso === 1 ? "mês" : "meses"} de atraso custam ${formatarBRL(r.custoAtraso)} a mais em juros de obra, sem abater nada da dívida.`);
-      const html =
-        topoHTML("Juros de obra", `${formatarBRL(valor)} financiados, ${mesesObra} meses de obra, ${pct(r.taxaMensal, 3)} ao mês`) +
-        destaqueHTML("Total na fase de obra", r.total) +
-        parHTML("1º mês", formatarBRL(r.primeira)) +
-        parHTML("Último mês da obra", formatarBRL(r.ultima)) +
-        parHTML("Média por mês", formatarBRL(r.media)) +
-        parHTML("Juros", formatarBRL(r.totalJuros)) +
-        parHTML("Atualização pela TR", formatarBRL(r.totalAtualizacao)) +
-        (r.totalOutros > 0 ? parHTML("Seguros e tarifa", formatarBRL(r.totalOutros)) : "") +
-        (atraso > 0 ? parHTML("Custo do atraso", formatarBRL(r.custoAtraso)) : "") +
-        `<details class="ano-a-ano"><summary>Ver mês a mês</summary>${tabelaHTML(["Mês", "Obra", "Liberado", "Juros + TR", "Total"], linhas)}</details>` +
-        infoHTML(
-          [
-            "Os juros de obra não abatem a dívida: o saldo devedor começa a cair só depois da entrega, na fase de amortização.",
-            `No último mês da obra, o encargo é de ${formatarBRL(r.ultima)}. Depois da entrega, entra a parcela do financiamento (SAC ou Price).`,
-          ],
-          alertas,
-        ) +
-        rodapeHTML("Regra da Caixa: TR sobre o saldo liberado e juros nominais (taxa anual ÷ 12) sobre o saldo atualizado. A liberação real segue a medição da obra; a TR muda todo mês.");
-      mostrar(html, {
-        barra: { rotulo: "Total na obra", valor: r.total },
-        compartilhar: {
-          titulo: "Simulei os juros de obra",
-          detalhe: `${formatarBRL(valor)} em ${mesesObra} meses de obra`,
-          itens: [
-            { rotulo: "Total na fase de obra", valor: r.total },
-            { rotulo: "1º mês", valor: r.primeira },
-            { rotulo: "Último mês", valor: r.ultima },
-          ],
-        },
-      });
+      if (modo === "conferir") conferir(valor, juros);
+      else simular(valor, juros);
     } catch (err) {
       mostrar(null, { erro: err instanceof ErroJurosObra ? err.message : "Não foi possível calcular com esses dados." });
     }
   }
 
+  $("mais-mes").addEventListener("click", () => {
+    novaLinha().querySelector<HTMLInputElement>("[data-c=lib]")!.focus();
+    atualizar();
+  });
   form.addEventListener("input", atualizar);
   form.addEventListener("change", atualizar);
   form.addEventListener("submit", (e) => e.preventDefault());
   ligarAcoes();
   estado.ler();
+  restaurar();
   atualizar();
 </script>
+
+<style>
+  .cobrancas {
+    border-top: 1px solid var(--linha);
+    padding-top: 1rem;
+    margin-top: 0.5rem;
+  }
+  .cobrancas__titulo {
+    font-size: 1.05rem;
+    margin: 0 0 0.25rem;
+  }
+  .cobrancas__ajuda {
+    font-size: 0.9rem;
+    color: var(--tinta-2);
+    margin: 0 0 0.8rem;
+  }
+  .cobranca {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 0.75rem;
+    padding: 0.75rem 2.2rem 0.1rem 0.75rem;
+    margin-bottom: 0.6rem;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+  }
+  .cobranca .campo {
+    margin-bottom: 0.65rem;
+  }
+  .cobranca label {
+    font-size: 0.85rem;
+  }
+  .cobranca__tirar {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--tinta-2);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .cobranca__tirar:hover,
+  .cobranca__tirar:focus-visible {
+    background: var(--linha);
+    color: var(--tinta);
+  }
+  .cobrancas__mais {
+    border: 1px dashed var(--carteira);
+    background: none;
+    color: var(--carteira);
+    font: inherit;
+    font-weight: 600;
+    padding: 0.5rem 0.9rem;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-bottom: 1rem;
+  }
+  @media (max-width: 720px) {
+    .cobranca {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cobranca .campo:first-child {
+      grid-column: 1 / -1;
+    }
+  }
+</style>
