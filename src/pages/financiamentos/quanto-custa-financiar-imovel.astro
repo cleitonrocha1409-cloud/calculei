@@ -1,0 +1,367 @@
+---
+import CalcPagina from "../../components/CalcPagina.astro";
+
+const perguntas = [
+  {
+    p: "Quanto dinheiro preciso ter para financiar um imóvel?",
+    r: "Além da entrada (em geral 20% do valor, porque os bancos financiam até 80%), separe de 3% a 6% do valor do imóvel para ITBI, registro em cartório, avaliação do banco e certidões. Esses custos quase nunca entram no financiamento e são pagos antes de receber a chave. O simulador soma tudo e mostra quanto sai do seu bolso e quanto pode vir do FGTS.",
+  },
+  {
+    p: "Preciso pagar escritura no financiamento?",
+    r: "Não. No financiamento bancário, o próprio contrato com o banco vale como escritura pública (Lei 9.514/1997, art. 38). Você paga o ITBI e o registro desse contrato no cartório de registro de imóveis.",
+  },
+  {
+    p: "O que é o desconto de 50% no registro?",
+    r: "Quem compra o primeiro imóvel residencial financiado pelo SFH tem direito a pagar metade dos emolumentos do registro (Lei 6.015/1973, art. 290). Informe na hora do registro, com a declaração de primeira aquisição.",
+  },
+  {
+    p: "Quais seguros vêm na parcela?",
+    r: "Dois seguros obrigatórios: o MIP (morte e invalidez permanente), que quita a dívida se o comprador morrer ou ficar inválido e muda conforme a idade, e o DFI (danos físicos ao imóvel), calculado sobre o valor do imóvel. O simulador usa uma tabela de referência; se o banco já informou o valor, digite-o em \"Seguros por mês\".",
+  },
+  {
+    p: "O que é o CET?",
+    r: "O Custo Efetivo Total é a taxa que mede tudo o que você paga ao banco: juros, seguros, tarifa mensal e avaliação. Ele é sempre maior que a taxa de juros anunciada e é o melhor número para comparar bancos.",
+  },
+  {
+    p: "Posso usar o FGTS?",
+    r: "Sim, na entrada ou para amortizar, se o imóvel estiver no SFH (até R$ 2,25 milhões em 2026), for residencial e na cidade onde você mora ou trabalha, você tiver pelo menos 3 anos de FGTS e não tiver outro imóvel nessa cidade nem financiamento ativo pelo SFH. O FGTS não paga ITBI nem cartório.",
+  },
+];
+---
+
+<CalcPagina
+  titulo="Quanto custa financiar um imóvel: simulador completo com todos os custos"
+  descricao="Some entrada, ITBI, cartório, avaliação, seguros, tarifas, juros de obra, parcela SAC e Price e CET. Veja quanto precisa ter para assinar e quanto o imóvel custa no total."
+  h1="Quanto custa financiar um imóvel"
+  apoio="O preço do imóvel é só o começo. Some a entrada, o ITBI, o cartório, a avaliação do banco, os seguros e a tarifa de cada parcela, os juros e, se for na planta, os juros de obra. Veja quanto precisa ter para assinar e quanto o imóvel custa no fim."
+  categoria="financiamentos"
+  caminho="/financiamentos/quanto-custa-financiar-imovel/"
+  nomeApp="Simulador do custo total do financiamento imobiliário"
+  perguntas={perguntas}
+>
+  <Fragment slot="form">
+    <h2 class="grupo">O imóvel</h2>
+    <div class="campo">
+      <label for="valor">Valor do imóvel</label>
+      <div class="moeda"><span aria-hidden="true">R$</span><input id="valor" inputmode="decimal" autocomplete="off" placeholder="500.000,00" /></div>
+    </div>
+    <div class="duas">
+      <div class="campo">
+        <label for="entrada">Entrada</label>
+        <div class="moeda"><span aria-hidden="true">R$</span><input id="entrada" inputmode="decimal" autocomplete="off" placeholder="20% do valor" /></div>
+      </div>
+      <div class="campo">
+        <label for="fgts">Quanto da entrada é FGTS</label>
+        <div class="moeda"><span aria-hidden="true">R$</span><input id="fgts" inputmode="decimal" autocomplete="off" placeholder="0,00" /></div>
+      </div>
+    </div>
+    <div class="duas">
+      <div class="campo">
+        <label for="cidade">Cidade (ITBI)</label>
+        <select id="cidade">
+          <option value="outra">Informar a alíquota</option>
+          <option value="sp">São Paulo (capital)</option>
+        </select>
+      </div>
+      <div class="campo" id="campo-aliquota">
+        <label for="aliquota">ITBI da cidade (%)</label>
+        <input id="aliquota" inputmode="decimal" autocomplete="off" value="3" />
+      </div>
+    </div>
+    <div class="campo">
+      <label for="primeiro">Primeiro imóvel financiado pelo SFH? Dá 50% de desconto no registro</label>
+      <select id="primeiro">
+        <option value="sim">Sim</option>
+        <option value="nao">Não</option>
+      </select>
+    </div>
+    <label class="marcar"><input type="checkbox" id="planta" /> Imóvel na planta (paga juros de obra)</label>
+    <div class="duas" id="campos-planta" hidden>
+      <div class="campo">
+        <label for="obra-meses">Meses até a entrega</label>
+        <input id="obra-meses" type="number" min="1" max="72" inputmode="numeric" value="24" />
+      </div>
+      <div class="campo">
+        <label for="obra-feita">Obra já feita (%)</label>
+        <input id="obra-feita" inputmode="decimal" autocomplete="off" value="0" />
+      </div>
+    </div>
+
+    <h2 class="grupo">O financiamento</h2>
+    <div class="duas">
+      <div class="campo">
+        <label for="juros">Juros ao ano (%)</label>
+        <input id="juros" inputmode="decimal" autocomplete="off" placeholder="11,19" />
+      </div>
+      <div class="campo">
+        <label for="anos">Prazo (anos)</label>
+        <input id="anos" type="number" min="1" max="35" inputmode="numeric" value="30" />
+      </div>
+    </div>
+    <div class="duas">
+      <div class="campo">
+        <label for="idade">Idade do comprador mais velho</label>
+        <input id="idade" type="number" min="18" max="80" inputmode="numeric" value="35" />
+      </div>
+      <div class="campo">
+        <label for="renda">Renda bruta da família</label>
+        <div class="moeda"><span aria-hidden="true">R$</span><input id="renda" inputmode="decimal" autocomplete="off" placeholder="0,00" /></div>
+      </div>
+    </div>
+
+    <details class="mais">
+      <summary>Custos da compra e do contrato (valores de referência)</summary>
+      <div class="duas">
+        <div class="campo">
+          <label for="avaliacao">Avaliação do imóvel pelo banco</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="avaliacao" inputmode="decimal" autocomplete="off" value="3.100,00" /></div>
+        </div>
+        <div class="campo">
+          <label for="registro">Registro em cartório (% do imóvel)</label>
+          <input id="registro" inputmode="decimal" autocomplete="off" value="1" />
+        </div>
+      </div>
+      <div class="duas">
+        <div class="campo">
+          <label for="certidoes">Certidões e documentos</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="certidoes" inputmode="decimal" autocomplete="off" value="300,00" /></div>
+        </div>
+        <div class="campo">
+          <label for="mudanca">Mudança, reforma e móveis</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="mudanca" inputmode="decimal" autocomplete="off" placeholder="0,00" /></div>
+        </div>
+      </div>
+      <div class="duas">
+        <div class="campo">
+          <label for="seguros">Seguros por mês (se o banco já informou)</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="seguros" inputmode="decimal" autocomplete="off" placeholder="estimar" /></div>
+        </div>
+        <div class="campo">
+          <label for="tarifa">Tarifa de administração por mês</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="tarifa" inputmode="decimal" autocomplete="off" value="25,00" /></div>
+        </div>
+      </div>
+      <div class="campo">
+        <label for="tr">TR média ao mês (%)</label>
+        <input id="tr" inputmode="decimal" autocomplete="off" value="0" />
+      </div>
+    </details>
+    <details class="mais">
+      <summary>Custos de morar: condomínio e IPTU</summary>
+      <div class="duas">
+        <div class="campo">
+          <label for="condominio">Condomínio por mês</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="condominio" inputmode="decimal" autocomplete="off" placeholder="0,00" /></div>
+        </div>
+        <div class="campo">
+          <label for="iptu">IPTU por ano</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="iptu" inputmode="decimal" autocomplete="off" placeholder="0,00" /></div>
+        </div>
+      </div>
+    </details>
+  </Fragment>
+
+  <Fragment slot="conteudo">
+    <h2>Todos os custos de financiar um imóvel</h2>
+    <h3>Antes de assinar</h3>
+    <ul>
+      <li><strong>Entrada:</strong> os bancos financiam em geral até 80% do valor pelo SAC (na Caixa, 70% pela Price). Pode usar o FGTS, dentro das regras do SFH.</li>
+      <li><strong>ITBI:</strong> imposto da prefeitura, em geral de 2% a 3% do valor. Em São Paulo, a parte financiada pelo SFH até R$ 120.968 paga 0,5% (imóveis até R$ 725.808, valores de 2026).</li>
+      <li><strong>Registro em cartório:</strong> segue a tabela de emolumentos do estado; costuma ficar perto de 1% do valor. Primeiro imóvel pelo SFH tem 50% de desconto. Peça o orçamento ao cartório de registro de imóveis da região.</li>
+      <li><strong>Avaliação do imóvel:</strong> tarifa cobrada pelo banco para a vistoria de engenharia, em torno de R$ 3 mil a R$ 4 mil conforme o banco.</li>
+      <li><strong>Certidões:</strong> do imóvel e do vendedor, pedidas pelo banco e pelo cartório.</li>
+    </ul>
+    <h3>Durante a obra (imóvel na planta)</h3>
+    <p>
+      Enquanto o prédio é construído, você paga juros de obra sobre o dinheiro já liberado à construtora, sem abater a dívida. Para conferir mês a mês, use o
+      <a href="/financiamentos/juros-de-obra/">simulador de juros de obra</a>.
+    </p>
+    <h3>Em cada parcela</h3>
+    <p>
+      Amortização (o que abate a dívida), juros, os seguros obrigatórios MIP e DFI e a tarifa de administração. Nos contratos com TR, o saldo é corrigido todo mês antes do cálculo dos juros.
+      Não há IOF no financiamento de imóvel residencial.
+    </p>
+    <h3>Depois da chave</h3>
+    <p>Condomínio, IPTU, contas e manutenção. Somados à parcela, dão o custo real de morar no imóvel.</p>
+    <h3>Como o simulador calcula</h3>
+    <p>
+      A taxa de juros anual é tratada como efetiva e convertida em taxa mensal equivalente. O seguro MIP usa a tabela por idade de uma seguradora habitacional e sobe quando você muda de faixa; o DFI
+      incide sobre o valor do imóvel. O CET considera o valor financiado menos a avaliação, contra todas as parcelas com seguros e tarifa. Cada banco tem suas taxas, seguros e tarifas: use a simulação
+      para planejar e confira os números na proposta do banco.
+    </p>
+  </Fragment>
+</CalcPagina>
+
+<script>
+  import { $, destaqueHTML, infoHTML, ligarAcoes, listaHTML, mostrar, parHTML, rodapeHTML, subtotalHTML, tabelaHTML, topoHTML, estadoURL } from "../../lib/ui/calc-ui";
+  import { calcularCustoImovel, ErroCustoImovel, type Cronograma } from "../../lib/financeiro/custo-imovel";
+  import { formatarBRL, lerValor } from "../../lib/dinheiro";
+
+  const form = $<HTMLFormElement>("form");
+  const estado = estadoURL(form, {
+    valor: "v", entrada: "e", fgts: "g", cidade: "c", aliquota: "it", primeiro: "p1", planta: "pl", "obra-meses": "om", "obra-feita": "of",
+    juros: "j", anos: "a", idade: "id", renda: "r", avaliacao: "av", registro: "rg", certidoes: "ct", mudanca: "mu", seguros: "s", tarifa: "t", tr: "tr",
+    condominio: "co", iptu: "ip",
+  });
+  const num = (id: string) => lerValor($<HTMLInputElement>(id).value);
+  const marcado = (id: string) => $<HTMLInputElement>(id).checked;
+  const pct = (x: number, casas = 2) => `${(x * 100).toFixed(casas).replace(".", ",")}%`;
+
+  function porAno(c: Cronograma) {
+    const anos: { ano: number; pago: number; saldo: number }[] = [];
+    c.meses.forEach((m) => {
+      const a = Math.ceil(m.mes / 12);
+      anos[a - 1] ??= { ano: a, pago: 0, saldo: 0 };
+      anos[a - 1].pago += m.parcela;
+      anos[a - 1].saldo = m.saldo;
+    });
+    return anos;
+  }
+
+  function atualizar() {
+    $("campo-aliquota").hidden = $<HTMLSelectElement>("cidade").value !== "outra";
+    $("campos-planta").hidden = !marcado("planta");
+    estado.salvar();
+    const valor = num("valor");
+    const juros = num("juros");
+    if (!(valor > 0) || !(juros > 0)) return mostrar(null, { vazio: "Informe o valor do imóvel e a taxa de juros ao ano." });
+    const entradaInformada = num("entrada");
+    const entrada = entradaInformada > 0 ? entradaInformada : Math.round(valor * 0.2 * 100) / 100;
+    const segurosInf = num("seguros");
+    try {
+      const r = calcularCustoImovel({
+        valorImovel: valor,
+        entrada,
+        fgts: num("fgts") || 0,
+        prazoMeses: Math.round((Number($<HTMLInputElement>("anos").value) || 0) * 12),
+        jurosAnual: juros / 100,
+        trMensal: (num("tr") || 0) / 100,
+        idade: Number($<HTMLInputElement>("idade").value) || 0,
+        rendaFamiliar: num("renda") || 0,
+        segurosInformados: segurosInf > 0 ? segurosInf : undefined,
+        tarifaMensal: num("tarifa") || 0,
+        cidade: $<HTMLSelectElement>("cidade").value as "sp" | "outra",
+        aliquotaITBI: (num("aliquota") || 0) / 100,
+        registroPct: (num("registro") || 0) / 100,
+        primeiroImovelSFH: $<HTMLSelectElement>("primeiro").value === "sim",
+        avaliacao: num("avaliacao") || 0,
+        certidoes: num("certidoes") || 0,
+        mudanca: num("mudanca") || 0,
+        naPlanta: marcado("planta"),
+        mesesObra: Number($<HTMLInputElement>("obra-meses").value) || 0,
+        obraFeita: (num("obra-feita") || 0) / 100,
+        curvaObra: "s",
+        condominio: num("condominio") || 0,
+        iptuAnual: num("iptu") || 0,
+      });
+      const { sac, price } = r;
+      const memoriaITBI =
+        r.imposto.reduzida > 0
+          ? `São Paulo: 0,5% sobre ${formatarBRL(r.imposto.reduzida)} financiados pelo SFH e 3% sobre o restante do valor.`
+          : `${pct((num("aliquota") || 3) / 100, 1)} sobre o valor do imóvel. Em algumas cidades a base é o valor de referência da prefeitura.`;
+      const memorias: Record<string, string> = {
+        ITBI: memoriaITBI,
+        "Avaliação do imóvel pelo banco": "Tarifa da vistoria de engenharia, paga ao banco antes da assinatura.",
+        "Certidões e documentos": "Certidões do imóvel e do vendedor pedidas pelo banco e pelo cartório.",
+        "Mudança e outros gastos": "Valor informado por você.",
+      };
+      const linhasEntrada = [
+        { rotulo: "Entrada", valor: entrada, memoria: entradaInformada > 0 ? `${pct(entrada / valor, 0)} do valor do imóvel.` : "20% do valor: o mínimo na maioria dos bancos. Informe a sua entrada para ajustar." },
+        ...r.custosEntrada.map((c) => ({
+          rotulo: c.rotulo,
+          valor: c.valor,
+          memoria: memorias[c.rotulo] ?? `Estimativa de ${pct((num("registro") || 0) / 100, 1)} do valor, pela tabela de emolumentos do estado. No financiamento não há escritura: o contrato do banco vale como escritura.`,
+        })),
+      ];
+      const parcela1 = sac.meses[0];
+      const obraHTML = r.obra
+        ? topoHTML("Durante a obra", `${Number($<HTMLInputElement>("obra-meses").value)} meses de juros de obra, sem abater a dívida`) +
+          destaqueHTML("Juros de obra", r.obra.total) +
+          parHTML("1º mês", formatarBRL(r.obra.primeira)) +
+          parHTML("Último mês antes da entrega", formatarBRL(r.obra.ultima))
+        : "";
+      const linhaTabela = (rotulo: string, f: (c: Cronograma) => string) => [rotulo, f(sac), f(price)];
+      const comparativo = tabelaHTML(
+        ["", "SAC", "Price"],
+        [
+          linhaTabela("1ª parcela", (c) => formatarBRL(c.primeira)),
+          linhaTabela("Última parcela", (c) => formatarBRL(c.ultima)),
+          ["Renda mínima (30%)", formatarBRL(r.rendaMinSac), formatarBRL(r.rendaMinPrice)],
+          linhaTabela("Juros", (c) => formatarBRL(c.totalJuros)),
+          linhaTabela("Seguros", (c) => formatarBRL(c.totalSeguros)),
+          linhaTabela("Tarifas", (c) => formatarBRL(c.totalTarifas)),
+          linhaTabela("Total pago ao banco", (c) => formatarBRL(c.totalPago)),
+          linhaTabela("CET ao ano", (c) => (Number.isFinite(c.cet) ? pct(c.cet) : "—")),
+          ["Custo total do imóvel", formatarBRL(r.custoTotalSac), formatarBRL(r.custoTotalPrice)],
+        ],
+      );
+      const anosSac = porAno(sac);
+      const anosPrice = porAno(price);
+      const evolucao = anosSac
+        .filter((a) => a.ano === 1 || a.ano % 5 === 0 || a.ano === anosSac.length)
+        .map((a) => [`Ano ${a.ano}`, formatarBRL(a.pago / 12), formatarBRL(anosPrice[a.ano - 1].pago / 12), formatarBRL(a.saldo)]);
+      const info = [
+        `Para assinar, separe ${formatarBRL(r.totalAssinatura)}: ${formatarBRL(entrada)} de entrada e ${formatarBRL(r.totalCustosEntrada)} de custos que não entram no financiamento.`,
+        `O imóvel de ${formatarBRL(valor)} custa ${formatarBRL(r.custoTotalSac)} no fim pelo SAC, ${(r.custoTotalSac / valor).toFixed(1).replace(".", ",")} vezes o preço.`,
+      ];
+      if (r.comTR) info.push(`A simulação está sem TR. Com a TR a 0,15% ao mês (perto da média de 2026), o total pago ao banco no SAC subiria para ${formatarBRL(r.comTR.totalPago)}.`);
+      if (!(segurosInf > 0)) info.push("Seguros estimados com a tabela por idade de uma seguradora habitacional; o valor do seu banco pode ser diferente.");
+      const html =
+        topoHTML("Quanto custa financiar", `${formatarBRL(valor)}, ${formatarBRL(r.financiado)} financiados (${pct(r.cota, 0)}) em ${sac.meses.length / 12} anos, ${pct(juros / 100)} ao ano`) +
+        destaqueHTML("Para assinar", r.totalAssinatura) +
+        listaHTML(linhasEntrada) +
+        (r.fgts > 0 ? parHTML("Pago com FGTS", formatarBRL(r.fgts)) : "") +
+        subtotalHTML("Do seu bolso", r.doBolso) +
+        obraHTML +
+        topoHTML("A parcela", "1ª parcela no SAC, que começa mais alta e cai todo mês") +
+        destaqueHTML("1ª parcela (SAC)", sac.primeira) +
+        parHTML("Amortização", formatarBRL(parcela1.amortizacao)) +
+        parHTML("Juros", formatarBRL(parcela1.juros)) +
+        parHTML("Seguros MIP e DFI", formatarBRL(parcela1.seguros)) +
+        parHTML("Tarifa de administração", formatarBRL(parcela1.tarifa)) +
+        (r.moradiaMensal > 0 ? subtotalHTML("Com condomínio e IPTU, por mês", sac.primeira + r.moradiaMensal) : "") +
+        topoHTML("No fim do contrato", "Tudo o que sai do bolso, da entrada à última parcela") +
+        destaqueHTML("Custo total (SAC)", r.custoTotalSac) +
+        comparativo +
+        `<details class="ano-a-ano"><summary>Ver a parcela ao longo dos anos</summary>${tabelaHTML(["Ano", "Parcela média SAC", "Parcela Price", "Saldo SAC"], evolucao)}</details>` +
+        infoHTML(info, r.alertas) +
+        rodapeHTML("Valores de referência de 2026. ITBI, cartório, avaliação, seguros e tarifas variam por cidade, estado e banco: confira na proposta do banco e no cartório.");
+      mostrar(html, {
+        barra: { rotulo: "Para assinar", valor: r.totalAssinatura },
+        compartilhar: {
+          titulo: "Simulei quanto custa financiar um imóvel",
+          detalhe: `${formatarBRL(valor)} em ${sac.meses.length / 12} anos`,
+          itens: [
+            { rotulo: "Para assinar", valor: r.totalAssinatura },
+            { rotulo: "1ª parcela (SAC)", valor: sac.primeira },
+            { rotulo: "Custo total (SAC)", valor: r.custoTotalSac },
+          ],
+        },
+      });
+    } catch (err) {
+      mostrar(null, { erro: err instanceof ErroCustoImovel ? err.message : "Não foi possível calcular com esses dados." });
+    }
+  }
+
+  form.addEventListener("input", atualizar);
+  form.addEventListener("change", atualizar);
+  form.addEventListener("submit", (e) => e.preventDefault());
+  ligarAcoes();
+  estado.ler();
+  atualizar();
+</script>
+
+<style>
+  .duas[hidden] {
+    display: none;
+  }
+  .grupo {
+    font-size: 1.05rem;
+    margin: 0.4rem 0 0.8rem;
+  }
+  .grupo:not(:first-child) {
+    border-top: 1px solid var(--linha);
+    padding-top: 1rem;
+    margin-top: 1rem;
+  }
+</style>

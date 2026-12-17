@@ -82,6 +82,7 @@ export const CATEGORIAS: Categoria[] = [
     nome: "Financiamentos e empréstimos",
     descricao: "Simule parcelas, juros e o custo total antes de assinar.",
     calculadoras: [
+      { titulo: "Quanto custa financiar um imóvel", resumo: "Entrada, ITBI, cartório, seguros, parcela e custo total", url: "/financiamentos/quanto-custa-financiar-imovel/", busca: ["custo total", "itbi", "cartório", "registro", "escritura", "avaliação", "seguro", "mip", "dfi", "cet", "entrada", "fgts", "comprar imóvel", "casa própria", "taxas"] },
       { titulo: "Financiamento imobiliário", resumo: "SAC e Price lado a lado", url: "/financiamentos/financiamento-imobiliario/", busca: ["imóvel", "imovel", "casa", "apartamento", "sac", "price", "caixa"] },
       { titulo: "Juros de obra", resumo: "Taxa de evolução de obra do imóvel na planta", url: "/financiamentos/juros-de-obra/", busca: ["juros de obra", "evolução de obra", "taxa de obra", "na planta", "construção", "caixa", "minha casa minha vida", "mcmv", "fase de obra"] },
       { titulo: "Empréstimo e financiamento de veículo", resumo: "Parcela, juros e taxa real", url: "/financiamentos/simulador-de-emprestimo/", busca: ["carro", "moto", "consignado", "cet", "emprestimo", "taxa de juros"] },
