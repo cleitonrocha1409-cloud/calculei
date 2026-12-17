@@ -17,13 +17,15 @@ describe("escala do mês", () => {
     const r = montarEscala({ competencia: "2026-12", modo: "semanal", folgas: [0], horario: { entrada: "08:00", saida: "16:20", intervalo: 60 } });
     expect(r.minutosSemana).toBe(44 * 60);
     expect(r.avisos.some((a) => a.includes("16/12/2026"))).toBe(true);
-    expect(r.avisos.some((a) => a.includes("limite de 40 horas a partir de 16/12/2026"))).toBe(true);
+    expect(r.avisos.some((a) => a.includes("limite de 42 horas a partir de 16/12/2026"))).toBe(true);
   });
-  it("com acordo, 42h valem na transição", () => {
-    const r = montarEscala({ competencia: "2027-03", modo: "semanal", folgas: [0, 6], acordo42h: true, horario: { entrada: "08:00", saida: "17:24", intervalo: 60 } });
+  it("42h em 5 dias de 8h24 valem na transição, mesmo sem acordo (liminar do STF)", () => {
+    const r = montarEscala({ competencia: "2027-03", modo: "semanal", folgas: [0, 6], horario: { entrada: "08:00", saida: "17:24", intervalo: 60 } });
     expect(r.minutosSemana).toBe(42 * 60);
     expect(r.avisos.some((a) => a.includes("acima do limite"))).toBe(false);
-    expect(r.avisos.some((a) => a.includes("acordo de compensação"))).toBe(true);
+    expect(r.avisos.some((a) => a.includes("acordo de compensação"))).toBe(false);
+    const depois = montarEscala({ competencia: "2028-03", modo: "semanal", folgas: [0, 6], horario: { entrada: "08:00", saida: "17:24", intervalo: 60 } });
+    expect(depois.avisos.some((a) => a.includes("acima do limite de 40 horas"))).toBe(true);
   });
   it("12x36 alterna a partir da referência e trabalha feriado", () => {
     const r = montarEscala({ competencia: "2026-11", modo: "12x36", folgas: [], inicio12x36: "2026-10-31", horario: { entrada: "19:00", saida: "07:00", intervalo: 60 } });

@@ -56,7 +56,6 @@ const dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
       <div class="campo"><label for="intervalo-sab">Intervalo sáb.</label><input id="intervalo-sab" type="number" min="0" max="180" step="5" value="0" inputmode="numeric" /></div>
     </div>
     <label class="marcar" id="marcar-feriados"><input type="checkbox" id="feriados" /> Trabalha nos feriados</label>
-    <label class="marcar"><input type="checkbox" id="acordo" /> Há acordo coletivo para 42 horas na transição do fim da 6x1</label>
   </section>
 </GeradorPagina>
 
@@ -102,7 +101,6 @@ const dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
       horario,
       horarioSabado: modo === "semanal" && $("sabado-diferente").checked ? { entrada: $("entrada-sab").value, saida: $("saida-sab").value, intervalo: num("intervalo-sab") } : null,
       trabalhaFeriados: $("feriados").checked,
-      acordo42h: $("acordo").checked,
     };
     const r = montarEscala(dados);
 

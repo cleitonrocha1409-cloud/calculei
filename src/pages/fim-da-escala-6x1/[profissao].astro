@@ -16,8 +16,7 @@ const s = p.salarioExemplo;
 // Valor da hora = salário ÷ divisor (jornada semanal × 5). Hora extra com 50%.
 const linhas = [
   { periodo: "Hoje, 44h", horas: 44 },
-  { periodo: "Dez/2026, 42h (com acordo)", horas: 42 },
-  { periodo: "Dez/2026, 40h (sem acordo)", horas: 40 },
+  { periodo: "Dez/2026, 42h", horas: 42 },
   { periodo: "Dez/2027, 40h", horas: 40 },
 ].map((l) => ({ ...l, divisor: l.horas * 5, hora: s / (l.horas * 5), extra: (s / (l.horas * 5)) * 1.5 }));
 const aumento = Math.round((220 / 200 - 1) * 100);

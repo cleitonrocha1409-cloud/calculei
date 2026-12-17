@@ -16,7 +16,7 @@ const perguntas = [
   },
   {
     p: "Vou trabalhar 42 ou 40 horas a partir de dezembro de 2026?",
-    r: "A jornada diária continua limitada a 8 horas. Com duas folgas, isso dá 40 horas em cinco dias. Para trabalhar 42 horas (8h24 por dia), a empresa precisa de acordo ou convenção coletiva. Sem isso, na prática a jornada já é de 40 horas.",
+    r: "Até 15/12/2027, as 42 horas podem ser feitas em cinco dias de até 8h24, sem hora extra pelos 24 minutos, mesmo sem acordo ou convenção coletiva (liminar do STF de 12/11/2026). A partir de 16/12/2027, o limite é de 40 horas, com 8 horas por dia.",
   },
   {
     p: "As duas folgas precisam ser no fim de semana?",
@@ -30,7 +30,7 @@ const perguntas = [
   titulo="Fim da escala 6x1: calcule sua nova jornada e o valor da sua hora"
   descricao="Veja como fica sua jornada com o fim da escala 6x1: horas por semana, folgas, valor da hora e da hora extra em dezembro de 2026 e em 2027, sem redução de salário."
   h1="Fim da escala 6x1: sua nova jornada"
-  apoio="A Emenda Constitucional 141/2026 reduz a jornada máxima para 42 horas semanais em 16/12/2026 e para 40 horas em 16/12/2027. Sem acordo coletivo, o limite de 8 horas por dia com duas folgas já leva a 40 horas em dezembro de 2026: com o mesmo salário, sua hora vale 10% a mais. Informe seu salário e sua jornada de hoje."
+  apoio="A Emenda Constitucional 141/2026 reduz a jornada máxima para 42 horas semanais em 16/12/2026 e para 40 horas em 16/12/2027. Com o mesmo salário, sua hora vale cerca de 5% a mais em dezembro de 2026 e 10% a mais em dezembro de 2027. Informe seu salário e sua jornada de hoje."
   categoria="fim-da-escala-6x1"
   caminho="/fim-da-escala-6x1/nova-jornada/"
   nomeApp="Calculadora do fim da escala 6x1"
@@ -56,7 +56,6 @@ const perguntas = [
       </div>
     </div>
     <div class="campo">
-      <label class="marcar"><input type="checkbox" id="acordo" /> Minha categoria tem acordo coletivo para 42 horas na transição</label>
     </div>
   </Fragment>
 
@@ -77,7 +76,7 @@ const perguntas = [
         <thead><tr><th scope="col">Período</th><th scope="col">Horas por semana</th><th scope="col">Folgas</th><th scope="col">Divisor do salário</th></tr></thead>
         <tbody>
           <tr><th scope="row">Até 15/12/2026</th><td>44</td><td>1 por semana</td><td>220</td></tr>
-          <tr><th scope="row">16/12/2026 a 15/12/2027</th><td>42 (40 sem acordo)</td><td>2 por semana</td><td>210 (200)</td></tr>
+          <tr><th scope="row">16/12/2026 a 15/12/2027</th><td>42 (até 8h24 por dia)</td><td>2 por semana</td><td>210</td></tr>
           <tr><th scope="row">A partir de 16/12/2027</th><td>40</td><td>2 por semana</td><td>200</td></tr>
         </tbody>
       </table>
@@ -96,7 +95,7 @@ const perguntas = [
   import { formatarBRL, lerValor } from "../../lib/dinheiro";
 
   const form = $<HTMLFormElement>("form");
-  const estado = estadoURL(form, { salario: "s", jornada: "j", dias: "d", acordo: "ac" });
+  const estado = estadoURL(form, { salario: "s", jornada: "j", dias: "d" });
   const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1).replace(".", ",").replace(",0", "")}%`;
 
   function atualizar() {
@@ -108,7 +107,6 @@ const perguntas = [
         salario,
         jornadaAtual: Number($<HTMLInputElement>("jornada").value),
         diasAtuais: Number($<HTMLSelectElement>("dias").value),
-        acordo42h: $<HTMLInputElement>("acordo").checked,
       });
       const [hoje, , fim] = r.fases;
       const html =

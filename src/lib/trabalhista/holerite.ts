@@ -1,8 +1,11 @@
 // Holerite (recibo de pagamento de salário — CLT, art. 464) com os cálculos da folha mensal.
 // Usa as mesmas tabelas de INSS, IRRF e FGTS das demais calculadoras.
 import { FGTS, IRRF_2026, SALARIO_MINIMO_2026 } from "../../data/parametros-2026";
+import { EC141, divisorDaCompetencia } from "../../data/jornada";
 import { arred } from "../dinheiro";
 import { calcularINSS, calcularIRRF } from "./impostos";
+
+const EC141_INICIO = EC141.inicio42h;
 
 /** Salário-família 2026 — Portaria Interministerial MPS/MF nº 13/2026. */
 export const SALARIO_FAMILIA_2026 = { cota: 67.54, limite: 1980.38 };
@@ -22,7 +25,8 @@ export interface DadosHolerite {
   salarioBase: number;
   /** Jornada semanal contratual (44, 42 ou 40), para o divisor de horas (× 5). */
   jornadaSemanal: number;
-  /** Escala, para contar dias úteis e de descanso no DSR (5x2: sábado conta como descanso). */
+  /** Escala, para contar dias úteis e de descanso no DSR. Até 15/12/2026, o sábado não trabalhado do 5x2 é dia útil
+   * (folga por compensação, não repouso); a partir de 16/12/2026 (EC 141/2026), são dois repousos remunerados por semana. */
   escala: Escala;
   /** Dias trabalhados no mês, quando o empregado entrou ou saiu no meio dele (padrão 30). */
   diasTrabalhados?: number;
@@ -88,8 +92,14 @@ export function feriadosNacionais(ano: number): string[] {
   return [...fixos, sexta].sort();
 }
 
-/** Dias úteis e de descanso (domingos, feriados e, no 5x2, sábados) da competência. */
+/**
+ * Dias úteis e de repouso da competência, para o reflexo das variáveis no DSR (Lei 605/1949; Súmula 172 do TST).
+ * Repouso: domingos e feriados; a partir de 16/12/2026, também os sábados, porque a EC 141/2026 garante dois repousos
+ * semanais remunerados (na 6x1 mantida por acordo, a segunda folga é compensada no mês, na mesma média). Antes disso,
+ * o sábado não trabalhado do 5x2 é dia útil (compensação da jornada), não repouso.
+ */
 export function diasDoMes(competencia: string, escala: Escala) {
+  void escala;
   const [ano, mes] = competencia.split("-").map(Number);
   const feriados = new Set(feriadosNacionais(ano));
   const total = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
@@ -98,7 +108,7 @@ export function diasDoMes(competencia: string, escala: Escala) {
     const data = new Date(Date.UTC(ano, mes - 1, d));
     const dia = data.getUTCDay();
     const iso = data.toISOString().slice(0, 10);
-    const descanso = dia === 0 || (escala === "5x2" && dia === 6) || feriados.has(iso);
+    const descanso = dia === 0 || (dia === 6 && iso >= EC141_INICIO) || feriados.has(iso);
     if (!descanso) uteis++;
   }
   return { uteis, descanso: total - uteis, total };
@@ -109,7 +119,8 @@ export function calcularHolerite(d: DadosHolerite): ResultadoHolerite {
   const linhas: LinhaHolerite[] = [];
   const base = arred(Math.max(0, d.salarioBase));
   const dias = Math.min(30, Math.max(0, d.diasTrabalhados ?? 30));
-  const divisor = d.jornadaSemanal * 5;
+  // Divisor pela jornada e pelo limite da EC 141 na competência (Decreto 13.173/2026, art. 5º).
+  const divisor = divisorDaCompetencia(d.jornadaSemanal, d.competencia);
   const { uteis, descanso } = diasDoMes(d.competencia, d.escala);
 
   let baseIncide = 0; // base de INSS, IRRF e FGTS

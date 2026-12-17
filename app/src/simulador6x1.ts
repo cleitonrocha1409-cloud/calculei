@@ -117,8 +117,7 @@ export function simularTransicao(emp: EmpresaSimulador, funcionarios: Funcionari
   });
   const semSalario = base.filter((b) => b.salario == null).length;
   if (semSalario) avisos.push(`${semSalario} ${semSalario === 1 ? "funcionário está" : "funcionários estão"} sem salário cadastrado e ficaram fora dos custos.`);
-  if (!acordo)
-    avisos.push("Sem acordo ou convenção coletiva para 42 horas, a jornada diária continua limitada a 8 horas: com 2 folgas, já são 40 horas por semana em dezembro de 2026.");
+  avisos.push("De 16/12/2026 a 15/12/2027, as 42 horas podem ser feitas em 5 dias de até 8h24, sem hora extra pelos 24 minutos, mesmo sem acordo coletivo (liminar do STF de 12/11/2026).");
   return {
     encargos,
     linhas: base.map((b) => b.linha),

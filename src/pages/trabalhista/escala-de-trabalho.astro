@@ -33,7 +33,6 @@ import GeradorPagina from "../../components/folha/GeradorPagina.astro";
     </div>
     <label class="marcar"><input type="checkbox" id="feriados" /> A equipe trabalha nos feriados</label>
     <div id="feriados-local" class="fer-local" aria-live="polite"></div>
-    <label class="marcar"><input type="checkbox" id="acordo" /> Há acordo coletivo para 42 horas na transição do fim da 6x1</label>
   </section>
 </GeradorPagina>
 
@@ -139,7 +138,6 @@ import GeradorPagina from "../../components/folha/GeradorPagina.astro";
         horario: { entrada: p.entrada || "08:00", saida: p.saida || "17:00", intervalo },
         trabalhaFeriados: $("feriados").checked,
         feriadosLocais: locais.doAno(Number(competencia.slice(0, 4))),
-        acordo42h: $("acordo").checked,
       }),
     }));
     const dias = resultados[0].r.dias;

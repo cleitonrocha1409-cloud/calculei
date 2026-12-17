@@ -8,9 +8,9 @@ import { parcelaDoEmprestimo, taxaDoEmprestimo } from "../src/lib/financeiro/emp
 import { calcularJurosCompostos } from "../src/lib/financeiro/juros-compostos";
 
 describe("nova jornada (EC 141/2026)", () => {
-  it("44h na 6x1, sem acordo: 220 → 200, hora 13,64 → 15,00", () => {
+  it("44h na 6x1, sem acordo: 220 → 210 → 200 (liminar do STF), hora 13,64 → 15,00", () => {
     const r = calcularNovaJornada({ salario: 3000, jornadaAtual: 44, diasAtuais: 6 });
-    expect(r.fases.map((f) => f.divisor)).toEqual([220, 200, 200]);
+    expect(r.fases.map((f) => f.divisor)).toEqual([220, 210, 200]);
     expect(r.fases[0].valorHora).toBe(13.64);
     expect(r.fases[2].valorHora).toBe(15);
     expect(r.aumentoValorHora).toBeCloseTo(0.1, 6);

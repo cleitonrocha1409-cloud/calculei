@@ -91,7 +91,8 @@ export const formatarHoras = (min: number) => {
 /** Teto semanal (em horas) numa data, pela EC 141/2026. */
 function tetoNaData(iso: string, acordo42h: boolean) {
   if (iso < EC141.inicio42h) return 44;
-  if (iso < EC141.inicio40h) return acordo42h ? 42 : 40;
+  if (iso < EC141.inicio40h) return 42; // liminar do STF de 12/11/2026: 42h mesmo sem acordo coletivo
+  void acordo42h;
   return 40;
 }
 
@@ -158,7 +159,16 @@ export function montarEscala(d: DadosEscala): ResultadoEscala {
     }
     const maiorDia = Math.max(minutosDia, d.horarioSabado ? minutosSab : 0);
     if (maiorDia > 10 * 60) avisos.push("A jornada passa de 10 horas por dia, o máximo mesmo com horas extras ou compensação (CLT, art. 59).");
-    else if (maiorDia > 8 * 60) avisos.push("Mais de 8 horas por dia só vale com acordo de compensação de jornada (CLT, art. 59).");
+    else if (maiorDia > 8 * 60) {
+      // Na transição (16/12/2026 a 15/12/2027), até 8h24 por dia é permitido sem acordo (liminar do STF, ADIs 8.041 e 8.042).
+      const naTransicao = primeiro >= EC141.inicio42h && ultimo < EC141.inicio40h;
+      if (!(naTransicao && maiorDia <= 8 * 60 + 24))
+        avisos.push(
+          naTransicao
+            ? "Mais de 8h24 por dia só vale com acordo de compensação de jornada (CLT, art. 59). Até 8h24, a liminar do STF permite sem acordo até 15/12/2027."
+            : "Mais de 8 horas por dia só vale com acordo de compensação de jornada (CLT, art. 59).",
+        );
+    }
   } else {
     if (minutosDia > 12 * 60) avisos.push("Na escala 12x36 o turno é de no máximo 12 horas (CLT, art. 59-A).");
     avisos.push("A 12x36 precisa de acordo individual escrito ou de convenção coletiva (CLT, art. 59-A). Os feriados trabalhados já ficam compensados.");

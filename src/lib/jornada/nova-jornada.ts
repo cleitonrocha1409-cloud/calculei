@@ -56,13 +56,14 @@ export function calcularNovaJornada(e: EntradaNovaJornada): ResultadoNovaJornada
   const [hoje, , fim] = fases;
   const alertas: string[] = [];
   if (e.jornadaAtual <= 40) alertas.push("Sua jornada já é de 40 horas ou menos: o total de horas não muda, mas as duas folgas por semana passam a ser obrigatórias.");
-  if (!acordo && e.jornadaAtual > 40)
-    alertas.push("Sem acordo ou convenção coletiva, a jornada diária continua limitada a 8 horas. Com duas folgas, isso dá 40 horas por semana já em dezembro de 2026.");
+  void acordo;
+  if (e.jornadaAtual > 40)
+    alertas.push("De 16/12/2026 a 15/12/2027, as 42 horas podem ser feitas em 5 dias de até 8h24, sem hora extra pelos 24 minutos, mesmo sem acordo coletivo (liminar do STF de 12/11/2026).");
   if (e.salario >= EC141.limiteHipersuficiente)
     alertas.push("Para quem tem diploma de nível superior e salário a partir de R$ 21.188,87, a emenda permite regras próprias de jornada. Confira o seu contrato.");
   const horaDiariaTransicao = fases[1].horasPorDia;
-  if (horaDiariaTransicao > EC141.limiteDiario + 0.001 && !acordo)
-    alertas.push("A distribuição em 5 dias passa de 8 horas diárias; isso só é permitido com acordo coletivo.");
+  if (horaDiariaTransicao > EC141.diarioTransicao + 0.001)
+    alertas.push("A distribuição em menos de 5 dias passa de 8h24 por dia; isso só é permitido com acordo de compensação.");
 
   return {
     fases,

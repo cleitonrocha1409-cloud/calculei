@@ -48,7 +48,7 @@ ${l.horasMes2027 > 0 ? html`<span class="item__l">${horas(l.horasMes2027)} horas
 ${l.avisos.map((a) => html`<span class="item__l">${a}</span>`)}</span>
 <span class="item__v">${l.horaExtra2027 > 0 ? html`${moeda(l.horaExtra2027)}<br><span class="mini">hora extra/mês</span>` : "—"}</span></a></li>`,
 )}</ul>
-<p class="mini">Hora extra a 50%, com reflexo no descanso remunerado e encargos. A jornada e a escala vêm do cadastro de cada funcionário; ${emp.acordo_42h ? "a empresa informou acordo coletivo para 42 horas" : "sem acordo coletivo para 42 horas informado nos dados da empresa"}. É uma estimativa para planejar: confira os valores com o seu contador.</p>
+<p class="mini">Hora extra a 50%, com reflexo no descanso remunerado e encargos. A jornada e a escala vêm do cadastro de cada funcionário; até 15/12/2027 vale o limite de 42 horas, em 5 dias de até 8h24 (liminar do STF). É uma estimativa para planejar: confira os valores com o seu contador.</p>
 <div class="acoes"><a class="botao" href="/e/${emp.id}/escalas/nova">Montar a escala 5x2</a><a class="botao botao--sec" href="/e/${emp.id}/dados">Dados da empresa</a></div>`
     : html`<div class="lista"><p class="vazio">Cadastre os funcionários para ver o impacto na sua equipe.</p></div>
 <a class="botao" href="/e/${emp.id}/funcionarios/novo">Adicionar funcionário</a>`

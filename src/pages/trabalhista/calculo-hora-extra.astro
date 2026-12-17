@@ -31,7 +31,7 @@ const perguntas = [
   titulo="Cálculo de hora extra 2026: 50%, 100% e DSR, com a nova jornada"
   descricao="Calcule hora extra a 50% e 100% com reflexo no DSR. Veja quanto ela passa a valer com o fim da escala 6x1, em dezembro de 2026 e em 2027."
   h1="Cálculo de hora extra"
-  apoio="A hora extra vale pelo menos 50% a mais que a hora normal, e o dobro em domingos e feriados não compensados. A partir de 16/12/2026, o divisor do salário cai de 220 para 210 (jornada de 42 horas, com acordo coletivo) ou 200 (sem acordo, limite de 8 horas por dia), e a hora extra fica de 5% a 10% mais cara."
+  apoio="A hora extra vale pelo menos 50% a mais que a hora normal, e o dobro em domingos e feriados não compensados. A partir de 16/12/2026, o divisor do salário cai de 220 para 210 (jornada de 42 horas) e, a partir de 16/12/2027, para 200 (40 horas). A hora extra fica cerca de 5% e depois 10% mais cara."
   categoria="trabalhista"
   caminho="/trabalhista/calculo-hora-extra/"
   nomeApp="Calculadora de hora extra 2026"
@@ -49,7 +49,6 @@ const perguntas = [
         <label><input type="radio" name="periodo" value="transicao" /> De 16/12/2026 a 15/12/2027 (42h)</label>
         <label><input type="radio" name="periodo" value="final" /> A partir de 16/12/2027 (40h)</label>
       </div>
-      <label class="marcar" id="campo-acordo" hidden><input type="checkbox" id="acordo" /> Há acordo coletivo para 42 horas</label>
     </fieldset>
     <div class="duas">
       <div class="campo">
@@ -112,13 +111,12 @@ const perguntas = [
   import { formatarBRL, lerValor } from "../../lib/dinheiro";
 
   const form = $<HTMLFormElement>("form");
-  const estado = estadoURL(form, { salario: "s", periodo: "p", acordo: "ac", h50: "h", h100: "hd", dsr: "r", uteis: "u", descanso: "ds", jornada: "j", adicionais: "ad", percentual: "pc" });
+  const estado = estadoURL(form, { salario: "s", periodo: "p", h50: "h", h100: "hd", dsr: "r", uteis: "u", descanso: "ds", jornada: "j", adicionais: "ad", percentual: "pc" });
   const periodo = () => form.querySelector<HTMLInputElement>("input[name=periodo]:checked")!.value as Periodo;
   let ultimoPeriodo: Periodo | null = null;
 
   function atualizar() {
     const p = periodo();
-    $("campo-acordo").hidden = p !== "transicao";
     // Ao trocar de período, sugere os dias úteis e de descanso típicos (6x1: 26/4; 5x2: 22/8).
     if (p !== ultimoPeriodo) {
       if (ultimoPeriodo !== null || !$<HTMLInputElement>("uteis").value) {
@@ -141,7 +139,6 @@ const perguntas = [
         adicionais: lerValor($<HTMLInputElement>("adicionais").value) || 0,
         jornadaContratual: Number($<HTMLInputElement>("jornada").value) || 44,
         periodo: p,
-        acordo42h: $<HTMLInputElement>("acordo").checked,
         horas50: h50,
         horas100: h100,
         percentual50: Number($<HTMLInputElement>("percentual").value) || 50,
@@ -150,7 +147,7 @@ const perguntas = [
       const info = [`Jornada de ${r.semanal}h por semana: o salário é dividido por ${r.divisor} horas, e a hora vale ${formatarBRL(r.valorHora)}.`];
       if (comDSR && p !== "atual")
         info.push(
-          "No 5x2, há duas leituras sobre o sábado não trabalhado: dia útil ou dia de descanso. Usamos o sábado como descanso (mais favorável ao trabalhador). Até sair uma lei ou uma decisão do TST, confirme com o sindicato da sua categoria.",
+          "Desde 16/12/2026 são dois repousos remunerados por semana (EC 141/2026): o reflexo divide pelos dias úteis e multiplica pelos repousos (domingos, sábados de folga e feriados).",
         );
       if (r.comparacao)
         info.push(`Pelas regras atuais (divisor ${r.comparacao.divisorAntes}), as mesmas horas renderiam ${formatarBRL(r.comparacao.totalAntes)}. Com a nova jornada, você recebe ${formatarBRL(r.comparacao.diferenca)} a mais.`);

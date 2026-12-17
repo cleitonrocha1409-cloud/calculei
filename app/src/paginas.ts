@@ -396,7 +396,6 @@ ${escolha("regime", "Regime tributário", REGIMES_OP, v)}
 ${escolha("uf", "Estado", [["", "Selecione"], ...UFS.map((x) => [x, x] as [string, string])], v)}
 ${campo("municipio", "Município", v, e, { dica: "(opcional)" })}
 ${campo("convencao", "Convenção coletiva ou sindicato", v, e, { dica: "(opcional)", cheia: true })}
-${marcar("acordo_42h", "Tem acordo coletivo para jornada de 42 horas (regra de transição do fim da 6x1)", v)}
 <details class="cheia"><summary>Encargos (só para Lucro Presumido ou Real)</summary><div class="grade" style="margin-top:.6rem">
 ${campo("rat", "RAT (%)", v, e, { modo: "decimal", dica: "1, 2 ou 3" })}
 ${campo("fap", "FAP", v, e, { modo: "decimal", dica: "0,50 a 2,00" })}

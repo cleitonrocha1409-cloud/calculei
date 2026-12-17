@@ -112,7 +112,16 @@ export function montarEntrada(f: FuncionarioFolha, lanc: Lancamento[], competenc
   if (f.salarioMudouNoMes) avisos.push("O salário mudou dentro do mês: o cálculo usa o valor vigente no último dia.");
   if (f.desligamento && f.desligamento <= fimMes(competencia))
     avisos.push("Desligado neste mês: calcule a rescisão no cadastro do funcionário. Depois de calculada, ele sai desta folha e o mês é pago no termo de rescisão.");
-  if (f.escala === "12x36" || f.escala === "outra") avisos.push("Escala 12x36 ou outra: o DSR sobre variáveis usa domingos e feriados.");
+  if (f.escala === "12x36" || f.escala === "outra")
+    avisos.push(competencia >= "2026-12" ? "Escala 12x36 ou outra: o DSR sobre variáveis usa domingos, sábados (a partir de 16/12/2026) e feriados; confira a convenção." : "Escala 12x36 ou outra: o DSR sobre variáveis usa domingos e feriados.");
+  if (competencia >= "2026-12") {
+    if (f.escala === "6x1") avisos.push("Escala 6x1 no cadastro: a partir de 16/12/2026 ela só vale com acordo ou convenção coletiva e duas folgas por semana na média do mês (EC 141/2026).");
+    const teto = competencia >= "2027-12" ? 40 : 42;
+    if (f.jornada_semanal > teto)
+      avisos.push(`Jornada de ${f.jornada_semanal} horas no cadastro: o limite agora é de ${teto} horas. A hora é calculada com o divisor ${teto * 5} (Decreto 13.173/2026); atualize a jornada no cadastro.`);
+    if (f.tipo_salario === "hora" && f.jornada_semanal > teto)
+      avisos.push(`Horista: com a jornada menor, o salário do mês não pode cair (EC 141/2026). Reajuste o valor da hora em ${f.jornada_semanal}/${teto} ao atualizar a jornada.`);
+  }
 
   // Adiantamento: o lançado no mês; se não houver, o percentual do cadastro (pago no dia 20).
   const lancouAdiant = lanc.some((l) => l.rubrica === "adiantamento");

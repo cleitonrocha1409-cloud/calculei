@@ -10,9 +10,25 @@ describe("calendário da folha", () => {
     expect(f).toContain("2026-11-20");
     expect(f).not.toContain("2026-02-17");
   });
-  it("novembro de 2026: 23 dias úteis e 7 de descanso no 6x1; 5x2 tira os sábados", () => {
+  it("novembro de 2026: 23 dias úteis e 7 de descanso, no 6x1 e no 5x2 (sábado compensado é dia útil)", () => {
     expect(diasDoMes("2026-11", "6x1")).toEqual({ uteis: 23, descanso: 7, total: 30 });
-    expect(diasDoMes("2026-11", "5x2").uteis).toBe(19);
+    expect(diasDoMes("2026-11", "5x2")).toEqual({ uteis: 23, descanso: 7, total: 30 });
+  });
+  it("a partir de 16/12/2026 o sábado é repouso remunerado (EC 141): dezembro e janeiro", () => {
+    // Dez/2026: domingos 6, 13, 20, 27; sábados depois de 16/12: 19 e 26; feriado 25/12 → 7 repousos, 24 úteis.
+    expect(diasDoMes("2026-12", "5x2")).toEqual({ uteis: 24, descanso: 7, total: 31 });
+    // Jan/2027: 5 sábados, 5 domingos, 1º/01 (sexta) → 11 repousos, 20 úteis.
+    expect(diasDoMes("2027-01", "6x1")).toEqual({ uteis: 20, descanso: 11, total: 31 });
+  });
+  it("divisor pela competência: 220 até nov/2026, 210 em dez/2026 e 2027, 200 em dez/2027", () => {
+    const vh = (c: string) => calcularHolerite({ competencia: c, salarioBase: 2100, jornadaSemanal: 44, escala: "5x2", horasExtras50: 10 }).linhas.find((l) => l.codigo === "010")!.vencimento!;
+    expect(vh("2026-11")).toBeCloseTo((2100 / 220) * 1.5 * 10, 2);
+    expect(vh("2026-12")).toBeCloseTo((2100 / 210) * 1.5 * 10, 2);
+    expect(vh("2027-06")).toBeCloseTo((2100 / 210) * 1.5 * 10, 2);
+    expect(vh("2027-12")).toBeCloseTo((2100 / 200) * 1.5 * 10, 2);
+    // Contrato de 40h já usa 200 em qualquer competência.
+    const v40 = calcularHolerite({ competencia: "2026-11", salarioBase: 2000, jornadaSemanal: 40, escala: "5x2", horasExtras50: 10 }).linhas.find((l) => l.codigo === "010")!.vencimento!;
+    expect(v40).toBeCloseTo(150, 2);
   });
 });
 

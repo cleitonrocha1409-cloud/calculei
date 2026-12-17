@@ -5,7 +5,7 @@ import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
 import { guiaPorSlug } from "../../data/guias";
 const g = guiaPorSlug("hora-extra-do-funcionario");
 const perguntas = [
-  { p: "Qual o divisor de horas com a jornada de 42 horas?", r: "210 horas por mês (42 × 5), quando há acordo ou convenção coletiva para trabalhar 8h24 por dia. Sem acordo, a jornada fica em 40 horas e o divisor é 200. Com 44 horas, o divisor era 220." },
+  { p: "Qual o divisor de horas com a jornada de 42 horas?", r: "210 horas por mês (42 × 5), de 16/12/2026 a 15/12/2027 (Decreto 13.173/2026). As 42 horas podem ser feitas em 5 dias de até 8h24, mesmo sem acordo coletivo (liminar do STF de 12/11/2026). Com 44 horas, o divisor era 220; com 40 horas, a partir de 16/12/2027, é 200." },
   { p: "Quantas horas extras o funcionário pode fazer por dia?", r: "No máximo 2 horas extras por dia (CLT, art. 59). Acima disso, só em casos de força maior ou serviços inadiáveis, que precisam ser justificados." },
   { p: "Hora extra no domingo ou feriado é 100%?", r: "Quando o funcionário trabalha no dia de descanso ou no feriado e não recebe outra folga em troca, a hora é paga em dobro (adicional de 100%). Muitas convenções coletivas trazem percentuais maiores." },
   { p: "Posso compensar em vez de pagar a hora extra?", r: "Sim, com banco de horas: por acordo individual escrito, a compensação deve ocorrer em até 6 meses; por acordo ou convenção coletiva, em até 1 ano. Compensação dentro do mesmo mês pode ser combinada por acordo individual." },
@@ -26,12 +26,12 @@ const perguntas = [
       <tbody>
         <tr><td>44 horas (até 15/12/2026)</td><td class="n">220</td><td class="n">R$ 10,00</td></tr>
         <tr><td>42 horas, com acordo ou convenção (16/12/2026 a 15/12/2027)</td><td class="n">210</td><td class="n">R$ 10,48</td></tr>
-        <tr><td>40 horas (sem acordo já em 16/12/2026; para todos em 16/12/2027)</td><td class="n">200</td><td class="n">R$ 11,00</td></tr>
+        <tr><td>40 horas (a partir de 16/12/2027)</td><td class="n">200</td><td class="n">R$ 11,00</td></tr>
       </tbody>
     </table>
   </div>
   <p>
-    Sem acordo ou convenção coletiva, o limite de 8 horas por dia em 5 dias leva a jornada a 40 horas já em 16/12/2026, e o divisor passa a ser 200. Some ao salário os adicionais fixos, como periculosidade
+    Na transição, a liminar do STF de 12/11/2026 permite fazer as 42 horas em 5 dias de até 8h24, mesmo sem acordo coletivo: o divisor é 210 (Decreto 13.173/2026). Some ao salário os adicionais fixos, como periculosidade
     e insalubridade, antes de dividir.
   </p>
 

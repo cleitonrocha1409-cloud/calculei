@@ -31,9 +31,9 @@ describe("simulador da transição da 6x1", () => {
     expect(encargosDaEmpresa(simples)).toBeCloseTo((1 + 1 / 12 + 4 / 36) * 1.08 - 1, 6);
   });
 
-  it("sem acordo, 44h vira 40h já em dezembro de 2026", () => {
+  it("sem acordo coletivo, 42h na transição (liminar do STF) e 40h no fim", () => {
     const r = simularTransicao(simples, [f("1")]);
-    expect(r.linhas[0]).toMatchObject({ jornada2026: 40, jornada2027: 40, valorHoraHoje: 10, valorHora2027: 11 });
+    expect(r.linhas[0]).toMatchObject({ jornada2026: 42, jornada2027: 40, valorHoraHoje: 10, valorHora2027: 11 });
     expect(r.linhas[0].horasMes2027).toBeCloseTo((4 * 52) / 12, 1);
     expect(r.transicao.afetados).toBe(1);
     expect(r.linhas[0].avisos.join(" ")).toContain("2 folgas");

@@ -24,7 +24,7 @@ export const PROFISSOES: Profissao[] = [
     descricao: "Como fica a escala do comerciário com o fim da 6x1: duas folgas por semana a partir de 16/12/2026, domingos, jornada de 42h e 40h e quanto a sua hora passa a valer.",
     h1: "Fim da escala 6x1 no comércio",
     resposta:
-      "No comércio, a escala 6x1 deixa de ser permitida em 16/12/2026: o comerciário passa a ter duas folgas por semana, com jornada de até 42 horas (40 horas sem acordo coletivo) e de 40 horas a partir de 16/12/2027, sem redução de salário.",
+      "No comércio, a escala 6x1 deixa de ser permitida em 16/12/2026: o comerciário passa a ter duas folgas por semana, com jornada de até 42 horas e de 40 horas a partir de 16/12/2027, sem redução de salário.",
     escala: "6x1",
     salarioExemplo: 2200,
     secoes: [
@@ -56,7 +56,7 @@ export const PROFISSOES: Profissao[] = [
     descricao: "Operador de caixa, repositor e açougueiro: como fica a escala no supermercado com o fim da 6x1, as duas folgas, os domingos e o valor da hora a partir de dezembro de 2026.",
     h1: "Fim da escala 6x1 no supermercado",
     resposta:
-      "No supermercado, quem trabalha em 6x1 passa a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas (40 sem acordo coletivo) e de 40 horas a partir de 16/12/2027; o salário não pode ser reduzido.",
+      "No supermercado, quem trabalha em 6x1 passa a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas e de 40 horas a partir de 16/12/2027; o salário não pode ser reduzido.",
     escala: "6x1",
     salarioExemplo: 2100,
     secoes: [
@@ -81,7 +81,7 @@ export const PROFISSOES: Profissao[] = [
     descricao: "Como fica a escala de garçons, cozinheiros e atendentes com o fim da 6x1: duas folgas por semana, fins de semana, gorjeta e valor da hora a partir de dezembro de 2026.",
     h1: "Fim da escala 6x1 em bares e restaurantes",
     resposta:
-      "Em bares e restaurantes, garçons, cozinheiros e atendentes em 6x1 passam a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas (40 sem acordo coletivo) e de 40 horas em 16/12/2027, sem redução de salário nem da gorjeta.",
+      "Em bares e restaurantes, garçons, cozinheiros e atendentes em 6x1 passam a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas e de 40 horas em 16/12/2027, sem redução de salário nem da gorjeta.",
     escala: "6x1",
     salarioExemplo: 2000,
     secoes: [
@@ -112,7 +112,7 @@ export const PROFISSOES: Profissao[] = [
     descricao: "No posto em 6x1, o frentista passa a ter duas folgas por semana a partir de 16/12/2026, sem redução de salário, e os 30% de periculosidade continuam. Veja a escala e o valor da sua hora.",
     h1: "Fim da escala 6x1 para frentista",
     resposta:
-      "O frentista que trabalha em 6x1 passa a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas (40 sem acordo coletivo) e de 40 horas em 16/12/2027; o salário e o adicional de periculosidade de 30% continuam.",
+      "O frentista que trabalha em 6x1 passa a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas e de 40 horas em 16/12/2027; o salário e o adicional de periculosidade de 30% continuam.",
     escala: "6x1",
     salarioExemplo: 2300,
     secoes: [
@@ -137,7 +137,7 @@ export const PROFISSOES: Profissao[] = [
     descricao: "Como fica a jornada da empregada doméstica e do cuidador com o fim da 6x1: duas folgas por semana, 42h e 40h, valor da hora e o que muda para quem contrata.",
     h1: "Fim da escala 6x1 para empregada doméstica",
     resposta:
-      "A empregada doméstica com carteira assinada também passa a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas (40 sem acordo coletivo) e de 40 horas em 16/12/2027, sem redução de salário; a diarista não é afetada.",
+      "A empregada doméstica com carteira assinada também passa a ter duas folgas por semana a partir de 16/12/2026, com jornada de até 42 horas e de 40 horas em 16/12/2027, sem redução de salário; a diarista não é afetada.",
     escala: "6x1",
     salarioExemplo: 1800,
     secoes: [
@@ -169,7 +169,7 @@ export const PROFISSOES: Profissao[] = [
     descricao: "Sim, a 12x36 continua. Técnicos e auxiliares em 6x1 ganham duas folgas a partir de 16/12/2026 e chegam a 40 horas em 2027, sem redução do piso. Calcule o novo valor da sua hora.",
     h1: "Fim da escala 6x1 na enfermagem",
     resposta:
-      "Na enfermagem, a escala 12x36 continua permitida com o fim da 6x1, mas os contratos de 44 horas em clínicas e ambulatórios passam a ter duas folgas e no máximo 42 horas em 16/12/2026 (40 sem acordo coletivo) e 40 horas em 16/12/2027, sem redução do salário nem do piso.",
+      "Na enfermagem, a escala 12x36 continua permitida com o fim da 6x1, mas os contratos de 44 horas em clínicas e ambulatórios passam a ter duas folgas e no máximo 42 horas em 16/12/2026 e 40 horas em 16/12/2027, sem redução do salário nem do piso.",
     escala: "12x36",
     salarioExemplo: 3000,
     secoes: [
@@ -182,7 +182,7 @@ export const PROFISSOES: Profissao[] = [
       {
         h2: "Contratos de 44 horas e 6x1",
         paragrafos: [
-          "Técnicos e auxiliares em clínicas, consultórios e ambulatórios que trabalham 44 horas em 6x1 seguem a regra geral: duas folgas por semana a partir de 16/12/2026 e jornada de 42 horas (40 sem acordo coletivo), caindo para 40 horas em 16/12/2027.",
+          "Técnicos e auxiliares em clínicas, consultórios e ambulatórios que trabalham 44 horas em 6x1 seguem a regra geral: duas folgas por semana a partir de 16/12/2026 e jornada de 42 horas, caindo para 40 horas em 16/12/2027.",
           "A emenda proíbe reduzir o salário e os pisos salariais por causa da nova jornada, o que inclui o piso nacional da enfermagem (Lei 14.434/2022).",
         ],
       },
