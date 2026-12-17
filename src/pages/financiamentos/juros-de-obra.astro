@@ -1,0 +1,195 @@
+---
+import CalcPagina from "../../components/CalcPagina.astro";
+
+const perguntas = [
+  {
+    p: "O que são juros de obra?",
+    r: "É o encargo mensal que quem compra um imóvel na planta com financiamento paga ao banco enquanto o prédio está sendo construído. Também é chamado de taxa de evolução de obra. Ele cobre juros, atualização pela TR, seguros e tarifa sobre o dinheiro que o banco já repassou à construtora.",
+  },
+  {
+    p: "Juros de obra abatem a dívida?",
+    r: "Não. Durante a obra você paga só os encargos sobre o valor já liberado. A dívida começa a cair quando a obra termina e o contrato entra na fase de amortização, com as parcelas do SAC ou da Price.",
+  },
+  {
+    p: "Por que o valor aumenta todo mês?",
+    r: "Porque o banco libera o dinheiro à construtora conforme a obra avança. Quanto mais pronta a obra, maior o saldo liberado e maiores os juros. No último mês da obra, você já paga juros sobre quase todo o valor financiado.",
+  },
+  {
+    p: "Como a Caixa calcula os juros de obra?",
+    r: "Sobre o saldo liberado no mês, primeiro aplica a TR (atualização). Depois calcula os juros sobre o saldo atualizado, dividindo a taxa nominal anual por 12. Somam-se os seguros MIP e DFI e a tarifa de administração, quando houver. É a conta que esta calculadora faz.",
+  },
+  {
+    p: "E se a obra atrasar?",
+    r: "Enquanto o imóvel não é entregue e o contrato não entra em amortização, os juros de obra continuam sendo cobrados, já sobre quase todo o valor. Informe os meses de atraso para ver quanto isso custa. O contrato de compra com a construtora pode prever multa por atraso além do prazo de tolerância; confira o seu.",
+  },
+  {
+    p: "Onde vejo o percentual da obra e a TR?",
+    r: "O percentual de obra executada aparece no extrato ou no aplicativo do banco e nos relatórios da construtora. A TR é divulgada pelo Banco Central; em 2026 ficou entre cerca de 0,12% e 0,17% ao mês.",
+  },
+];
+---
+
+<CalcPagina
+  titulo="Simulador de juros de obra (taxa de evolução de obra)"
+  descricao="Calcule os juros de obra do imóvel na planta mês a mês: juros, TR, seguros e tarifa sobre o valor liberado, o total da fase de obra e o custo de um atraso na entrega."
+  h1="Juros de obra"
+  apoio="Quem compra na planta paga juros de obra enquanto o prédio sobe: juros e TR sobre o dinheiro que o banco já liberou à construtora, mais seguros e tarifa. Veja quanto paga em cada mês e no total."
+  categoria="financiamentos"
+  caminho="/financiamentos/juros-de-obra/"
+  nomeApp="Simulador de juros de obra"
+  perguntas={perguntas}
+>
+  <Fragment slot="form">
+    <div class="campo">
+      <label for="valor">Valor financiado</label>
+      <div class="moeda"><span aria-hidden="true">R$</span><input id="valor" inputmode="decimal" autocomplete="off" placeholder="250.000,00" /></div>
+    </div>
+    <div class="duas">
+      <div class="campo">
+        <label for="juros">Juros ao ano (%)</label>
+        <input id="juros" inputmode="decimal" autocomplete="off" placeholder="10,5" />
+      </div>
+      <div class="campo">
+        <label for="meses">Meses de obra</label>
+        <input id="meses" type="number" min="1" max="72" inputmode="numeric" value="24" />
+      </div>
+    </div>
+    <div class="duas">
+      <div class="campo">
+        <label for="inicial">Obra já feita na assinatura (%)</label>
+        <input id="inicial" inputmode="decimal" autocomplete="off" value="0" />
+      </div>
+      <div class="campo">
+        <label for="curva">Ritmo da obra</label>
+        <select id="curva">
+          <option value="linear">Constante</option>
+          <option value="s">Lento no começo e no fim</option>
+        </select>
+      </div>
+    </div>
+    <details class="mais">
+      <summary>Mais opções: TR, seguros, tarifa e atraso</summary>
+      <div class="duas">
+        <div class="campo">
+          <label for="tr">TR ao mês (%)</label>
+          <input id="tr" inputmode="decimal" autocomplete="off" value="0,15" />
+        </div>
+        <div class="campo">
+          <label for="atraso">Meses de atraso na entrega</label>
+          <input id="atraso" type="number" min="0" max="36" inputmode="numeric" value="0" />
+        </div>
+      </div>
+      <div class="duas">
+        <div class="campo">
+          <label for="seguros">Seguros MIP + DFI por mês</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="seguros" inputmode="decimal" autocomplete="off" placeholder="0,00" /></div>
+        </div>
+        <div class="campo">
+          <label for="tarifa">Tarifa de administração</label>
+          <div class="moeda"><span aria-hidden="true">R$</span><input id="tarifa" inputmode="decimal" autocomplete="off" value="25,00" /></div>
+        </div>
+      </div>
+    </details>
+  </Fragment>
+
+  <Fragment slot="conteudo">
+    <h2>Como os juros de obra são calculados</h2>
+    <p>
+      No financiamento na planta, o banco não paga a construtora de uma vez: libera o dinheiro aos poucos, conforme a obra avança. Você paga encargos só sobre o que já foi liberado. A cada mês, o saldo
+      liberado é atualizado pela TR, e os juros são calculados sobre o saldo atualizado, com a taxa nominal anual dividida por 12. Somam-se os seguros obrigatórios (MIP, de morte e invalidez, e DFI, de
+      danos ao imóvel) e a tarifa de administração, quando o contrato prevê.
+    </p>
+    <h3>O ritmo da obra muda o total</h3>
+    <p>
+      "Constante" supõe que a obra avança o mesmo tanto todo mês. "Lento no começo e no fim" segue o ritmo mais comum de um prédio: fundação devagar, estrutura e alvenaria rápidas, acabamento devagar.
+      Se a obra já estava adiantada quando você assinou, informe o percentual executado: o banco libera essa parte logo na assinatura.
+    </p>
+    <h3>Depois da obra</h3>
+    <p>
+      Com o imóvel entregue e o habite-se averbado, o contrato passa para a fase de amortização e as parcelas começam a abater a dívida. Para simular essa fase, use o
+      <a href="/financiamentos/financiamento-imobiliario/">simulador de financiamento imobiliário</a>.
+    </p>
+  </Fragment>
+</CalcPagina>
+
+<script>
+  import { $, destaqueHTML, infoHTML, ligarAcoes, mostrar, parHTML, rodapeHTML, tabelaHTML, topoHTML, estadoURL } from "../../lib/ui/calc-ui";
+  import { calcularJurosObra, ErroJurosObra, type Curva } from "../../lib/financeiro/juros-de-obra";
+  import { formatarBRL, lerValor } from "../../lib/dinheiro";
+
+  const form = $<HTMLFormElement>("form");
+  const estado = estadoURL(form, { valor: "v", juros: "j", meses: "m", inicial: "i", curva: "c", tr: "t", atraso: "a", seguros: "s", tarifa: "f" });
+  const pct = (x: number, casas = 0) => `${(x * 100).toFixed(casas).replace(".", ",")}%`;
+  const num = (id: string) => lerValor($<HTMLInputElement>(id).value);
+
+  function atualizar() {
+    estado.salvar();
+    const valor = num("valor");
+    const juros = num("juros");
+    if (!(valor > 0) || !(juros > 0)) return mostrar(null, { vazio: "Informe o valor financiado e a taxa de juros ao ano." });
+    const mesesObra = Number($<HTMLInputElement>("meses").value) || 0;
+    const atraso = Number($<HTMLInputElement>("atraso").value) || 0;
+    try {
+      const r = calcularJurosObra({
+        valorFinanciado: valor,
+        jurosAnual: juros / 100,
+        mesesObra,
+        liberadoInicial: (num("inicial") || 0) / 100,
+        curva: $<HTMLSelectElement>("curva").value as Curva,
+        trMensal: (num("tr") || 0) / 100,
+        seguros: num("seguros") || 0,
+        tarifa: num("tarifa") || 0,
+        mesesAtraso: atraso,
+      });
+      const linhas = r.meses.map((x) => [
+        x.atraso ? `${x.mes} (atraso)` : String(x.mes),
+        pct(x.percentual),
+        formatarBRL(x.saldo),
+        formatarBRL(x.juros + x.atualizacao),
+        formatarBRL(x.total),
+      ]);
+      const alertas: string[] = [];
+      if (atraso > 0) alertas.push(`${atraso} ${atraso === 1 ? "mês" : "meses"} de atraso custam ${formatarBRL(r.custoAtraso)} a mais em juros de obra, sem abater nada da dívida.`);
+      const html =
+        topoHTML("Juros de obra", `${formatarBRL(valor)} financiados, ${mesesObra} meses de obra, ${pct(r.taxaMensal, 3)} ao mês`) +
+        destaqueHTML("Total na fase de obra", r.total) +
+        parHTML("1º mês", formatarBRL(r.primeira)) +
+        parHTML("Último mês da obra", formatarBRL(r.ultima)) +
+        parHTML("Média por mês", formatarBRL(r.media)) +
+        parHTML("Juros", formatarBRL(r.totalJuros)) +
+        parHTML("Atualização pela TR", formatarBRL(r.totalAtualizacao)) +
+        (r.totalOutros > 0 ? parHTML("Seguros e tarifa", formatarBRL(r.totalOutros)) : "") +
+        (atraso > 0 ? parHTML("Custo do atraso", formatarBRL(r.custoAtraso)) : "") +
+        `<details class="ano-a-ano"><summary>Ver mês a mês</summary>${tabelaHTML(["Mês", "Obra", "Liberado", "Juros + TR", "Total"], linhas)}</details>` +
+        infoHTML(
+          [
+            "Os juros de obra não abatem a dívida: o saldo devedor começa a cair só depois da entrega, na fase de amortização.",
+            `No último mês da obra, o encargo é de ${formatarBRL(r.ultima)}. Depois da entrega, entra a parcela do financiamento (SAC ou Price).`,
+          ],
+          alertas,
+        ) +
+        rodapeHTML("Regra da Caixa: TR sobre o saldo liberado e juros nominais (taxa anual ÷ 12) sobre o saldo atualizado. A liberação real segue a medição da obra; a TR muda todo mês.");
+      mostrar(html, {
+        barra: { rotulo: "Total na obra", valor: r.total },
+        compartilhar: {
+          titulo: "Simulei os juros de obra",
+          detalhe: `${formatarBRL(valor)} em ${mesesObra} meses de obra`,
+          itens: [
+            { rotulo: "Total na fase de obra", valor: r.total },
+            { rotulo: "1º mês", valor: r.primeira },
+            { rotulo: "Último mês", valor: r.ultima },
+          ],
+        },
+      });
+    } catch (err) {
+      mostrar(null, { erro: err instanceof ErroJurosObra ? err.message : "Não foi possível calcular com esses dados." });
+    }
+  }
+
+  form.addEventListener("input", atualizar);
+  form.addEventListener("change", atualizar);
+  form.addEventListener("submit", (e) => e.preventDefault());
+  ligarAcoes();
+  estado.ler();
+  atualizar();
+</script>
