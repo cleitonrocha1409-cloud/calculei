@@ -65,7 +65,7 @@ export function validarInscricao(d) {
   if (d.funcionarios && !FAIXAS.includes(d.funcionarios)) return { erro: "Escolha o número de funcionários." };
   if (d.consentimento !== true) return { erro: "Marque a autorização para avisarmos você." };
   const interesses = Array.isArray(d.interesses) ? d.interesses.filter((i) => INTERESSES.includes(i)) : [];
-  const origem = typeof d.origem === "string" && d.origem.startsWith("/") ? d.origem.slice(0, 120) : null;
+  const origem = typeof d.origem === "string" && d.origem.startsWith("/") ? d.origem.slice(0, 250) : null;
   return { dados: { nome, email, whatsapp: whatsapp || null, perfil: d.perfil || "nao-informado", funcionarios: d.funcionarios || null, interesses: interesses.join(","), origem } };
 }
 
@@ -175,6 +175,56 @@ function local(request) {
   });
 }
 
+// Contagem própria de audiência, sem cookies e sem identificar ninguém: o navegador manda o evento
+// (página, canal de entrada e um detalhe curto) e o worker soma 1 no total do dia. Não grava IP nem ID.
+export const EVENTOS_METRICA = new Set([
+  "entrada", "pagina", "gerar_documento", "calculo", "lista_espera", "lista_espera_perfil", "lista_espera_porte",
+  "perfil_calculadora", "guia_6x1_download", "compartilhar", "lembrete_agenda", "pos_impressao_guia",
+]);
+const CANAL_METRICA = /^(anuncio-google|meta|busca-google|busca-outros|ia|social|link|direto|utm-[a-z0-9_.-]{1,30})$/;
+const ROBO = /bot|crawl|spider|slurp|headless|lighthouse|preview|python|curl|wget|httpclient/i;
+
+/** Valida e limpa um evento de métrica. Devolve null quando deve ser ignorado. */
+export function limparMetrica(corpo, agora = Date.now()) {
+  const e = String(corpo?.e ?? "");
+  if (!EVENTOS_METRICA.has(e)) return null;
+  let p = String(corpo?.p ?? "/").toLowerCase().split(/[?#]/)[0].slice(0, 120);
+  if (!p.startsWith("/")) p = "/";
+  if (!p.endsWith("/") && !/\.[a-z0-9]+$/.test(p)) p += "/";
+  const c = String(corpo?.c ?? "");
+  const canal = CANAL_METRICA.test(c) ? c : "outro";
+  const detalhe = String(corpo?.d ?? "").toLowerCase().replace(/[^a-z0-9 _.+-]+/g, "").replace(/\s+/g, " ").trim().slice(0, e === "entrada" ? 60 : 40);
+  // Dia no horário de Brasília (UTC-3).
+  const dia = new Date(agora - 3 * 3600e3).toISOString().slice(0, 10);
+  return { dia, evento: e, pagina: p, canal, detalhe };
+}
+
+async function metrica(request, env, ctx) {
+  const vazio = new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  if (request.method !== "POST") return new Response(null, { status: 405 });
+  const origin = request.headers.get("origin");
+  if (!env.LISTA || ROBO.test(request.headers.get("user-agent") ?? "")) return vazio;
+  if (origin && new URL(origin).hostname !== new URL(request.url).hostname) return vazio;
+  let corpo;
+  try {
+    corpo = JSON.parse((await request.text()).slice(0, 1000));
+  } catch {
+    return vazio;
+  }
+  const m = limparMetrica(corpo);
+  if (!m) return vazio;
+  ctx.waitUntil(
+    env.LISTA.prepare(
+      `INSERT INTO metricas (dia, evento, pagina, canal, detalhe, n) VALUES (?, ?, ?, ?, ?, 1)
+       ON CONFLICT(dia, evento, pagina, canal, detalhe) DO UPDATE SET n = n + 1`,
+    )
+      .bind(m.dia, m.evento, m.pagina, m.canal, m.detalhe)
+      .run()
+      .catch(() => {}),
+  );
+  return vazio;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -185,6 +235,7 @@ export default {
     }
     if (url.pathname === "/api/indices" || url.pathname === "/api/indices/") return indices(request, ctx);
     if (url.pathname === "/api/local") return local(request);
+    if (url.pathname === "/api/m") return metrica(request, env, ctx);
     if (url.pathname === "/api/lista-espera") return listaEspera(request, env);
     if (url.pathname === "/api/lista-espera/sair") return sairDaLista(request, env);
     if (url.pathname === "/api/lista-espera/resposta") return respostaPorEmail(request, env);

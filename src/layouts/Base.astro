@@ -79,6 +79,53 @@ const tituloCompleto = Astro.url.pathname === "/" ? `${SITE.nome}: calculadoras 
         window.fbq("track", "PageView");
       };
       if (escolha === "aceito") window.ligarPixel();
+
+      // Contagem própria, sem cookies e sem identificar ninguém: soma visitas por página, o canal de entrada
+      // (anúncio, busca, IA, direto...) e os eventos do site. A sessão do navegador só guarda o canal e o termo do anúncio.
+      (function () {
+        var K = "ced-canal", KW = "ced-kw";
+        var limpa = function (v, n) {
+          return String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 _.+-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n || 40);
+        };
+        var ler = function (k) { try { return sessionStorage.getItem(k) || ""; } catch (x) { return ""; } };
+        var envia = function (e, d) {
+          try {
+            var corpo = JSON.stringify({ e: e, p: location.pathname, c: ler(K) || "direto", d: d ? limpa(d, e === "entrada" ? 60 : 40) : "" });
+            if (navigator.sendBeacon) navigator.sendBeacon("/api/m", corpo);
+            else fetch("/api/m", { method: "POST", body: corpo, keepalive: true });
+          } catch (x) {}
+        };
+        window.medirProprio = envia;
+        if (!ler(K)) {
+          var q = new URLSearchParams(location.search), r = "", src = limpa(q.get("utm_source"), 30), canal;
+          try { r = document.referrer ? new URL(document.referrer).hostname : ""; } catch (x) {}
+          if (q.has("kw") || q.has("gclid") || q.has("gbraid") || q.has("wbraid") || (src === "google" && q.get("utm_medium") === "cpc")) canal = "anuncio-google";
+          else if (q.has("fbclid") || /^(facebook|instagram|meta|fb|ig)$/.test(src)) canal = "meta";
+          else if (src) canal = "utm-" + src.replace(/ /g, "-");
+          else if (/chatgpt\.|openai\.|perplexity\.|gemini\.google|copilot\.|claude\.ai|meta\.ai|grok\./.test(r)) canal = "ia";
+          else if (/(^|\.)google\./.test(r)) canal = "busca-google";
+          else if (/bing\.|duckduckgo\.|yahoo\.|ecosia\.|brave\./.test(r)) canal = "busca-outros";
+          else if (/facebook\.|instagram\.|whatsapp\.|linkedin\.|youtube\.|tiktok\.|(^|\.)t\.co$|twitter\.|(^|\.)x\.com$/.test(r)) canal = "social";
+          else if (r && r !== location.hostname) canal = "link";
+          else canal = "direto";
+          try {
+            sessionStorage.setItem(K, canal);
+            if (q.get("kw")) sessionStorage.setItem(KW, limpa(q.get("kw"), 60));
+          } catch (x) {}
+          // Navegação vinda do próprio site em aba nova não é uma visita nova.
+          if (r !== location.hostname) envia("entrada", canal === "anuncio-google" ? q.get("kw") : "");
+        }
+        envia("pagina");
+        // Os eventos que o site já manda ao Analytics também entram na contagem própria (com um detalhe curto).
+        var detalhe = { gerar_documento: "tipo", lista_espera: "onde", lista_espera_perfil: "perfil", lista_espera_porte: "porte", perfil_calculadora: "perfil",
+          calculo: "", guia_6x1_download: "", compartilhar: "", lembrete_agenda: "", pos_impressao_guia: "" };
+        var g = window.gtag;
+        window.gtag = function () {
+          var a = arguments;
+          if (a[0] === "event" && Object.prototype.hasOwnProperty.call(detalhe, a[1])) envia(a[1], detalhe[a[1]] ? (a[2] || {})[detalhe[a[1]]] : "");
+          return g.apply(this, a);
+        };
+      })();
     </script>
   </head>
   <body>

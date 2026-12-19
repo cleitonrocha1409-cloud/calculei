@@ -12,7 +12,7 @@ function capturarFonte() {
   try {
     if (sessionStorage.getItem(FONTE)) return;
     const q = new URLSearchParams(location.search);
-    const partes = [q.get("utm_source") ?? (q.has("gclid") || q.has("gbraid") || q.has("wbraid") ? "google" : ""), q.get("utm_campaign") ?? ""]
+    const partes = [q.get("utm_source") ?? (q.has("gclid") || q.has("gbraid") || q.has("wbraid") || q.has("kw") ? "google" : ""), q.get("utm_campaign") ?? ""]
       .map((p) => p.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 30))
       .filter(Boolean);
     if (partes.length) sessionStorage.setItem(FONTE, partes.join("-"));
@@ -34,7 +34,17 @@ function origemAtual(): string {
   try {
     fonte = sessionStorage.getItem(FONTE) ?? "";
   } catch {}
-  return fonte ? `${location.pathname}?f=${fonte}` : location.pathname;
+  let kw = "";
+  let canal = "";
+  try {
+    kw = sessionStorage.getItem("ced-kw") ?? "";
+    canal = sessionStorage.getItem("ced-canal") ?? "";
+  } catch {}
+  const q = new URLSearchParams();
+  if (fonte) q.set("f", fonte);
+  if (canal) q.set("c", canal);
+  if (kw) q.set("kw", kw);
+  return q.toString() ? `${location.pathname}?${q}` : location.pathname;
 }
 
 export function jaInscrito(): boolean {

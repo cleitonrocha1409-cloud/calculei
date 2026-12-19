@@ -18,7 +18,7 @@ export function medir(evento: string, params: Record<string, string | number> = 
 
 // Marcas de campanha (anúncios, UTMs). Ficam na URL quando a calculadora reescreve o endereço,
 // para o Analytics atribuir a visita ao anúncio certo; saem do link que a pessoa compartilha.
-const CAMPANHA = /^(utm_[a-z_]+|gclid|gbraid|wbraid|gad_source|gad_campaignid|fbclid|msclkid)$/;
+const CAMPANHA = /^(utm_[a-z_]+|gclid|gbraid|wbraid|gad_source|gad_campaignid|fbclid|msclkid|kw|mt)$/;
 
 /** Junta às chaves da calculadora as marcas de campanha que vieram no endereço. */
 export function comCampanha(p: URLSearchParams): URLSearchParams {
