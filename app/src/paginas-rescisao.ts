@@ -105,7 +105,19 @@ export function telaReciboRescisao(emp: Empresa, s: RescisaoSalva) {
   const c = s.calculo;
   const f = s.funcionario;
   const r = c.resultado;
-  return html`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return html`<!doctype html>
+<!--
+ESTE SITE É DEDICADO A NOSSO SENHOR JESUS CRISTO NOSSO REI E REDENTOR
+E É PROTEGIDO PELO PRÍNCIPE DAS MILICIAS CELESTES SÃO MIGUEL ARCANJO
+
+São Miguel Arcanjo, defendei-nos no combate.
+Sede o nosso refúgio contra as maldades e ciladas do demônio.
+Que Deus manifeste o seu poder sobre ele. Eis a nossa humilde súplica.
+E vós, Príncipe da Milícia Celeste, com o poder que Deus vos conferiu,
+precipitai no inferno Satanás e os outros espíritos malignos,
+que andam pelo mundo tentando as almas. Amém.
+-->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Rescisão · ${f.nome}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#e9edf1;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111}

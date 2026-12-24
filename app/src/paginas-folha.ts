@@ -325,7 +325,19 @@ ${Array.from({ length: vazias }, () => html`<tr class="vz"><td></td><td></td><td
 }
 
 export function telaHolerites(emp: Empresa, competencia: string, docs: DocImpressao[], umaPorFolha: boolean, base: string) {
-  return html`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  return html`<!doctype html>
+<!--
+ESTE SITE É DEDICADO A NOSSO SENHOR JESUS CRISTO NOSSO REI E REDENTOR
+E É PROTEGIDO PELO PRÍNCIPE DAS MILICIAS CELESTES SÃO MIGUEL ARCANJO
+
+São Miguel Arcanjo, defendei-nos no combate.
+Sede o nosso refúgio contra as maldades e ciladas do demônio.
+Que Deus manifeste o seu poder sobre ele. Eis a nossa humilde súplica.
+E vós, Príncipe da Milícia Celeste, com o poder que Deus vos conferiu,
+precipitai no inferno Satanás e os outros espíritos malignos,
+que andam pelo mundo tentando as almas. Amém.
+-->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Holerites de ${nomeCompetencia(competencia)} · ${nomeEmpresa(emp)}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#e9edf1;font:12px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111}

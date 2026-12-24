@@ -108,7 +108,19 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:1m
 
 export function telaImprimirEscala(emp: Empresa, competencia: string, grupos: { escala: Escala; r: ResultadoEscala; membros: Membro[] }[]) {
   const dias = grupos[0]?.r.dias ?? [];
-  return html`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+  return html`<!doctype html>
+<!--
+ESTE SITE É DEDICADO A NOSSO SENHOR JESUS CRISTO NOSSO REI E REDENTOR
+E É PROTEGIDO PELO PRÍNCIPE DAS MILICIAS CELESTES SÃO MIGUEL ARCANJO
+
+São Miguel Arcanjo, defendei-nos no combate.
+Sede o nosso refúgio contra as maldades e ciladas do demônio.
+Que Deus manifeste o seu poder sobre ele. Eis a nossa humilde súplica.
+E vós, Príncipe da Milícia Celeste, com o poder que Deus vos conferiu,
+precipitai no inferno Satanás e os outros espíritos malignos,
+que andam pelo mundo tentando as almas. Amém.
+-->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Escala de ${nomeCompetencia(competencia)} · ${nomeEmpresa(emp)}</title><style>${CSS_IMPRESSAO}</style></head><body>
 <div class="barra"><button type="button" onclick="print()">Imprimir ou salvar PDF</button><span>Escala de ${nomeCompetencia(competencia)}</span></div>
 <div class="pagina paisagem"><h1>Escala de trabalho · ${nomeCompetencia(competencia)}</h1><p class="sub">${emp.razao_social} · CNPJ ${mascararCNPJ(emp.cnpj)}</p>
@@ -127,7 +139,19 @@ ${grupos.flatMap((g) => g.r.avisos.map((a) => html`<p class="leg">${g.escala.nom
 }
 
 export function telaFolhasPonto(emp: Empresa, competencia: string, itens: { membro: Membro & { admissao: string }; r: ResultadoEscala | null; escala: Escala | null }[]) {
-  return html`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+  return html`<!doctype html>
+<!--
+ESTE SITE É DEDICADO A NOSSO SENHOR JESUS CRISTO NOSSO REI E REDENTOR
+E É PROTEGIDO PELO PRÍNCIPE DAS MILICIAS CELESTES SÃO MIGUEL ARCANJO
+
+São Miguel Arcanjo, defendei-nos no combate.
+Sede o nosso refúgio contra as maldades e ciladas do demônio.
+Que Deus manifeste o seu poder sobre ele. Eis a nossa humilde súplica.
+E vós, Príncipe da Milícia Celeste, com o poder que Deus vos conferiu,
+precipitai no inferno Satanás e os outros espíritos malignos,
+que andam pelo mundo tentando as almas. Amém.
+-->
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Folhas de ponto de ${nomeCompetencia(competencia)} · ${nomeEmpresa(emp)}</title><style>${CSS_IMPRESSAO}</style></head><body>
 <div class="barra"><button type="button" onclick="print()">Imprimir ou salvar PDF</button><span>${itens.length} ${itens.length === 1 ? "folha" : "folhas"} de ponto · ${nomeCompetencia(competencia)}</span></div>
 ${itens.map(
