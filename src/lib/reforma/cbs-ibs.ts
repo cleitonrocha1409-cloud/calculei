@@ -52,7 +52,7 @@ export function simularCbsIbs(e: EntradaCbs): AnoCbs[] {
       total,
       precoFinal,
       cargaNoPreco: precoFinal > 0 ? total / precoFinal : 0,
-      observacao: ano === 2026 ? "Ano de teste: valores destacados na nota e compensados com PIS e Cofins" : "CBS cobrada de fato; PIS e Cofins extintos",
+      observacao: ano === 2026 ? "Ano de teste: valores destacados na nota e compensados com PIS e Cofins" : ano === 2027 ? "CBS cobrada a partir de 1º/03/2027 (adiada pelo STF); PIS e Cofins extintos a partir daí" : "CBS cobrada de fato; PIS e Cofins extintos",
     };
   });
 }
