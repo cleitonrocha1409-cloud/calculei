@@ -1,0 +1,67 @@
+---
+import Guia from "../../layouts/Guia.astro";
+import ChamadaFerramenta from "../../components/blog/ChamadaFerramenta.astro";
+import { guiaPorSlug } from "../../data/guias";
+import { SALARIO_MINIMO_2026, SALARIO_MINIMO_2027 } from "../../data/parametros-2026";
+import { formatarBRL } from "../../lib/dinheiro";
+const g = guiaPorSlug("salario-minimo-2027");
+const sm = SALARIO_MINIMO_2027;
+const brl = (v: number) => formatarBRL(v);
+const dia = Math.round((sm / 30) * 100) / 100;
+const hora42 = Math.round((sm / 210) * 100) / 100;
+const hora40 = Math.round((sm / 200) * 100) / 100;
+const fgts = Math.round(sm * 0.08 * 100) / 100;
+const mei = Math.round(sm * 0.05 * 100) / 100;
+const perguntas = [
+  { p: "Qual é o salário mínimo de 2027?", r: `R$ 1.743,00 por mês, a partir de 1º de janeiro de 2027, fixado por decreto de 23/12/2026. São ${brl(dia)} por dia e ${brl(hora42)} por hora na jornada de 42 horas semanais.` },
+  { p: "Quando o funcionário recebe o salário com o novo valor?", r: "O salário de janeiro de 2027 já precisa respeitar o novo piso. Ele é pago até o 5º dia útil de fevereiro, que cai na sexta-feira, 5/2/2027." },
+  { p: "Quanto foi o reajuste?", r: "7,53%, ou R$ 122 a mais. A conta soma a inflação pelo INPC de 12 meses até novembro de 2026 (4,89%) e o crescimento real do PIB, limitado a 2,5% pela regra fiscal (Leis 14.663/2023 e 15.077/2024)." },
+  { p: "A tabela do INSS de 2027 já saiu?", r: "Ainda não. A portaria com as faixas de 2027 costuma sair em janeiro, depois do INPC de dezembro. Até lá, as calculadoras usam a tabela de 2026, e a primeira faixa passará a ir até o novo mínimo." },
+  { p: "Meu estado tem piso maior. Qual vale?", r: "Vale o maior. São Paulo, Rio de Janeiro, Paraná, Santa Catarina e Rio Grande do Sul têm pisos regionais acima do mínimo nacional para várias categorias, e a convenção coletiva também pode fixar piso maior." },
+];
+---
+
+<Guia slug="salario-minimo-2027" perguntas={perguntas}>
+  <p class="lead">
+    O <strong>salário mínimo de 2027 é de R$ 1.743,00</strong>, a partir de 1º de janeiro. Ele sobe 7,53% em relação aos {brl(SALARIO_MINIMO_2026)} de 2026. Veja os valores por dia e por hora e o que a empresa precisa ajustar na folha.
+  </p>
+
+  <h2>Os valores de 2027</h2>
+  <div class="tabela">
+    <table>
+      <tbody>
+        <tr><td>Por mês</td><td class="n">{brl(sm)}</td></tr>
+        <tr><td>Por dia (mês ÷ 30)</td><td class="n">{brl(dia)}</td></tr>
+        <tr><td>Por hora, jornada de 42h (÷ 210), até 15/12/2027</td><td class="n">{brl(hora42)}</td></tr>
+        <tr><td>Por hora, jornada de 40h (÷ 200), a partir de 16/12/2027</td><td class="n">{brl(hora40)}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>
+    O valor por hora usa os divisores da nova jornada (fim da escala 6x1, Decreto 13.173/2026): 210 horas por mês na fase de 42 horas semanais e 200 na fase de 40 horas. Em 2026 o divisor era 220.
+  </p>
+
+  <h2>Como foi calculado</h2>
+  <p>
+    A regra de valorização (Lei 14.663/2023) soma a inflação do INPC de 12 meses até novembro, de 4,89%, ao crescimento real do PIB de dois anos antes. Desde 2025, esse ganho real fica limitado a 2,5% (Lei 15.077/2024). A conta dá R$ 1.742,77, arredondada para R$ 1.743.
+  </p>
+
+  <h2>O que a empresa precisa ajustar</h2>
+  <ul>
+    <li><strong>Salários no piso:</strong> quem ganha o mínimo passa a {brl(sm)} já no salário de janeiro, pago até 5/2/2027. O FGTS desse funcionário fica em {brl(fgts)} por mês (8%).</li>
+    <li><strong>Pagamento por hora ou por dia:</strong> horistas e diaristas não podem receber menos de {brl(hora42)} por hora ou {brl(dia)} por dia.</li>
+    <li><strong>Piso estadual e convenção:</strong> se o piso do estado ou da categoria for maior, vale o maior.</li>
+    <li><strong>MEI:</strong> a parte do INSS no DAS do MEI é 5% do mínimo e passa a {brl(mei)} por mês.</li>
+    <li><strong>INSS e imposto de renda:</strong> a tabela do INSS de 2027 sai em janeiro, por portaria. Esta página e as calculadoras serão atualizadas quando ela for publicada.</li>
+  </ul>
+
+  <ChamadaFerramenta ferramenta={g.ferramenta} texto="Gere o holerite de janeiro com o novo salário: proventos, INSS, IRRF e FGTS, em duas vias, grátis." />
+
+  <h2>Quem mais é afetado</h2>
+  <p>
+    O mínimo também é a base de aposentadorias e pensões no piso do INSS, do BPC, do valor mínimo do seguro-desemprego e do teto do abono salarial do PIS/Pasep, que passa a ser de até {brl(sm)} para quem trabalhou os 12 meses do ano-base.
+  </p>
+  <p>
+    Veja também o <a href="/calendarios/calendario-pis/">calendário do PIS 2027</a> e o <a href="/calendarios/calendario-inss/">calendário do INSS 2027</a>.
+  </p>
+</Guia>

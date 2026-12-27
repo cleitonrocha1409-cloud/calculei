@@ -50,6 +50,20 @@ const F = {
 
 export const GUIAS: Guia[] = [
   {
+    slug: "salario-minimo-2027",
+    titulo: "Salário mínimo 2027: R$ 1.743. O que muda para a empresa?",
+    curto: "Salário mínimo 2027",
+    seoTitulo: "Salário mínimo 2027: R$ 1.743, valor por dia e por hora",
+    tags: ["salário mínimo 2027", "novo salário mínimo", "salário mínimo por hora", "piso salarial 2027", "reajuste do salário mínimo", "folha de pagamento"],
+    categoria: "Folha de pagamento",
+    leitura: 3,
+    capa: "custo",
+    descricao: "O salário mínimo de 2027 é de R$ 1.743, a partir de 1º de janeiro: R$ 58,10 por dia e R$ 8,30 por hora (jornada de 42h). Veja o reajuste, quem é afetado e o que a empresa precisa ajustar na folha.",
+    publicado: "2026-12-27",
+    ferramenta: F.holerite,
+    relacionados: ["como-fazer-holerite-do-funcionario", "quanto-custa-um-funcionario-no-simples-nacional", "pro-labore"],
+  },
+  {
     slug: "como-fazer-holerite-do-funcionario",
     titulo: "Holerite do funcionário: como fazer o cálculo em 2026?",
     curto: "Holerite",    seoTitulo: "Como fazer holerite do funcionário em 2026",    tags: ["holerite", "contracheque", "como fazer holerite", "holerite online grátis", "modelo de contracheque", "INSS 2026", "folha de pagamento"],

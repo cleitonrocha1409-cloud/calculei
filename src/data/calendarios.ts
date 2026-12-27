@@ -73,8 +73,28 @@ const BOLSA_2026: Tabela = {
   12: [10, 11, 14, 14, 14, 14, 14, 14, 14, 14],
 };
 
+// Bolsa Família 2027, por final do NIS (índice 0 = final 1). Portaria MDS nº 1.243, de 22/12/2026 (DOU extra de 23/12):
+// pagamento concentrado em 4 dias úteis consecutivos. Jan e fev são de transição (final 1, final 2, final 3 e os finais 4 a 0
+// juntos); de março em diante, os grupos são 1 e 2; 3, 4 e 5; 6, 7 e 8; 9 e 0. Janelas de jan (18–21) e fev (15–18)
+// confirmadas pelo MDS/Agência Brasil; datas por final conferidas em Exame, NC News e Cadê Brasília (24–26/12/2026).
+const g4 = (a: number, b: number, c: number, d: number) => [a, a, b, b, b, c, c, c, d, d];
+const BOLSA_2027: Tabela = {
+  1: [18, 19, 20, 21, 21, 21, 21, 21, 21, 21],
+  2: [15, 16, 17, 18, 18, 18, 18, 18, 18, 18],
+  3: g4(16, 17, 18, 19),
+  4: g4(13, 14, 15, 16),
+  5: g4(18, 19, 20, 21),
+  6: g4(15, 16, 17, 18),
+  7: g4(13, 14, 15, 16),
+  8: g4(17, 18, 19, 20),
+  9: g4(14, 15, 16, 17),
+  10: g4(19, 20, 21, 22),
+  11: g4(16, 17, 18, 19),
+  12: g4(14, 15, 16, 17),
+};
+
 export const CALENDARIOS = {
-  atualizadoEm: "2026-12-13",
+  atualizadoEm: "2026-12-27",
   inss: {
     2026: expandir(2026, INSS_2026_PISO),
     2027: expandir(2027, INSS_2027_PISO),
@@ -83,14 +103,15 @@ export const CALENDARIOS = {
   },
   bolsa: {
     2026: expandir(2026, BOLSA_2026, false),
-    fonte: "Calendário de pagamentos 2026, Ministério do Desenvolvimento e Assistência Social (MDS)",
+    2027: expandir(2027, BOLSA_2027, false),
+    fonte: "Calendários de pagamento 2026 e 2027 do Ministério do Desenvolvimento e Assistência Social (MDS); 2027 pela Portaria MDS nº 1.243/2026",
     fonteUrl: "https://www.gov.br/mds/pt-br",
   },
   pis: {
     // Mês de nascimento (1–12) → data de liberação. Regra fixa do Codefat: dia 15 ou o dia útil seguinte.
     2026: { 1: "2026-02-16", 2: "2026-03-16", 3: "2026-04-15", 4: "2026-04-15", 5: "2026-05-15", 6: "2026-05-15", 7: "2026-06-15", 8: "2026-06-15", 9: "2026-07-15", 10: "2026-07-15", 11: "2026-08-17", 12: "2026-08-17" } as Record<number, string>,
     prazo2026: "2026-12-30",
-    // Projeção pela mesma regra (ano-base 2025). Confirmar quando o Codefat publicar.
+    // Ano-base 2025. Resolução Codefat nº 1.032 (dez/2025), datas confirmadas por InfoMoney e Rankia em 27/12/2026.
     2027: { 1: "2027-02-15", 2: "2027-03-15", 3: "2027-04-15", 4: "2027-04-15", 5: "2027-05-17", 6: "2027-05-17", 7: "2027-06-15", 8: "2027-06-15", 9: "2027-07-15", 10: "2027-07-15", 11: "2027-08-16", 12: "2027-08-16" } as Record<number, string>,
     fonte: "Resolução do Codefat sobre o calendário do abono salarial",
     fonteUrl: "https://www.gov.br/trabalho-e-emprego/pt-br",

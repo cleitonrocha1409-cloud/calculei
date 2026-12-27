@@ -17,13 +17,18 @@ export function getStaticPaths() {
       { mes: 11, ano: 2026 },
       { mes: 12, ano: 2026 },
       { mes: 1, ano: 2027 },
+      { mes: 2, ano: 2027 },
+      { mes: 3, ano: 2027 },
     ],
     "bolsa-familia": [
       { mes: 11, ano: 2026 },
       { mes: 12, ano: 2026 },
+      { mes: 1, ano: 2027 },
+      { mes: 2, ano: 2027 },
+      { mes: 3, ano: 2027 },
     ],
   };
-  const nomes = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const nomes = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   return (["inss", "bolsa-familia"] as const).flatMap((programa) =>
     publicados[programa].map(({ mes, ano }) => ({
       params: { mensal: `${programa}-${nomes[mes - 1]}-${ano}` },
@@ -37,8 +42,25 @@ const nomeMes = MESES[mes - 1];
 const finais = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 const data = (d: string) => dataCurta(d, true, !d.startsWith(String(ano)));
 const tabelaInss = CALENDARIOS.inss as unknown as Record<number, Record<number, string[]>>;
-const atual = programa === "inss" ? tabelaInss[ano] : CALENDARIOS.bolsa[2026];
+const tabelaBolsa = CALENDARIOS.bolsa as unknown as Record<number, Record<number, string[]>>;
+const atual = programa === "inss" ? tabelaInss[ano] : tabelaBolsa[ano];
 const datas = atual[mes];
+
+// Bolsa Família: finais que recebem no mesmo dia (ex.: "finais 3, 4 e 5" ou "finais 4 a 0").
+const grupos: { finais: number[]; data: string }[] = [];
+finais.forEach((f, i) => {
+  const ultimo = grupos[grupos.length - 1];
+  if (ultimo && ultimo.data === datas[i]) ultimo.finais.push(f);
+  else grupos.push({ finais: [f], data: datas[i] });
+});
+const nomeGrupo = (fs: number[]) =>
+  fs.length === 1 ? `final ${fs[0]}` : fs.length > 3 ? `finais ${fs[0]} a ${fs[fs.length - 1]}` : `finais ${fs.slice(0, -1).join(", ")} e ${fs[fs.length - 1]}`;
+const listaGrupos = (curta: boolean) => {
+  const partes = grupos.map((g) => `${curta ? data(g.data) : dataCurta(g.data, false)} (${nomeGrupo(g.finais)})`);
+  return partes.slice(0, -1).join(", ") + " e " + partes[partes.length - 1];
+};
+const bolsaExtra = ano === 2026; // out–dez/2026: calendário extraordinário (El Niño), em 3 dias
+const nDias = grupos.length;
 
 // INSS: acima do piso, finais em pares (1 e 6…) nas datas dos finais 6 a 0 do piso.
 const acima = programa === "inss" ? [0, 1, 2, 3, 4].map((i) => ({ finais: `${finais[i]} e ${finais[i + 5]}`, data: datas[i + 5] })) : [];
@@ -52,10 +74,10 @@ const titulo = ehInss
 const h1 = ehInss ? `Pagamento do INSS de ${nomeMes} de ${ano}` : `Bolsa Família de ${nomeMes} de ${ano}`;
 const descricao = ehInss
   ? `Datas do INSS do benefício de ${nomeMes} de ${ano}: quem ganha até um salário mínimo recebe de ${data(datas[0])} a ${data(datas[9])}; acima do piso, de ${data(datas[5])} a ${data(datas[9])}.`
-  : `O Bolsa Família de ${nomeMes} de ${ano} é pago em ${data(datas[0])} (NIS final 1), ${data(datas[1])} (final 2) e ${data(datas[2])} (finais 3 a 0), no calendário extraordinário do MDS.`;
+  : `O Bolsa Família de ${nomeMes} de ${ano} é pago em ${nDias} dias pelo final do NIS: ${listaGrupos(false)}${bolsaExtra ? ", no calendário extraordinário do MDS" : ""}.`;
 const resposta = ehInss
   ? `O benefício do INSS de ${nomeMes} de ${ano} é pago de ${dataCurta(datas[0], false)} a ${dataCurta(datas[4], false)} para quem ganha até um salário mínimo com final 1 a 5, e de ${dataCurta(datas[5], false)} a ${dataCurta(datas[9], false, !datas[9].startsWith(String(ano)))} para os finais 6 a 0 e para quem ganha acima do piso.`
-  : `O Bolsa Família de ${nomeMes} de ${ano} é pago em três dias: ${dataCurta(datas[0], false)} para o NIS com final 1, ${dataCurta(datas[1], false)} para o final 2 e ${dataCurta(datas[2], false)} para os finais 3 a 0.`;
+  : `O Bolsa Família de ${nomeMes} de ${ano} é pago em ${nDias} dias: ${listaGrupos(false)}.`;
 
 const perguntas = ehInss
   ? [
@@ -65,7 +87,9 @@ const perguntas = ehInss
         : { p: `Por que o benefício de ${nomeMes} termina de ser pago no mês seguinte?`, r: `É a regra do calendário do INSS: os finais 1 a 5 do piso recebem nos últimos dias úteis de ${nomeMes}, e os finais 6 a 0, junto com quem ganha acima do piso, nos primeiros dias úteis do mês seguinte.` },
     ]
   : [
-      { p: "Por que o pagamento está concentrado em três dias?", r: "De outubro a dezembro de 2026, o MDS adotou um calendário extraordinário por causa dos efeitos do El Niño, antecipando o pagamento para a maioria das famílias." },
+      bolsaExtra
+        ? { p: "Por que o pagamento está concentrado em três dias?", r: "De outubro a dezembro de 2026, o MDS adotou um calendário extraordinário por causa dos efeitos do El Niño, antecipando o pagamento para a maioria das famílias." }
+        : { p: "Por que o pagamento agora é feito em quatro dias?", r: "A Portaria MDS nº 1.243, de dezembro de 2026, concentrou o Bolsa Família em 4 dias úteis seguidos, a partir da segunda quinzena do mês. Janeiro e fevereiro de 2027 são de transição; de março em diante, os grupos são finais 1 e 2; 3, 4 e 5; 6, 7 e 8; 9 e 0." },
       { p: "Onde vejo o final do NIS?", r: "É o último número do NIS, impresso no cartão do Bolsa Família e no aplicativo Bolsa Família ou Caixa Tem." },
     ];
 
@@ -94,7 +118,7 @@ const outros = todos.filter((p) => !(p.mes === mes && p.ano === ano));
     <p class="trilha"><a href="/">Início</a> / <a href="/calendarios/">Calendários de pagamento</a> / {h1}</p>
     <h1>{h1}</h1>
     <p class="cabecalho__apoio">{resposta}</p>
-    <Selo regras={ehInss ? `Tabela de pagamentos ${ano} do INSS` : "Calendário do MDS, com as datas extraordinárias de outubro a dezembro"} />
+    <Selo regras={ehInss ? `Tabela de pagamentos ${ano} do INSS` : bolsaExtra ? "Calendário do MDS, com as datas extraordinárias de outubro a dezembro" : `Calendário ${ano} do MDS (Portaria nº 1.243/2026)`} em={CALENDARIOS.atualizadoEm.split("-").reverse().join("/")} />
   </div>
 
   <article class="envelope conteudo texto-longo mensal">
@@ -127,7 +151,7 @@ const outros = todos.filter((p) => !(p.mes === mes && p.ano === ano));
           <div class="tabela-rolagem">
             <table class="calendario-tabela">
               <thead><tr><th scope="col">Final do NIS</th><th scope="col">Data</th></tr></thead>
-              <tbody>{finais.map((f, i) => <tr><th scope="row">{f}</th><td>{data(datas[i])}</td></tr>)}</tbody>
+              <tbody>{grupos.map((g) => <tr><th scope="row">{nomeGrupo(g.finais).replace(/^finais? /, "")}</th><td>{data(g.data)}</td></tr>)}</tbody>
             </table>
           </div>
           <p>O valor fica disponível no aplicativo Caixa Tem a partir da data do seu final.</p>
@@ -149,8 +173,8 @@ const outros = todos.filter((p) => !(p.mes === mes && p.ano === ano));
 
     <h2>Outros meses</h2>
     <ul class="relacionadas">
-      {outros.map((o) => <li><a href={`/calendarios/${programa}-${MESES[o.mes - 1]}-${o.ano}/`}>{ehInss ? "INSS" : "Bolsa Família"} de {MESES[o.mes - 1]} de {o.ano}</a></li>)}
-      <li><a href={principal}>Calendário completo{ehInss ? " de 2026 e 2027" : " de 2026"}</a></li>
+      {outros.map((o) => <li><a href={`/calendarios/${programa}-${MESES[o.mes - 1].normalize("NFD").replace(/[\u0300-\u036f]/g, "")}-${o.ano}/`}>{ehInss ? "INSS" : "Bolsa Família"} de {MESES[o.mes - 1]} de {o.ano}</a></li>)}
+      <li><a href={principal}>Calendário completo de 2026 e 2027</a></li>
     </ul>
   </article>
 </Base>

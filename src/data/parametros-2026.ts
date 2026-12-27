@@ -3,6 +3,14 @@
 
 export const SALARIO_MINIMO_2026 = 1621.0;
 
+/** Ano das tabelas em uso (INSS, IRRF, seguro-desemprego). Vai nos títulos das calculadoras: trocar só quando as
+ * calculadoras passarem a usar as tabelas do ano novo. */
+export const ANO_TABELAS = 2026;
+
+/** Salário mínimo de 2027 (Decreto de 23/12/2026; vigência em 1º/01/2027). As tabelas de INSS e IRRF de 2027 ainda não saíram:
+ * quando saírem, criar os parâmetros de 2027 e passar as calculadoras para eles. */
+export const SALARIO_MINIMO_2027 = 1743.0;
+
 /** INSS empregado, doméstico e avulso — Portaria Interministerial MPS/MF nº 13/2026. */
 export const INSS_2026 = {
   vigencia: "2026-01-01",
