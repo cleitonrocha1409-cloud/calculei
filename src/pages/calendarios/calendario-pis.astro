@@ -6,14 +6,17 @@ import { dataCurta, MESES } from "../../lib/calendario/pagamentos";
 const pares = [[1], [2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12]];
 const nomes = (ms: number[]) => ms.map((m) => MESES[m - 1]).join(" e ");
 
+// Vigia legal 30/12/2026: calendário do abono 2027 divulgado pelo MTE em 09/12/2026 (regra fixa da Resolução Codefat nº 1.032/2025).
+// Fontes: https://www.correio24horas.com.br/brasil/abono-salarial-2027-comeca-a-ser-pago-em-fevereiro-veja-quem-tem-direito-e-como-consultar-1226
+// https://legisweb.com.br/noticia/?id=35155 e https://rankia.com.br/calendario-pis-pasep-abono-salarial-2027/
 const perguntas = [
   {
     p: "O calendário do PIS 2027 já saiu?",
-    r: "Ainda não. Até 1º/12/2026, o Codefat não tinha aprovado o calendário oficial do abono de 2027. Nos dois últimos anos, ele saiu em dezembro: o de 2025 foi aprovado em dezembro de 2024, e o de 2026, em meados de dezembro de 2025. As datas de 2027 desta página são uma projeção pela regra fixa usada em 2026 (dia 15 do mês, ou o dia útil seguinte, pelo mês de nascimento). Atualizamos a tabela assim que o calendário oficial sair.",
+    r: "Sim. O Ministério do Trabalho e Emprego divulgou o calendário do abono de 2027 em 9/12/2026. Ele segue a regra fixa do Codefat (Resolução nº 1.032/2025): dia 15 do mês, ou o dia útil seguinte, pelo mês de nascimento. O primeiro pagamento é em 15/02/2027, para os nascidos em janeiro, e a consulta abre em 5/02/2027.",
   },
   {
     p: "Quando sai o PIS 2027?",
-    r: "Pela regra usada em 2026, o abono de 2027 começa a ser pago em 15/02/2027, para os nascidos em janeiro, e vai até 16/08/2027, para os nascidos em novembro e dezembro. As datas seguem a regra fixa do Codefat: dia 15 do mês, ou o dia útil seguinte. A consulta para saber se você tem direito costuma ser liberada no início de fevereiro, no app Carteira de Trabalho Digital.",
+    r: "O abono de 2027 começa a ser pago em 15/02/2027, para os nascidos em janeiro, e vai até 16/08/2027, para os nascidos em novembro e dezembro. As datas seguem a regra fixa do Codefat: dia 15 do mês, ou o dia útil seguinte. A consulta para saber se você tem direito abre em 5/02/2027, no app Carteira de Trabalho Digital ou no gov.br.",
   },
   {
     p: "Quem tem direito ao abono salarial de 2027?",
@@ -36,9 +39,9 @@ const perguntas = [
 
 <CalcPagina
   titulo="Calendário do PIS 2027: quando sai o abono salarial e quem tem direito"
-  descricao="Quando sai o calendário do PIS 2027 (ano-base 2025): datas previstas pelo mês de nascimento, a partir de 15/02/2027, quem tem direito (até R$ 2.873,87 em 2025) e o prazo para sacar o de 2026."
+  descricao="Quando sai o calendário do PIS 2027 (ano-base 2025): datas oficiais pelo mês de nascimento, a partir de 15/02/2027, quem tem direito (até R$ 2.873,87 em 2025) e o prazo para sacar o de 2026."
   h1="Calendário do PIS (abono salarial)"
-  apoio="O calendário oficial do PIS 2027 sai em dezembro. Pela regra de 2026, o pagamento começa em 15/02/2027, para os nascidos em janeiro. Quem ainda não sacou o abono de 2026 tem até 30/12/2026. Escolha o seu mês de nascimento."
+  apoio="O calendário do PIS 2027 saiu: o pagamento começa em 15/02/2027, para os nascidos em janeiro. Quem ainda não sacou o abono de 2026 tem até 30/12/2026. Escolha o seu mês de nascimento."
   categoria="calendarios"
   caminho="/calendarios/calendario-pis/"
   nomeApp="Calendário do abono salarial PIS"
@@ -64,7 +67,7 @@ const perguntas = [
     <ul>
       <li><strong>Quem tem direito:</strong> trabalhou pelo menos 30 dias com carteira assinada em 2025, ganhou em média até <strong>R$ 2.873,87</strong> por mês, tem PIS/Pasep há pelo menos 5 anos e teve os dados enviados pelo empregador.</li>
       <li><strong>Valor:</strong> até um salário mínimo de 2027, proporcional aos meses trabalhados em 2025. Quem trabalhou o ano todo recebe o mínimo inteiro; quem trabalhou 6 meses, metade.</li>
-      <li><strong>Consulta:</strong> costuma ser liberada no início de fevereiro, no app Carteira de Trabalho Digital ou pelo telefone 158.</li>
+      <li><strong>Consulta:</strong> abre em 5 de fevereiro de 2027, no app Carteira de Trabalho Digital ou pelo telefone 158.</li>
       <li><strong>O que mudou:</strong> o limite de renda deixou de acompanhar o salário mínimo e passou a ser corrigido pela inflação (INPC), até chegar a 1,5 salário mínimo. Por isso, quem ganhava perto do limite antigo pode ficar de fora.</li>
     </ul>
 
@@ -79,7 +82,7 @@ const perguntas = [
         </tbody>
       </table>
     </div>
-    <p>Prazo para sacar o abono de 2026: 30/12/2026. As datas de 2027 seguem a regra fixa do Codefat (dia 15 ou o dia útil seguinte); se o governo publicar alguma mudança, atualizamos a tabela.</p>
+    <p>Prazo para sacar o abono de 2026: 30/12/2026. As datas de 2027 são as divulgadas pelo Ministério do Trabalho em 9/12/2026 (regra fixa do Codefat: dia 15 ou o dia útil seguinte).</p>
   </Fragment>
 </CalcPagina>
 
@@ -111,7 +114,7 @@ const perguntas = [
         "Confira se você tem direito e o valor no app Carteira de Trabalho Digital ou pelo telefone 158.",
         "O PIS é pago pela Caixa. Servidores públicos recebem o Pasep pelo Banco do Brasil, pelo final da inscrição.",
       ],
-      alertas: ["A data de 2027 segue a regra fixa do Codefat (dia 15 ou o dia útil seguinte). Para ter direito, a média salarial em 2025 precisa ser de até R$ 2.873,87."],
+      alertas: ["Data de 2027 divulgada pelo Ministério do Trabalho em 9/12/2026 (dia 15 ou o dia útil seguinte). Para ter direito, a média salarial em 2025 precisa ser de até R$ 2.873,87."],
       rodape: `Fonte: ${CALENDARIOS.pis.fonte}. Atualizado em ${CALENDARIOS.atualizadoEm.split("-").reverse().join("/")}.`,
       arquivo: `pis-mes-${mes}.ics`,
     });
