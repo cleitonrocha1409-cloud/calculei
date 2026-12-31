@@ -768,3 +768,9 @@
       display: block;
     }
   }
+
+  /* Destaque logo abaixo do título: uma linha só, não duas. */
+  .holerite .holerite__topo:has(+ .liquido) {
+    border-bottom: 0;
+    margin-bottom: 0;
+  }

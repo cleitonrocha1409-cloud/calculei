@@ -18,6 +18,7 @@ export const CATEGORIAS: Categoria[] = [
     nome: "Fim da escala 6x1",
     descricao: "Desde 16/12/2026, a jornada máxima é de 42 horas, com duas folgas por semana. Em 16/12/2027, cai para 40 horas (EC 141/2026).",
     calculadoras: [
+      { titulo: "Folgas a mais em 2027", resumo: "Quantos dias livres e quanto sua hora passa a valer", url: "/fim-da-escala-6x1/folgas-em-2027/", busca: ["6x1", "folga", "folgas", "dias de folga", "5x2", "2027", "valor da hora", "salario por hora"] },
       { titulo: "Minha nova jornada", resumo: "Horas, folgas e valor da hora: 44h, 42h e 40h", url: "/fim-da-escala-6x1/nova-jornada/", busca: ["6x1", "5x2", "jornada", "valor hora", "pec", "emenda 141", "40 horas"] },
       { titulo: "Hora extra com a nova jornada", resumo: "Quanto a hora extra passa a valer", url: "/trabalhista/calculo-hora-extra/", busca: ["hora extra", "6x1", "divisor 200"] },
       { titulo: "Montador de escala 5x2", resumo: "Equipe mínima e calendário de folgas", url: "/fim-da-escala-6x1/montador-de-escala/", busca: ["escala", "folga", "funcionarios", "domingo"] },
@@ -41,6 +42,17 @@ export const CATEGORIAS: Categoria[] = [
       { titulo: "Hora extra", resumo: "50%, 100% e DSR, com a nova jornada", url: "/trabalhista/calculo-hora-extra/", busca: ["horas extras", "dsr", "adicional"] },
       { titulo: "Seguro-desemprego", resumo: "Valor e número de parcelas em 2026", url: "/trabalhista/seguro-desemprego/", busca: ["seguro desemprego", "parcelas", "demitido"] },
       { titulo: "FGTS e multa de 40%", resumo: "Quanto você saca em cada tipo de saída", url: "/trabalhista/fgts-e-multa/", busca: ["fgts", "multa 40", "multa fgts", "saque aniversario", "saque-aniversário", "saque rescisao", "demissão"] },
+    ],
+  },
+  {
+    slug: "negocios",
+    nome: "Preço e lucro",
+    descricao: "Para quem vende: quanto cobrar, quanto sobra em cada venda e quanto pesam impostos e funcionários.",
+    calculadoras: [
+      { titulo: "Margem de lucro", resumo: "Margem, markup, preço de venda e desconto", url: "/negocios/margem-de-lucro/", busca: ["margem", "lucro", "markup", "preço de venda", "precificação", "quanto cobrar", "desconto", "ponto de equilíbrio", "mei"] },
+      { titulo: "CBS e IBS no preço", resumo: "Quanto os novos impostos pesam em 2027 e 2028", url: "/reforma-tributaria/cbs-ibs-no-preco/", busca: ["cbs", "ibs", "imposto no preço"] },
+      { titulo: "Custo do fim da 6x1", resumo: "Cobrir com hora extra ou contratar?", url: "/fim-da-escala-6x1/custo-para-empresa/", busca: ["custo funcionario", "contratar"] },
+      { titulo: "Recibo de pró-labore", resumo: "A retirada do sócio, com INSS e IRRF", url: "/trabalhista/recibo-de-pro-labore/", busca: ["pró-labore", "retirada"] },
     ],
   },
   {

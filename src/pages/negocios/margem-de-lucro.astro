@@ -1,0 +1,214 @@
+---
+import CalcPagina from "../../components/CalcPagina.astro";
+
+const perguntas = [
+  {
+    p: "Como calcular a margem de lucro?",
+    r: "Divida o lucro pelo preço de venda. Um produto que custa R$ 50 e é vendido por R$ 80 dá R$ 30 de lucro. R$ 30 ÷ R$ 80 = 37,5% de margem. Se houver impostos e taxas sobre a venda, desconte-os do lucro antes de dividir.",
+  },
+  {
+    p: "Qual é a diferença entre margem e markup?",
+    r: "A margem compara o lucro com o preço de venda. O markup compara a diferença entre preço e custo com o custo. No produto de R$ 50 vendido a R$ 80, a margem é de 37,5% e o markup é de 60%. É a mesma venda, medida de dois jeitos.",
+  },
+  {
+    p: "Quero 30% de margem. Basta somar 30% ao custo?",
+    r: "Não. Somar 30% a um custo de R$ 50 dá R$ 65, e a margem fica em 23,1%. Para ter 30% de margem, divida o custo por 0,70: R$ 50 ÷ 0,70 = R$ 71,43.",
+  },
+  {
+    p: "O que entra no custo e o que entra nas taxas?",
+    r: "No custo entra o que você paga por unidade, como a mercadoria, a matéria-prima, a embalagem e o frete de compra. Nas taxas entra o que é cobrado como percentual da venda, como o imposto do Simples, a taxa do cartão, a comissão do vendedor e a do marketplace.",
+  },
+  {
+    p: "Aluguel e salários entram na margem?",
+    r: "Não entram na margem de cada produto, porque não mudam a cada venda. Informe o total em “Despesas fixas por mês” para ver quantas unidades você precisa vender para pagar essas contas. Só depois disso sobra lucro para o negócio.",
+  },
+  {
+    p: "Qual é uma boa margem de lucro?",
+    r: "Depende do ramo e do giro. Um mercado trabalha com margem baixa e vende muito; uma loja de presentes vende menos e precisa de margem maior. Compare com as suas despesas fixas: a margem é suficiente quando a quantidade que você consegue vender paga essas despesas e ainda sobra.",
+  },
+];
+---
+
+<CalcPagina
+  titulo="Calculadora de margem de lucro, markup e preço de venda"
+  descricao="Calcule a margem de lucro e o markup, ou descubra o preço de venda para a margem que você quer, já com impostos, cartão e comissão. Veja também até onde dá para dar desconto."
+  h1="Margem de lucro e preço de venda"
+  apoio="Descubra quanto sobra em cada venda ou quanto cobrar para ter a margem que você quer, já com impostos, taxa do cartão e comissões."
+  categoria="negocios"
+  caminho="/negocios/margem-de-lucro/"
+  nomeApp="Calculadora de margem de lucro"
+  imagem="/og/margem-de-lucro.png"
+  imagemAlt="Calculadora de margem de lucro, markup e preço de venda"
+  perguntas={perguntas}
+  convite
+>
+  <Fragment slot="form">
+    <fieldset class="campo">
+      <legend>O que você quer saber?</legend>
+      <div class="opcoes opcoes--linha">
+        <label><input type="radio" name="modo" value="analisar" checked /> Quanto estou ganhando</label>
+        <label><input type="radio" name="modo" value="preco" /> Quanto cobrar</label>
+      </div>
+    </fieldset>
+    <div class="duas">
+      <div class="campo">
+        <label for="custo">Custo por unidade</label>
+        <div class="moeda"><span aria-hidden="true">R$</span><input id="custo" inputmode="decimal" autocomplete="off" placeholder="50,00" /></div>
+      </div>
+      <div class="campo" data-modo="analisar">
+        <label for="preco">Preço de venda</label>
+        <div class="moeda"><span aria-hidden="true">R$</span><input id="preco" inputmode="decimal" autocomplete="off" placeholder="80,00" /></div>
+      </div>
+      <div class="campo" data-modo="preco" hidden>
+        <label for="margem">Margem desejada (%)</label>
+        <input id="margem" inputmode="decimal" autocomplete="off" placeholder="30" />
+      </div>
+    </div>
+    <div class="campo">
+      <label for="taxas">Impostos e taxas sobre a venda (%) <span class="opcional">(opcional)</span></label>
+      <input id="taxas" inputmode="decimal" autocomplete="off" placeholder="10" />
+      <p class="dica">Some o imposto, a taxa do cartão e as comissões. Ex.: 4% + 3% + 3% = 10%.</p>
+    </div>
+    <details class="mais">
+      <summary>Quantas unidades preciso vender por mês?</summary>
+      <div class="campo">
+        <label for="fixas">Despesas fixas por mês</label>
+        <div class="moeda"><span aria-hidden="true">R$</span><input id="fixas" inputmode="decimal" autocomplete="off" placeholder="3.000,00" /></div>
+        <p class="dica">Aluguel, salários, luz, internet, contador.</p>
+      </div>
+    </details>
+  </Fragment>
+
+  <Fragment slot="conteudo">
+    <h2>Como calcular a margem e o preço de venda</h2>
+    <p>
+      <strong>Margem de lucro</strong> = (preço − impostos e taxas − custo) ÷ preço. <strong>Preço de venda</strong> = custo ÷ (1 − margem − impostos e taxas). A segunda conta parte da margem que você quer e chega ao
+      preço que cobre tudo.
+    </p>
+    <h3>Exemplo</h3>
+    <p>
+      Um produto custa R$ 50, e as vendas pagam 10% de impostos e taxas. Para ter 30% de margem, o preço é R$ 50 ÷ (1 − 0,30 − 0,10) = R$ 83,33. Desse valor, R$ 8,33 são impostos e taxas, R$ 50,00 pagam o custo e
+      R$ 25,00 são o lucro.
+    </p>
+    <h3>De margem para markup</h3>
+    <p>Sem impostos e taxas, cada margem corresponde a um markup. Multiplique o custo pelo número da última coluna para chegar ao preço.</p>
+    <div class="tabela-rolagem">
+      <table>
+        <thead><tr><th scope="col">Margem</th><th scope="col">Markup</th><th scope="col">Custo × </th></tr></thead>
+        <tbody>
+          {
+            [10, 20, 25, 30, 40, 50, 60].map((m) => (
+              <tr>
+                <th scope="row">{m}%</th>
+                <td>{((m / (100 - m)) * 100).toFixed(1).replace(".", ",").replace(",0", "")}%</td>
+                <td>{(100 / (100 - m)).toFixed(2).replace(".", ",")}</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+    <h3>Cuidado com o desconto</h3>
+    <p>
+      O desconto sai inteiro do lucro. No produto de R$ 80 com custo de R$ 50, um desconto de 10% tira R$ 8 do preço, e o lucro cai de R$ 30 para R$ 22, quase 27% a menos. A calculadora mostra quanto sobra em cada
+      desconto e até onde você pode ir sem prejuízo.
+    </p>
+    <p>Vende no regime que vai recolher os novos impostos? Veja <a href="/reforma-tributaria/cbs-ibs-no-preco/">quanto a CBS e o IBS pesam no preço</a>.</p>
+  </Fragment>
+</CalcPagina>
+
+<style>
+  .dica {
+    margin: 0.4rem 0 0;
+    font-size: 0.88rem;
+    color: var(--tinta-2);
+  }
+</style>
+
+<script>
+  import { $, destaqueHTML, destaqueTextoHTML, estadoURL, infoHTML, ligarAcoes, mostrar, parHTML, rodapeHTML, tabelaHTML, topoHTML } from "../../lib/ui/calc-ui";
+  import { calcularMargem, comDesconto, ErroMargem } from "../../lib/financeiro/margem";
+  import { formatarBRL, lerValor } from "../../lib/dinheiro";
+
+  const form = $<HTMLFormElement>("form");
+  const estado = estadoURL(form, { modo: "o", custo: "c", preco: "p", margem: "m", taxas: "t", fixas: "f" });
+  const pct = (x: number) => `${(x * 100).toFixed(1).replace(".", ",").replace(",0", "")}%`;
+  const num = (id: string) => lerValor($<HTMLInputElement>(id).value);
+  const reais = (v: number) => (v < 0 ? `− ${formatarBRL(-v)}` : formatarBRL(v));
+
+  function atualizar() {
+    estado.salvar();
+    const modo = form.querySelector<HTMLInputElement>("input[name=modo]:checked")!.value as "analisar" | "preco";
+    form.querySelectorAll<HTMLElement>("[data-modo]").forEach((el) => (el.hidden = el.dataset.modo !== modo));
+    const custo = num("custo");
+    const preco = num("preco");
+    const margem = num("margem");
+    const taxas = (num("taxas") || 0) / 100;
+    const fixas = num("fixas") || 0;
+    if (!(custo > 0)) return mostrar(null, { vazio: "Informe quanto custa cada unidade." });
+    if (modo === "analisar" && !(preco > 0)) return mostrar(null, { vazio: "Agora informe o preço de venda." });
+    if (modo === "preco" && !(margem >= 0)) return mostrar(null, { vazio: "Agora informe a margem que você quer." });
+    try {
+      const r = calcularMargem({ modo, custo, preco, margem: margem / 100, taxas, fixas });
+      const ganha = r.lucro > 0;
+      const info: string[] = [];
+      const alertas: string[] = [];
+      if (r.lucro < 0) alertas.push(`Você perde ${formatarBRL(-r.lucro)} em cada venda. Para empatar, o preço precisa ser de pelo menos ${formatarBRL(calcularMargem({ modo: "preco", custo, margem: 0, taxas }).preco)}.`);
+      if (r.lucro === 0) alertas.push("Este preço só paga o custo, os impostos e as taxas. Não sobra lucro.");
+      if (modo === "preco" && margem > 0) {
+        const errado = calcularMargem({ modo: "analisar", custo, preco: custo * (1 + margem / 100), taxas });
+        info.push(
+          errado.lucro >= 0
+            ? `Se você só somasse ${pct(margem / 100)} ao custo, cobraria ${formatarBRL(errado.preco)}, e a margem seria de ${pct(errado.margem)}.`
+            : `Se você só somasse ${pct(margem / 100)} ao custo, cobraria ${formatarBRL(errado.preco)} e teria prejuízo.`,
+        );
+      }
+      if (ganha) info.push(`Desconto máximo sem prejuízo: ${pct(Math.floor(r.descontoMaximo * 1000) / 1000)}.`);
+      if (r.equilibrio) info.push(`Você precisa vender ${r.equilibrio.toLocaleString("pt-BR")} ${r.equilibrio > 1 ? "unidades" : "unidade"} por mês para pagar ${formatarBRL(fixas)} de despesas fixas.`);
+      else if (fixas > 0) alertas.push("Sem lucro em cada venda, nenhuma quantidade paga as despesas fixas.");
+
+      const html =
+        topoHTML(modo === "preco" ? "Quanto cobrar" : "Quanto sobra em cada venda", `Custo de ${formatarBRL(custo)} por unidade${taxas > 0 ? `, com ${pct(taxas)} de impostos e taxas` : ""}`) +
+        (modo === "preco" ? destaqueHTML("Cobre", r.preco) : parHTML("Preço de venda", formatarBRL(r.preco))) +
+        (r.valorTaxas > 0 ? parHTML("Impostos e taxas", `− ${formatarBRL(r.valorTaxas)}`) : "") +
+        parHTML("Custo", `− ${formatarBRL(custo)}`) +
+        parHTML(r.lucro < 0 ? "Prejuízo por unidade" : "Lucro por unidade", reais(r.lucro)) +
+        (modo === "preco" ? "" : destaqueTextoHTML("Margem de lucro", pct(r.margem).replace("-", "− "))) +
+        parHTML(modo === "preco" ? "Margem de lucro" : "Markup sobre o custo", modo === "preco" ? pct(r.margem) : pct(r.markup).replace("-", "− ")) +
+        (modo === "preco" ? parHTML("Markup sobre o custo", pct(r.markup)) : "") +
+        infoHTML(info, alertas) +
+        (ganha
+          ? `<h3>Se você der desconto</h3>` +
+            tabelaHTML(
+              ["Desconto", "Preço", "Lucro", "Margem"],
+              [0.05, 0.1, 0.15, 0.2].map((d) => {
+                const x = comDesconto(r, d, taxas);
+                return [pct(d), formatarBRL(x.preco), reais(x.lucro), pct(x.margem).replace("-", "− ")];
+              }),
+            )
+          : "") +
+        rodapeHTML("A conta é por unidade e não inclui aluguel, salários e outras despesas fixas.");
+      mostrar(html, {
+        barra: modo === "preco" ? { rotulo: "Cobre", valor: r.preco } : { rotulo: "Margem", valor: pct(r.margem).replace("-", "− ") },
+        compartilhar: {
+          titulo: modo === "preco" ? "Calculei meu preço de venda" : "Calculei minha margem de lucro",
+          itens: [
+            { rotulo: "Custo", valor: custo },
+            { rotulo: "Preço de venda", valor: r.preco },
+            { rotulo: r.lucro < 0 ? "Prejuízo por unidade" : "Lucro por unidade", valor: Math.abs(r.lucro) },
+            { rotulo: "Margem", valor: pct(r.margem) },
+          ],
+        },
+      });
+    } catch (err) {
+      mostrar(null, { erro: err instanceof ErroMargem ? err.message : "Não foi possível calcular com esses dados." });
+    }
+  }
+
+  form.addEventListener("input", atualizar);
+  form.addEventListener("change", atualizar);
+  form.addEventListener("submit", (e) => e.preventDefault());
+  ligarAcoes();
+  estado.ler();
+  atualizar();
+</script>

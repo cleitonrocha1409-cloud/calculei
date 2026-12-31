@@ -17,8 +17,11 @@ interface Props {
   perguntas: { p: string; r: string }[];
   /** Mostra o convite da lista de espera para empregadores abaixo do resultado. */
   convite?: boolean;
+  /** Imagem própria de compartilhamento (1200x630, caminho no site). */
+  imagem?: string;
+  imagemAlt?: string;
 }
-const { convite = false, selo, titulo, descricao, h1, apoio = "Preencha os dados. O resultado aparece ao lado e se atualiza enquanto você digita.", categoria, caminho, nomeApp, perguntas } = Astro.props;
+const { imagem, imagemAlt, convite = false, selo, titulo, descricao, h1, apoio = "Preencha os dados. O resultado aparece ao lado e se atualiza enquanto você digita.", categoria, caminho, nomeApp, perguntas } = Astro.props;
 const cat = CATEGORIAS.find((c) => c.slug === categoria)!;
 const relacionadas = cat.calculadoras.filter((c) => c.url && c.url !== caminho);
 
@@ -51,7 +54,7 @@ import ConviteCalculadora from "./folha/ConviteCalculadora.astro";
 import DoBlog from "./blog/DoBlog.astro";
 ---
 
-<Base titulo={titulo} descricao={descricao} jsonld={jsonld}>
+<Base titulo={titulo} descricao={descricao} jsonld={jsonld} imagem={imagem} imagemAlt={imagemAlt}>
   <div class="envelope cabecalho">
     <p class="trilha"><a href="/">Início</a> / <a href={`/${cat.slug}/`}>{cat.nome}</a> / {h1}</p>
     <h1>{h1}</h1>
@@ -70,6 +73,7 @@ import DoBlog from "./blog/DoBlog.astro";
         <a id="whats" target="_blank" rel="noopener">Enviar no WhatsApp</a>
         <button type="button" id="copiar">Copiar link</button>
       </div>
+      <slot name="apos-resultado" />
       {convite && <ConviteCalculadora />}
     </section>
   </div>

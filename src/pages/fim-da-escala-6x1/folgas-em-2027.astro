@@ -1,0 +1,271 @@
+---
+import CalcPagina from "../../components/CalcPagina.astro";
+import { calcularFolgas2027 } from "../../lib/jornada/folgas-2027";
+
+const linhasDias = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"].map((nome, dia) => {
+  const r = calcularFolgas2027({ escala: "6x1", jornada: 44, diaNovaFolga: dia });
+  return { nome, vezes: r.folgasSemanais, feriados: r.feriadosNaFolga.length, livres: r.diasLivres };
+});
+
+const perguntas = [
+  {
+    p: "Quantas folgas a mais tem quem saiu da escala 6x1?",
+    r: "Uma por semana, ou 52 em 2027. Desde 16/12/2026, a Emenda Constitucional 141/2026 garante dois dias de descanso remunerado por semana, em vez de um. Se a nova folga cair sempre no mesmo dia, alguns feriados coincidem com ela. No sábado, por exemplo, são 49 dias livres a mais, porque 3 dos 52 sábados de 2027 já são feriados.",
+  },
+  {
+    p: "O salário pode diminuir por causa das folgas?",
+    r: "Não. A emenda proíbe reduzir o salário por causa da nova jornada. As duas folgas são remuneradas.",
+  },
+  {
+    p: "Por que minha hora passa a valer mais?",
+    r: "Porque o mesmo salário paga menos horas. Com 44 horas semanais, o salário mensal era dividido por 220. Com 42 horas, é dividido por 210, e a hora vale 4,8% a mais. A partir de 16/12/2027, com 40 horas, o divisor é 200, e a diferença chega a 10%.",
+  },
+  {
+    p: "A segunda folga precisa ser no sábado ou no domingo?",
+    r: "Não. Um dos dois descansos deve ser preferencialmente no domingo, mas a empresa pode marcar os dias conforme a escala, como acontece no comércio.",
+  },
+  {
+    p: "Minha empresa continuou na 6x1. Pode?",
+    r: "Só com acordo ou convenção coletiva. Mesmo assim, a segunda folga da semana precisa ser compensada dentro do mesmo mês, e a média continua em duas folgas por semana. No ano, a conta é a mesma.",
+  },
+  {
+    p: "Serve para quem trabalha 12x36?",
+    r: "Não. A 12x36 já alterna um dia de trabalho com um dia e meio de descanso e tem regras próprias.",
+  },
+];
+---
+
+<CalcPagina
+  selo="Jornada da EC 141/2026: 42 horas em 2027 e 40 horas a partir de 16/12/2027"
+  titulo="Fim da 6x1: quantas folgas a mais você ganha em 2027"
+  descricao="Quem saiu da escala 6x1 ganha até 52 folgas em 2027. Veja quantos dias livres você tem a mais, quantas horas deixa de trabalhar e quanto sua hora passa a valer."
+  h1="O que você ganha com o fim da 6x1 em 2027"
+  apoio="Quem trabalhava na 6x1 passa a ter duas folgas por semana, com o mesmo salário. Faça a sua conta e mande o resultado em imagem para os colegas."
+  categoria="fim-da-escala-6x1"
+  caminho="/fim-da-escala-6x1/folgas-em-2027/"
+  nomeApp="Calculadora de folgas com o fim da escala 6x1"
+  imagem="/og/folgas-em-2027.png"
+  imagemAlt="Fim da escala 6x1: quantas folgas a mais você ganha em 2027?"
+  perguntas={perguntas}
+>
+  <Fragment slot="form">
+    <fieldset class="campo">
+      <legend>Como era sua escala até 15/12/2026?</legend>
+      <div class="opcoes opcoes--linha">
+        <label><input type="radio" name="escala" value="6x1" checked /> 6x1 (uma folga)</label>
+        <label><input type="radio" name="escala" value="5x2" /> 5x2 (duas folgas)</label>
+      </div>
+    </fieldset>
+    <div class="duas">
+      <div class="campo">
+        <label for="jornada">Horas por semana</label>
+        <input id="jornada" type="number" min="10" max="44" inputmode="numeric" value="44" />
+      </div>
+      <div class="campo" id="campo-dia">
+        <label for="dia">Dia da nova folga</label>
+        <select id="dia">
+          <option value="">Varia ou não sei</option>
+          <option value="seg">Segunda</option>
+          <option value="ter">Terça</option>
+          <option value="qua">Quarta</option>
+          <option value="qui">Quinta</option>
+          <option value="sex">Sexta</option>
+          <option value="sab">Sábado</option>
+          <option value="dom">Domingo</option>
+        </select>
+      </div>
+    </div>
+    <div class="campo">
+      <label for="salario">Salário bruto mensal <span class="opcional">(opcional)</span></label>
+      <div class="moeda"><span aria-hidden="true">R$</span><input id="salario" inputmode="decimal" autocomplete="off" placeholder="2.500,00" /></div>
+      <p class="dica">Mostra o valor da sua hora. O salário não aparece na imagem nem no link.</p>
+    </div>
+  </Fragment>
+
+  <div class="cartao" id="cartao" slot="apos-resultado" hidden>
+    <canvas id="tela" width="1080" height="1350" role="img" aria-label="Imagem com o seu resultado"></canvas>
+    <div>
+      <p class="cartao__titulo">Mande para quem também saiu da 6x1</p>
+      <button type="button" id="enviar-imagem">Compartilhar imagem</button>
+    </div>
+  </div>
+
+  <Fragment slot="conteudo">
+    <h2>Como a conta é feita</h2>
+    <p>
+      Na escala 6x1, havia uma folga por semana. Agora são duas. Em um ano de 52 semanas, isso dá 52 dias a mais de folga. Quando você escolhe o dia da nova folga, a calculadora conta quantas vezes ele cai em
+      2027 e desconta os feriados nacionais, que já seriam dias livres.
+    </p>
+    <div class="tabela-rolagem">
+      <table>
+        <thead><tr><th scope="col">Nova folga</th><th scope="col">Vezes em 2027</th><th scope="col">Já são feriado</th><th scope="col">Dias livres a mais</th></tr></thead>
+        <tbody>
+          {linhasDias.map((l) => <tr><th scope="row">{l.nome}</th><td>{l.vezes}</td><td>{l.feriados}</td><td>{l.livres}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+    <h3>Horas a menos de trabalho</h3>
+    <p>
+      Quem fazia 44 horas por semana trabalha 2 horas a menos por semana até 15/12/2027 e 4 horas a menos depois disso. Em 2027, são cerca de 109 horas a menos, sem descontar as férias.
+    </p>
+    <h3>Exemplo do valor da hora</h3>
+    <p>
+      Com salário de R$ 2.310, a hora valia R$ 10,50 (R$ 2.310 ÷ 220). Em 2027, vale R$ 11,00 (R$ 2.310 ÷ 210). A hora extra com 50% passa de R$ 15,75 para R$ 16,50. Para calcular as horas extras do mês, com o
+      reflexo no descanso semanal, use a <a href="/trabalhista/calculo-hora-extra/">calculadora de hora extra</a>. Para comparar as três fases da mudança, veja a{" "}
+      <a href="/fim-da-escala-6x1/nova-jornada/">nova jornada</a>.
+    </p>
+  </Fragment>
+</CalcPagina>
+
+<style>
+  .dica {
+    margin: 0.4rem 0 0;
+    font-size: 0.88rem;
+    color: var(--tinta-2);
+  }
+  .cartao {
+    display: grid;
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 1.1rem;
+    align-items: center;
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--papel);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+  }
+  .cartao[hidden] {
+    display: none;
+  }
+  .cartao canvas {
+    width: 132px;
+    height: auto;
+    border-radius: 6px;
+    display: block;
+  }
+  .cartao__titulo {
+    font-weight: 600;
+    margin: 0 0 0.7rem;
+    line-height: 1.35;
+  }
+  .cartao button {
+    font: 600 1rem var(--texto);
+    min-height: 48px;
+    padding: 0.6rem 1.1rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--carteira);
+    color: #fff;
+    cursor: pointer;
+  }
+  .cartao button:hover {
+    background: var(--carteira-escuro);
+  }
+  @media print {
+    .cartao {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import { $, destaqueTextoHTML, estadoURL, infoHTML, ligarAcoes, mostrar, parHTML, rodapeHTML, tabelaHTML, topoHTML } from "../../lib/ui/calc-ui";
+  import { calcularFolgas2027, ErroFolgas, type EscalaAntes } from "../../lib/jornada/folgas-2027";
+  import { desenharCartao, enviarImagem, type Cartao } from "../../lib/ui/cartao";
+  import { formatarBRL, lerValor } from "../../lib/dinheiro";
+
+  const form = $<HTMLFormElement>("form");
+  const estado = estadoURL(form, { escala: "e", jornada: "j", dia: "d" }); // o salário fica fora do link
+  const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
+  const PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+  const pct = (x: number) => `${(x * 100).toFixed(1).replace(".", ",").replace(",0", "")}%`;
+  const dataBR = (iso: string) => iso.slice(5).split("-").reverse().join("/");
+  const caixa = $("cartao");
+  const tela = $<HTMLCanvasElement>("tela");
+  const LINK = "https://calculoemdia.com.br/fim-da-escala-6x1/folgas-em-2027/?utm_source=imagem&utm_medium=compartilhar";
+  let textoImagem = "";
+
+  function atualizar() {
+    estado.salvar();
+    const escala = form.querySelector<HTMLInputElement>("input[name=escala]:checked")!.value as EscalaAntes;
+    $("campo-dia").hidden = escala !== "6x1";
+    const dia = DIAS.indexOf($<HTMLSelectElement>("dia").value);
+    const salario = lerValor($<HTMLInputElement>("salario").value);
+    caixa.hidden = true;
+    try {
+      const jornada = Number($<HTMLInputElement>("jornada").value);
+      const r = calcularFolgas2027({ escala, jornada, diaNovaFolga: dia >= 0 ? dia : null, salario: salario > 0 ? salario : undefined });
+      const temFolga = r.diasLivres > 0;
+      if (!temFolga && r.horasAMenos === 0)
+        return mostrar(
+          topoHTML("Sua jornada já estava na regra nova", `Escala 5x2 de ${jornada} horas`) +
+            infoHTML(["Você já tinha duas folgas e até 40 horas por semana. Folgas, horas e valor da hora continuam iguais em 2027."]),
+        );
+
+      const semanas = Math.floor(r.diasLivres / 7);
+      const info: string[] = [];
+      if (r.feriadosNaFolga.length)
+        info.push(
+          `2027 tem ${r.folgasSemanais} ${PLURAL[dia]}. Não contamos ${r.feriadosNaFolga.map((f) => `${dataBR(f.data)} (${f.nome})`).join(", ").replace(/, ([^,]*)$/, " e $1")}, que já ${r.feriadosNaFolga.length > 1 ? "são feriados" : "é feriado"}.`,
+        );
+      else if (temFolga && dia < 0) info.push("Se a nova folga cair sempre no mesmo dia da semana, escolha o dia para descontar os feriados.");
+      if (r.aumentoHoraFim > r.aumentoHora) info.push(`A partir de 16/12/2027, a jornada cai para ${r.jornadaFim} horas e sua hora vale ${pct(r.aumentoHoraFim)} a mais que em 2026.`);
+      if (r.horasAMenos === 0) info.push(`Sua jornada já era de ${jornada} horas. O total de horas não muda, só os dias de trabalho.`);
+
+      const html =
+        topoHTML("Seu 2027 com a nova jornada", `Antes: escala ${escala} de ${jornada} horas por semana`) +
+        (temFolga ? destaqueTextoHTML("Folgas a mais no ano", `${r.diasLivres} dias`) : destaqueTextoHTML("Trabalho a menos no ano", `${r.horasAMenos} horas`)) +
+        (temFolga ? parHTML("Em semanas inteiras", `${semanas} semanas livres`) : "") +
+        (temFolga && r.horasAMenos > 0 ? parHTML("Trabalho a menos no ano", `${r.horasAMenos} horas`) : "") +
+        (r.aumentoHora > 0 ? parHTML("Sua hora de trabalho vale", `${pct(r.aumentoHora)} a mais`) : "") +
+        (r.hora && r.extra50 && r.aumentoHoraFim > 0
+          ? tabelaHTML(
+              ["", "Em 2026", "Em 2027"],
+              [
+                ["Valor da hora", formatarBRL(r.hora.antes), formatarBRL(r.hora.em2027)],
+                ["Hora extra (50%)", formatarBRL(r.extra50.antes), formatarBRL(r.extra50.em2027)],
+              ],
+            )
+          : "") +
+        infoHTML(info) +
+        rodapeHTML("Mesmo salário mensal. A conta não desconta os dias de férias nem os feriados estaduais e municipais.");
+
+      const principal = temFolga ? `${r.diasLivres} dias de folga a mais` : `${r.horasAMenos} horas de trabalho a menos`;
+      mostrar(html, {
+        barra: { rotulo: "Em 2027", valor: temFolga ? `+${r.diasLivres} folgas` : `−${r.horasAMenos} horas` },
+        compartilhar: {
+          titulo: "Fiz a conta do fim da 6x1",
+          detalhe: "Com o mesmo salário, em 2027",
+          itens: [
+            ...(temFolga ? [{ rotulo: "Folgas a mais", valor: `${r.diasLivres} dias` }] : []),
+            ...(r.horasAMenos > 0 ? [{ rotulo: "Horas de trabalho a menos", valor: `${r.horasAMenos}` }] : []),
+            ...(r.aumentoHora > 0 ? [{ rotulo: "Minha hora vale", valor: `${pct(r.aumentoHora)} a mais` }] : []),
+          ],
+          chamada: "E você? Faça a sua conta:",
+        },
+      });
+      const dados: Cartao = {
+        abertura: temFolga ? "Com o fim da 6x1, em 2027 eu tenho" : "Com a nova jornada, em 2027 eu tenho",
+        numero: String(temFolga ? r.diasLivres : r.horasAMenos),
+        unidade: temFolga ? ["dias de folga", "a mais"] : ["horas de trabalho", "a menos"],
+        quadrados: temFolga ? r.diasLivres : 0,
+        apoio: ["O salário continua o mesmo.", r.aumentoHora > 0 ? `Minha hora vale ${pct(r.aumentoHora)} a mais.` : "O total de horas também."],
+        convite: "E você? Faça a sua conta grátis",
+        endereco: "calculoemdia.com.br",
+      };
+      textoImagem = `${dados.abertura} ${principal}. Faça a sua conta: ${LINK}`;
+      caixa.hidden = false;
+      desenharCartao(tela, dados);
+    } catch (err) {
+      mostrar(null, { erro: err instanceof ErroFolgas ? err.message : "Não foi possível calcular com esses dados." });
+    }
+  }
+
+  $("enviar-imagem").addEventListener("click", () => enviarImagem(tela, "fim-da-6x1-em-2027.png", textoImagem));
+  form.addEventListener("input", atualizar);
+  form.addEventListener("change", atualizar);
+  form.addEventListener("submit", (e) => e.preventDefault());
+  ligarAcoes();
+  estado.ler();
+  atualizar();
+</script>
