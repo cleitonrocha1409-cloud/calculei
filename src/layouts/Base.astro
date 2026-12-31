@@ -56,7 +56,8 @@ const tituloCompleto = Astro.url.pathname === "/" ? `${SITE.nome}: calculadoras 
     <meta property="og:type" content={artigo ? "article" : "website"} />
     <meta property="og:locale" content="pt_BR" />
     <meta name="theme-color" content="#1f3b7a" />
-    {semIndice && <meta name="robots" content="noindex, nofollow" />}
+    {/* Imagem grande liberada: requisito do Google para prévias grandes na busca e no Discover. */}
+    <meta name="robots" content={semIndice ? "noindex, nofollow" : "index, follow, max-image-preview:large"} />
     <meta property="og:url" content={canonica} />
     <meta property="og:site_name" content={SITE.nome} />
     <meta property="og:image" content={`${SITE.dominio}${imagem ?? "/og.png"}`} />

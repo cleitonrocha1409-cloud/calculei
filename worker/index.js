@@ -243,6 +243,11 @@ export default {
       url.hostname = "calculoemdia.com.br";
       return Response.redirect(url.toString(), 301);
     }
+    // Endereço errado que já recebeu visita da busca: leva para a calculadora certa.
+    if (/^\/trabalhista\/calculadora-de-rescisao\/?$/.test(url.pathname)) {
+      url.pathname = "/trabalhista/calculo-de-rescisao/";
+      return Response.redirect(url.toString(), 301);
+    }
     if (url.pathname === "/api/indices" || url.pathname === "/api/indices/") return indices(request, ctx);
     if (url.pathname === "/api/local") return local(request);
     if (url.pathname === "/api/m") return metrica(request, env, ctx);
