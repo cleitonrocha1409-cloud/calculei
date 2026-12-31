@@ -16,7 +16,7 @@ export const CATEGORIAS: Categoria[] = [
   {
     slug: "fim-da-escala-6x1",
     nome: "Fim da escala 6x1",
-    descricao: "A EC 141/2026 reduz a jornada para 42h em dezembro de 2026 e para 40h em 2027, com duas folgas por semana.",
+    descricao: "Desde 16/12/2026, a jornada máxima é de 42 horas, com duas folgas por semana. Em 16/12/2027, cai para 40 horas (EC 141/2026).",
     calculadoras: [
       { titulo: "Minha nova jornada", resumo: "Horas, folgas e valor da hora: 44h, 42h e 40h", url: "/fim-da-escala-6x1/nova-jornada/", busca: ["6x1", "5x2", "jornada", "valor hora", "pec", "emenda 141", "40 horas"] },
       { titulo: "Hora extra com a nova jornada", resumo: "Quanto a hora extra passa a valer", url: "/trabalhista/calculo-hora-extra/", busca: ["hora extra", "6x1", "divisor 200"] },
@@ -124,7 +124,7 @@ export const CATEGORIAS: Categoria[] = [
   {
     slug: "reforma-tributaria",
     nome: "Reforma tributária",
-    descricao: "A CBS começa a ser cobrada em 1º de janeiro de 2027 e substitui o PIS e a Cofins. O IBS substitui o ICMS e o ISS entre 2029 e 2033.",
+    descricao: "A CBS começa a ser cobrada em 1º de março de 2027 e substitui o PIS e a Cofins. O IBS substitui o ICMS e o ISS entre 2029 e 2033.",
     calculadoras: [
       { titulo: "CBS e IBS no preço", resumo: "Quanto de CBS e IBS em 2026, 2027 e 2028", url: "/reforma-tributaria/cbs-ibs-no-preco/", busca: ["cbs", "ibs", "iva", "reforma tributaria", "imposto", "pis", "cofins"] },
     ],
