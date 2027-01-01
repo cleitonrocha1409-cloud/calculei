@@ -357,18 +357,20 @@
       "Páginas mensais de abril/2027 (INSS e Bolsa Família) com links nas páginas de calendário",
       "Título e descrição da página /aposentadoria/ voltados para 'calculadora de aposentadoria' (posição 6 a 6,5 sem cliques)"
     ],
-    "aprovacao_pendente": [
+    "aprovacao_pendente": [],
+    "aprovado": [
       {
-        "n": 1,
-        "item": "Calculadora de salário da doméstica e guia do eSocial (hoje 'em breve')",
-        "dado": "'calculo salario empregada domestica' e variações: 13 impressões, posição ~98, só a página de categoria"
+        "item": "Calculadora de salário da doméstica e guia do eSocial (DAE)",
+        "em": "2027-01-01",
+        "resposta": "Aprovo 1",
+        "situacao": "publicada em 01/01/2027 em /empregada-domestica/salario-e-guia-do-esocial/; encargos conferidos na LC 150/2015 (arts. 34 e 35), no eSocial e no Guia Trabalhista"
       },
       {
-        "n": 2,
-        "item": "Assinar um conector de dados (Supermetrics ou Windsor pago) ou liberar GA4 e Search Console no Windsor",
-        "dado": "relatório de dezembro só teve dados de 18 a 31/12"
+        "item": "Dados completos nos relatórios",
+        "em": "2027-01-01",
+        "resposta": "Aprovo 2",
+        "situacao": "opção escolhida: trocar no Windsor gratuito (tirar Google Ads, ligar GA4 564228063); troca feita pelo dono. Search Console segue pelo Supermetrics gratuito (14 dias)"
       }
-    ],
-    "aprovado": []
+    ]
   }
 ]
