@@ -123,7 +123,7 @@ export const CATEGORIAS: Categoria[] = [
     nome: "Empregada doméstica",
     descricao: "Salário, encargos do eSocial, férias, 13º e rescisão de quem trabalha em casa de família.",
     calculadoras: [
-      { titulo: "Salário e guia do eSocial", resumo: "INSS, FGTS e o valor da guia DAE", busca: ["domestica", "doméstica", "dae", "esocial", "diarista"] },
+      { titulo: "Salário e guia do eSocial", resumo: "INSS, FGTS e o valor da guia DAE", url: "/empregada-domestica/salario-e-guia-do-esocial/", busca: ["domestica", "doméstica", "dae", "esocial", "diarista", "salario empregada domestica", "simples domestico", "guia"] },
       { titulo: "Rescisão da doméstica", resumo: "Com o FGTS e a indenização compensatória", busca: ["domestica", "doméstica", "demissão"] },
       { titulo: "Recibo de pagamento", resumo: "Gere o recibo do mês pronto para assinar", busca: ["recibo", "holerite"] },
     ],

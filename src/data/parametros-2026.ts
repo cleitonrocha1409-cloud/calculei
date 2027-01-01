@@ -66,3 +66,15 @@ export const SEGURO_DESEMPREGO_2026 = {
   fixoFaixa2: 1777.74,
   fonte: "Ministério do Trabalho e Emprego, tabela vigente desde 11/01/2026",
 };
+
+/** Empregador doméstico (Simples Doméstico): encargos pagos no DAE, além do INSS e do IR retidos da empregada.
+ * LC 150/2015, art. 34; vencimento no dia 7 do mês seguinte (art. 35), antecipado se não houver expediente bancário.
+ * Conferido no "Perguntas e respostas – empregador doméstico" do eSocial (pergunta 03.02) e no Guia Trabalhista. */
+export const DOMESTICO = {
+  patronal: 0.08, // INSS do empregador
+  gilrat: 0.008, // seguro contra acidentes do trabalho
+  fgts: 0.08,
+  indenizacao: 0.032, // antecipação da multa do FGTS (indenização compensatória)
+  diaVencimento: 7,
+  fonte: "LC 150/2015, arts. 34 e 35; eSocial, Perguntas e respostas do empregador doméstico",
+};

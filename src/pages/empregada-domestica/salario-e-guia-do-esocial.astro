@@ -1,0 +1,150 @@
+---
+import { ANO_TABELAS, SALARIO_MINIMO_2027 } from "../../data/parametros-2026";
+import CalcPagina from "../../components/CalcPagina.astro";
+import { calcularDomestica } from "../../lib/trabalhista/domestica";
+import { formatarBRL } from "../../lib/dinheiro";
+
+const exemplo = calcularDomestica({ salario: SALARIO_MINIMO_2027 });
+const inssEx = exemplo.guia.find((l) => l.id === "inss-empregada")!.valor;
+
+const perguntas = [
+  {
+    p: "Quanto o patrão paga de encargos sobre o salário da doméstica?",
+    r: "20% do salário: 8% de INSS do patrão, 0,8% de seguro contra acidentes, 8% de FGTS e 3,2% de reserva para a multa do FGTS. Tudo vai numa guia só, o DAE do eSocial (LC 150/2015, art. 34).",
+  },
+  {
+    p: "O que é o DAE da doméstica?",
+    r: "É a guia única do eSocial. Junta os encargos do patrão, o INSS descontado da empregada e, se houver, o imposto de renda retido. É emitida no site do eSocial ou no app do Simples Doméstico.",
+  },
+  {
+    p: "Qual o vencimento do DAE?",
+    r: "Até o dia 7 do mês seguinte ao do salário. Se o dia 7 não for dia útil, o pagamento deve ser antecipado para o dia útil anterior (LC 150/2015, art. 35).",
+  },
+  {
+    p: "Para que servem os 3,2%?",
+    r: "É uma reserva mensal para a multa do FGTS. Se a empregada for demitida sem justa causa, ela saca o valor. Se pedir demissão ou for dispensada por justa causa, o dinheiro volta para o patrão.",
+  },
+  {
+    p: "Posso descontar o vale-transporte?",
+    r: "Sim, até 6% do salário. Se as passagens custarem menos, desconta-se só o custo. O que passar de 6% fica por conta do patrão (Lei 7.418/1985).",
+  },
+  {
+    p: "Qual o salário mínimo da doméstica em 2027?",
+    r: `O mínimo nacional é ${formatarBRL(SALARIO_MINIMO_2027)} desde 1º de janeiro de 2027. Alguns estados têm piso regional maior para domésticas; nesse caso vale o piso do estado.`,
+  },
+];
+---
+
+<CalcPagina
+  selo="Encargos da LC 150/2015 e tabelas do INSS e do IR"
+  titulo={`Salário da empregada doméstica e guia do eSocial (DAE) ${ANO_TABELAS + 1}: calculadora`}
+  descricao="Calcule o salário líquido da empregada doméstica, o valor da guia DAE do eSocial e o custo total para o patrão, com INSS, FGTS, 3,2% e vale-transporte."
+  h1="Salário da doméstica e guia do eSocial"
+  apoio={`O patrão paga 20% a mais sobre o salário da doméstica, numa guia só: o DAE do eSocial, que vence no dia 7. Com salário de ${formatarBRL(SALARIO_MINIMO_2027)}, a guia dá ${formatarBRL(exemplo.totalGuia)} e o custo total é ${formatarBRL(exemplo.custoTotal)}.`}
+  categoria="empregada-domestica"
+  caminho="/empregada-domestica/salario-e-guia-do-esocial/"
+  nomeApp="Calculadora de salário e DAE da doméstica"
+  perguntas={perguntas}
+>
+  <Fragment slot="form">
+    <div class="campo">
+      <label for="salario">Salário do mês (com horas extras, se houver)</label>
+      <div class="moeda"><span aria-hidden="true">R$</span><input id="salario" inputmode="decimal" autocomplete="off" placeholder="1.743,00" /></div>
+    </div>
+    <div class="campo">
+      <label for="dependentes">Dependentes da empregada no imposto de renda</label>
+      <input id="dependentes" type="number" min="0" max="20" inputmode="numeric" value="0" />
+    </div>
+    <div class="campo">
+      <label class="marcar"><input type="checkbox" id="vt" /> Ela recebe vale-transporte</label>
+      <div id="campo-custo-vt" hidden>
+        <label for="custovt" class="sub">Custo mensal das passagens <span class="opcional">(opcional)</span></label>
+        <div class="moeda"><span aria-hidden="true">R$</span><input id="custovt" inputmode="decimal" autocomplete="off" placeholder="Vazio = desconta 6% do salário" /></div>
+      </div>
+    </div>
+  </Fragment>
+
+  <Fragment slot="conteudo">
+    <h2>O que entra na guia do eSocial</h2>
+    <div class="tabela-rolagem">
+      <table>
+        <thead><tr><th scope="col">Item</th><th scope="col">Quem paga</th><th scope="col">Percentual</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">INSS da empregada</th><td>Empregada (descontado)</td><td>7,5% a 14%, por faixa</td></tr>
+          <tr><th scope="row">INSS do patrão</th><td>Patrão</td><td>8%</td></tr>
+          <tr><th scope="row">Seguro contra acidentes</th><td>Patrão</td><td>0,8%</td></tr>
+          <tr><th scope="row">FGTS</th><td>Patrão</td><td>8%</td></tr>
+          <tr><th scope="row">Reserva da multa do FGTS</th><td>Patrão</td><td>3,2%</td></tr>
+          <tr><th scope="row">Imposto de renda</th><td>Empregada (descontado)</td><td>Só acima de R$ 5.000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h2>Exemplo com o salário mínimo de 2027</h2>
+    <p>
+      Salário de {formatarBRL(SALARIO_MINIMO_2027)}: a empregada tem {formatarBRL(inssEx)} de INSS descontado e recebe {formatarBRL(exemplo.liquido)}. O patrão paga
+      {formatarBRL(exemplo.encargosPatrao)} de encargos. A guia do eSocial soma {formatarBRL(exemplo.totalGuia)} e vence no dia 7 do mês seguinte.
+    </p>
+    <p>
+      O INSS usa a tabela de {ANO_TABELAS}, a mais recente publicada. Quando sair a tabela de 2027, a calculadora passa a usá-la. Férias e 13º têm contas próprias: veja o
+      <a href="/trabalhista/calculo-de-ferias/">cálculo de férias</a> e o <a href="/trabalhista/calculo-decimo-terceiro/">cálculo do 13º</a>.
+    </p>
+  </Fragment>
+</CalcPagina>
+
+<script>
+  import { $, destaqueHTML, infoHTML, ligarAcoes, listaHTML, mostrar, rodapeHTML, subtotalHTML, topoHTML, estadoURL } from "../../lib/ui/calc-ui";
+  import { calcularDomestica } from "../../lib/trabalhista/domestica";
+  import { formatarBRL, lerValor } from "../../lib/dinheiro";
+
+  const form = $<HTMLFormElement>("form");
+  const estado = estadoURL(form, { salario: "s", dependentes: "dep", vt: "vt", custovt: "cvt" });
+  const num = (id: string) => lerValor($<HTMLInputElement>(id).value) || 0;
+
+  function atualizar() {
+    $("campo-custo-vt").hidden = !$<HTMLInputElement>("vt").checked;
+    estado.salvar();
+    const salario = num("salario");
+    if (!(salario > 0)) return mostrar(null, { vazio: "Informe o salário da empregada." });
+
+    const r = calcularDomestica({
+      salario,
+      dependentes: num("dependentes"),
+      valeTransporte: $<HTMLInputElement>("vt").checked,
+      custoVT: num("custovt") || undefined,
+    });
+    const html =
+      topoHTML("Guia do eSocial (DAE)", "Vence no dia 7 do mês seguinte") +
+      destaqueHTML("Valor da guia", r.totalGuia) +
+      listaHTML(r.guia, false) +
+      `<h3>Salário da empregada</h3>` +
+      `<p class="subtotal"><span>Salário bruto</span><span>${formatarBRL(r.salario)}</span></p>` +
+      listaHTML(r.descontos.filter((d) => d.valor > 0), true) +
+      subtotalHTML("Ela recebe", r.liquido) +
+      `<h3>Custo para o patrão</h3>` +
+      `<p class="subtotal"><span>Salário + encargos${r.vtPatrao ? " + vale-transporte" : ""}</span><span>${formatarBRL(r.custoTotal)}</span></p>` +
+      infoHTML([
+        `A guia de ${formatarBRL(r.totalGuia)} vence no dia 7 do mês seguinte; se não for dia útil, pague antes.`,
+        "Os 3,2% ficam guardados e só vão para a empregada se ela for demitida sem justa causa.",
+      ]) +
+      rodapeHTML();
+    mostrar(html, {
+      barra: { rotulo: "Guia do eSocial", valor: r.totalGuia },
+      compartilhar: {
+        titulo: "Calculei o salário e a guia da doméstica",
+        detalhe: "Com INSS, FGTS e 3,2% pelo eSocial",
+        itens: [
+          { rotulo: "Salário bruto", valor: r.salario },
+          { rotulo: "Guia do eSocial", valor: r.totalGuia },
+          { rotulo: "Custo total", valor: r.custoTotal },
+        ],
+      },
+    });
+  }
+
+  form.addEventListener("input", atualizar);
+  form.addEventListener("change", atualizar);
+  form.addEventListener("submit", (e) => e.preventDefault());
+  ligarAcoes();
+  estado.ler();
+  atualizar();
+</script>
