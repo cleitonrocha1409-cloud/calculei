@@ -241,5 +241,134 @@
         "situacao": "INSS publicado em 16/12; Bolsa Família 2027 ainda sem calendário oficial do MDS"
       }
     ]
+  },
+  {
+    "data": "2027-01-01",
+    "tipo": "fechamento",
+    "periodo": {
+      "inicio": "2026-12-01",
+      "fim": "2026-12-31"
+    },
+    "observacao": "GA4 e Search Console lidos pelo Supermetrics, mas o teste gratuito expirou: só vêm dados a partir de 18/12 (GA4 18-31/12; Search Console até o último dia disponível) e no máximo 100 linhas; cota diária acabou após 6 consultas. Total do mês inteiro indisponível. Google Ads (Windsor) cobre o mês todo; anúncios pararam em 23/12.",
+    "metas_mes": {
+      "conservador": 10000,
+      "base": 30000,
+      "otimista": 60000
+    },
+    "ga4": {
+      "janela": "2026-12-18 a 2026-12-31",
+      "propriedade": "564228063",
+      "sessoes": 204,
+      "usuarios": 138,
+      "visualizacoes": 310,
+      "paginas_por_visita": 1.52,
+      "eventos": {
+        "calculo": 5,
+        "compartilhar": 2,
+        "lembrete_agenda": 0,
+        "gerar_documento": 200,
+        "lista_espera": 28,
+        "file_download": 10
+      },
+      "origem": {
+        "google_cpc": 189,
+        "direto": 10,
+        "google_organic": 4,
+        "nao_definido": 1,
+        "ias": 0,
+        "bing": 0
+      },
+      "paginas_mais_vistas": [
+        {
+          "pagina": "/trabalhista/gerador-de-holerite/ (todas as variações de anúncio)",
+          "views": 185
+        },
+        {
+          "pagina": "/trabalhista/recibo-de-13-salario/",
+          "views": 13
+        },
+        {
+          "pagina": "/",
+          "views": 10
+        },
+        {
+          "pagina": "/empresas/",
+          "views": 5
+        },
+        {
+          "pagina": "/trabalhista/recibo-de-ferias/",
+          "views": 5
+        }
+      ]
+    },
+    "search_console": {
+      "janela": "a partir de 2026-12-18",
+      "cliques": 3,
+      "impressoes": 935,
+      "ctr": 0.0032,
+      "posicao_media": 51.5,
+      "buscas_top10_com_pagina": [
+        "calculadora de aposentadoria (6,5)",
+        "calculadora aposentadoria especial (6)"
+      ],
+      "buscas_8_20": [
+        "bolsa família de fevereiro 2027 (11)"
+      ]
+    },
+    "adsense": null,
+    "google_ads": {
+      "lista_empresas_dez26": {
+        "cliques": 815,
+        "impressoes": 4184,
+        "custo": 825.06,
+        "conversoes": 93
+      },
+      "teste_sistema_folha_dez26": {
+        "cliques": 18,
+        "impressoes": 86,
+        "custo": 51.66,
+        "conversoes": 0
+      },
+      "total_cliques": 833,
+      "total_custo": 876.72,
+      "ultimo_dia_com_gasto": "2026-12-23"
+    },
+    "lista_espera": {
+      "total_sem_teste": 125,
+      "novos_no_mes": 122,
+      "novos_16_31": 36,
+      "custo_por_inscrito_ads": 7.19,
+      "origem_mes": {
+        "gerador-de-holerite via anuncio google": 114,
+        "recibo-de-13": 4,
+        "escala-de-trabalho": 3,
+        "chatgpt.com (recibo-de-ferias)": 1
+      },
+      "perfil_mes": {
+        "nao_informado": 88,
+        "funcionario": 12,
+        "dono": 9,
+        "contador": 8,
+        "outro": 5
+      }
+    },
+    "receita": 0,
+    "melhorias": [
+      "Páginas mensais de abril/2027 (INSS e Bolsa Família) com links nas páginas de calendário",
+      "Título e descrição da página /aposentadoria/ voltados para 'calculadora de aposentadoria' (posição 6 a 6,5 sem cliques)"
+    ],
+    "aprovacao_pendente": [
+      {
+        "n": 1,
+        "item": "Calculadora de salário da doméstica e guia do eSocial (hoje 'em breve')",
+        "dado": "'calculo salario empregada domestica' e variações: 13 impressões, posição ~98, só a página de categoria"
+      },
+      {
+        "n": 2,
+        "item": "Assinar um conector de dados (Supermetrics ou Windsor pago) ou liberar GA4 e Search Console no Windsor",
+        "dado": "relatório de dezembro só teve dados de 18 a 31/12"
+      }
+    ],
+    "aprovado": []
   }
 ]

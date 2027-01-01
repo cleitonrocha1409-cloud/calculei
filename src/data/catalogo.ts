@@ -9,6 +9,8 @@ export interface Categoria {
   slug: string;
   nome: string;
   descricao: string;
+  tituloSeo?: string; // título da aba/Google, quando diferente de "Calculadoras: <nome>"
+  descricaoSeo?: string;
   calculadoras: Calculadora[];
 }
 
@@ -82,6 +84,8 @@ export const CATEGORIAS: Categoria[] = [
     slug: "aposentadoria",
     nome: "Aposentadoria e INSS",
     descricao: "Quando você pode se aposentar e quanto vai receber em cada regra da reforma da Previdência.",
+    tituloSeo: "Calculadora de aposentadoria do INSS: simule grátis",
+    descricaoSeo: "Calculadora de aposentadoria grátis: veja quando você se aposenta pelo INSS em cada regra de transição. Há também simulação para professor, pessoa com deficiência e rural.",
     calculadoras: [
       { titulo: "Simulador de aposentadoria", resumo: "Compare pontos, idade progressiva, pedágios e idade", url: "/aposentadoria/simulador-de-aposentadoria/", busca: ["aposentadoria", "inss", "aposentar", "regra de transição", "pontos", "pedágio", "idade mínima", "tempo de contribuição", "simulador"] },
       { titulo: "Aposentadoria de professor", resumo: "Pontos e idade mínima do magistério em 2026", url: "/aposentadoria/aposentadoria-de-professor/", busca: ["professor", "professora", "magistério", "aposentadoria", "educação básica", "pontos", "idade mínima"] },
